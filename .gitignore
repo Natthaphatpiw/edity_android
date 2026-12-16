@@ -1,0 +1,17 @@
+# this machine
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# signing: never in the repository
+keystore.properties
+*.jks
+*.keystore
+
+# made by the build
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab

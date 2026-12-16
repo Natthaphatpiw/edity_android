@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- light in every system setting: the app has one look -->
+    <style name="Theme.Edity" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/desk</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q" xmlns:tools="http://schemas.android.com/tools">false</item>
+        <item name="android:colorAccent">#16191D</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Edity.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/sky</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_star</item>
+        <item name="postSplashScreenTheme">@style/Theme.Edity</item>
+    </style>
+</resources>

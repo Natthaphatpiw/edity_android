@@ -1,0 +1,187 @@
+package com.edity.app.design
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
+
+/**
+ * What the place a page is shown in gives it. A pushed page gets [onBack] and a top bar with a centred title.
+ * A tab's root has no way back: it gets a large title that scrolls along, and [below], the room the tab bar takes.
+ */
+class PageFrame(val onBack: (() -> Unit)? = null, val below: Dp = 0.dp)
+
+val LocalPageFrame = compositionLocalOf { PageFrame() }
+
+/**
+ * A page of cards. It draws the sky, the bar or the large title, keeps clear of the system bars and the
+ * keyboard, and holds [content] to a readable width on wide screens. Items sit 16dp from the sides.
+ *
+ * [bottom]    the page's main action, fixed at the bottom: usually one large ink [PillButton]
+ * [onRefresh] turns on pull to refresh; return when the new data is there
+ */
+@Composable
+fun Page(
+    title: String,
+    modifier: Modifier = Modifier,
+    sub: String? = null,
+    sky: Sky = Sky.Short,
+    onBack: (() -> Unit)? = LocalPageFrame.current.onBack,
+    actions: (@Composable () -> Unit)? = null,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
+    state: LazyListState = rememberLazyListState(),
+    gap: Dp = Space.cards,
+    content: LazyListScope.() -> Unit,
+) {
+    PageShell(title, sub, modifier, sky, onBack, actions, bottom, onRefresh, atTop = { !state.canScrollBackward }) { pad, head ->
+        LazyColumn(Modifier.fillMaxSize(), state, pad, verticalArrangement = Arrangement.spacedBy(gap)) {
+            if (head != null) item(key = "page-head") { head() }
+            content()
+        }
+    }
+}
+
+/** The same page for a form or a text: everything is laid out at once, and the field being typed in stays above the keyboard */
+@Composable
+fun FormPage(
+    title: String,
+    modifier: Modifier = Modifier,
+    sub: String? = null,
+    sky: Sky = Sky.Short,
+    onBack: (() -> Unit)? = LocalPageFrame.current.onBack,
+    actions: (@Composable () -> Unit)? = null,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
+    gap: Dp = Space.cards,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val state = rememberScrollState()
+    PageShell(title, sub, modifier, sky, onBack, actions, bottom, onRefresh, atTop = { state.value == 0 }) { pad, head ->
+        Column(Modifier.fillMaxSize().verticalScroll(state).padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
+            head?.invoke()
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PageShell(
+    title: String,
+    sub: String?,
+    modifier: Modifier,
+    sky: Sky,
+    onBack: (() -> Unit)?,
+    actions: (@Composable () -> Unit)?,
+    bottom: (@Composable ColumnScope.() -> Unit)?,
+    onRefresh: (suspend () -> Unit)?,
+    atTop: () -> Boolean,
+    body: @Composable (PaddingValues, head: (@Composable () -> Unit)?) -> Unit,
+) {
+    val frame = LocalPageFrame.current
+    val top = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
+    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val veil by animateFloatAsState(if (atTop()) 0f else 1f, Motion.quick())
+    Box(modifier.fillMaxSize().sky(sky)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val side = ((maxWidth - Space.reading) / 2).coerceAtLeast(0.dp) + Space.screen
+                val bar = if (onBack != null) TopBarHeight else 0.dp
+                val pad = PaddingValues(
+                    start = side, end = side,
+                    top = top + bar + if (onBack != null) 8.dp else 6.dp,
+                    bottom = if (bottom != null) 24.dp else nav + frame.below + 24.dp,
+                )
+                CompositionLocalProvider(LocalSide provides Space.screen) {
+                    RefreshBox(onRefresh, atTop, top + bar) { body(pad, if (onBack == null && title.isNotEmpty()) ({ RootHead(title, sub, actions) }) else null) }
+                }
+                Box(Modifier.fillMaxWidth().skyVeil(sky) { veil }.semantics { isTraversalGroup = true; traversalIndex = -1f }) {
+                    if (onBack != null) TopBar(title, onBack, Modifier.padding(top = top, bottom = 4.dp), sub, actions)
+                    else Spacer(Modifier.height(top + 6.dp))
+                }
+            }
+            if (bottom != null) BottomAction(bottom)
+        }
+    }
+}
+
+/** the large title of a tab's root, with one or two round buttons at the right */
+@Composable
+fun RootHead(title: String, sub: String? = null, actions: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Heading(title, style = Type.Xl3)
+            if (sub != null) Text(sub, style = Type.Sm, color = Palette.N700)
+        }
+        actions?.invoke()
+    }
+}
+
+/** a section's heading on the ground, above its cards */
+@Composable
+fun SectionHead(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 4.dp, top = Space.section), verticalAlignment = Alignment.CenterVertically) {
+        Heading(title, Modifier.weight(1f))
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun BottomAction(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier
+                .widthIn(max = Space.reading)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = Space.screen, end = Space.screen, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+        // the content above fades out instead of being cut
+        Spacer(Modifier.fillMaxWidth().offset(y = (-20).dp).height(20.dp).background(Brush.verticalGradient(listOf(Palette.Desk.copy(alpha = 0f), Palette.Desk))))
+    }
+}

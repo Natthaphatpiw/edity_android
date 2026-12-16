@@ -1,0 +1,73 @@
+package com.edity.app.market.hire
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.edity.app.core.format.thDate
+import com.edity.app.core.generated.OrderReview
+import com.edity.app.core.generated.OrderReviewScores
+import com.edity.app.core.upload.text
+import com.edity.app.design.ButtonKind
+import com.edity.app.design.CardHead
+import com.edity.app.design.EdityCard
+import com.edity.app.design.Fill
+import com.edity.app.design.Hairline
+import com.edity.app.design.NumberText
+import com.edity.app.design.Palette
+import com.edity.app.design.PillButton
+import com.edity.app.design.Text
+import com.edity.app.design.Type
+import com.edity.app.design.medium
+import com.edity.app.design.semibold
+import com.edity.app.market.Stars
+import java.util.Locale
+
+private val Sides = listOf<Pair<String, (OrderReviewScores) -> Double>>("ตอบไว" to { it.response }, "บริการ" to { it.service }, "ฝีมือ" to { it.skill }, "คุ้มราคา" to { it.value })
+private const val First = 4
+
+/** What people who hired said; [scores] adds the average for each side of the work */
+@Composable
+internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    EdityCard {
+        CardHead("รีวิวล่าสุด")
+        if (reviews.isEmpty()) return@EdityCard Text("ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น", Modifier.padding(top = 4.dp), style = Type.Sm, color = Palette.Ink2)
+        if (scores) Fill(Modifier.padding(top = 12.dp, bottom = 4.dp), PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+            Sides.forEach { (name, side) ->
+                val v = reviews.sumOf { side(it.scores) } / reviews.size
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), style = Type.Sm, color = Palette.Ink2)
+                    Stars(v)
+                    NumberText(String.format(Locale.US, "%.1f", v), Modifier.clearAndSetSemantics { }, style = Type.Sm.semibold)
+                }
+            }
+        }
+        (if (all) reviews else reviews.take(First)).forEachIndexed { i, r ->
+            if (i > 0) Hairline()
+            Column(Modifier.semantics(mergeDescendants = true) {}.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.buyerName, Modifier.weight(1f, fill = false), style = Type.Base.medium, maxLines = 1)
+                    Stars(r.rating, size = 13.dp)
+                    Spacer(Modifier.weight(0.01f))
+                    Text(thDate(r.at), style = Type.Sm, color = Palette.Ink2)
+                }
+                if (r.text.isNotEmpty()) Text(r.text)
+            }
+        }
+        if (!all && reviews.size > First) PillButton("ดูรีวิวทั้งหมด ${reviews.size} รายการ", { all = true }, kind = ButtonKind.Line)
+    }
+}

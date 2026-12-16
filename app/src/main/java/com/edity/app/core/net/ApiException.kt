@@ -1,0 +1,16 @@
+package com.edity.app.core.net
+
+/** A call that did not work. [message] is Thai and may be shown as it is; [code] is the server's reason when it gave one (MOBILE_API 1.4) */
+class ApiException(val status: Int, override val message: String, val code: String? = null) : Exception(message) {
+    /** no network, or the server did not answer */
+    val offline get() = status == 0
+    val needsSignIn get() = status == 401
+    /** no credits left for AI work: open the credits screen */
+    val needsCredits get() = status == 402 && (code == "credits" || code == null)
+    /** the free plan does not include this, or its limit is reached */
+    val needsPlan get() = code == "plan"
+    /** the creator profile has to be published first */
+    val needsProfile get() = code == "profile"
+    /** the AI is switched off for this account */
+    val suspended get() = code == "suspended"
+}

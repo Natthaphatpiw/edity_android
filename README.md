@@ -1,0 +1,52 @@
+# Edity for Android
+
+The native app (Kotlin, Jetpack Compose, Android 8 and up). How it is put together: [ARCHITECTURE.md](ARCHITECTURE.md). What it has to do: `docs/APPS.md` and `DESIGN.md` in the web repo.
+
+## Run it
+
+Needs JDK 17 and the Android SDK (platform 37). Create `local.properties` with `sdk.dir=…`, or open the folder in Android Studio.
+
+```sh
+./gradlew installDebug        # debug build on the one connected emulator or phone
+```
+
+Add `--offline` when everything is in Gradle's cache already; the build is made to work that way.
+
+A debug build talks to the servers on your machine. Start them first:
+
+| Server | Address on the machine | In the emulator |
+|---|---|---|
+| API, `npm run dev` in `edity_backend` | `localhost:8787` | `10.0.2.2:8787` |
+| Web and sign-in, `npm run dev` in `etidy` | `localhost:3000` | `10.0.2.2:3000` |
+| File store, `node scripts/fake-blob.mjs` in `edity_backend` | `localhost:8798` | `10.0.2.2:8798` |
+
+On a real phone:
+
+```sh
+adb reverse tcp:8787 tcp:8787; adb reverse tcp:3000 tcp:3000; adb reverse tcp:8798 tcp:8798
+./gradlew installDebug -Pedity.host=localhost
+```
+
+## Build the apk
+
+```sh
+./gradlew assembleRelease                  # app/build/outputs/apk/release/app-release.apk, talks to production
+./gradlew assembleRelease -Pedity.local    # the same shrunk app on your local servers, for testing
+```
+
+Never give out a build made with `-Pedity.local`.
+
+Without a store key the release apk is signed with the debug key: fine for passing around, not for the store. To sign it properly put `keystore.properties` next to this file (git ignores it):
+
+```
+storeFile=/path/to/edity.jks
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+Raise `versionCode` and `versionName` in `app/build.gradle.kts` for each release.
+
+## Change the hosts
+
+All addresses are in `app/src/main/java/com/edity/app/core/Hosts.kt`. `GET /v1/app/config` can move the two web addresses of a released app without an update. Links from the website open the app once it serves `/.well-known/assetlinks.json` (set `ANDROID_CERT_SHA256` in the web project).

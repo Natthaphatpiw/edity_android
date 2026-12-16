@@ -1,0 +1,190 @@
+package com.edity.app.nav
+
+import android.net.Uri
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.edity.app.core.Core
+import com.edity.app.core.net.AppJson
+import com.edity.app.core.session.Invite
+import com.edity.app.core.session.Session
+import com.edity.app.core.state.ScreenStore
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+/** one open screen. [id] is never used twice, so what a screen keeps can hang on it */
+@Serializable
+data class Entry(val id: Long, val route: Route, val tab: Tab, val depth: Int)
+
+val LocalNav = staticCompositionLocalOf<Nav> { error("no Nav here") }
+
+/**
+ * Where the person is: one stack of screens per tab, and the tab in front. Screens get it from [LocalNav]:
+ *
+ *     val nav = LocalNav.current
+ *     nav.open(MarketRoute.JobDetail(job.id))
+ *     nav.back()
+ *     nav.withAccount("บันทึกครีเอเตอร์ไว้ดูทีหลัง") { model.save() }
+ *
+ * It lives in a ViewModel and is saved as JSON, so it survives rotation and the system closing the app.
+ */
+@Stable
+class Nav(saved: String? = null) {
+    @Serializable
+    private data class State(val tab: Tab, val stacks: Map<Tab, List<Entry>>, val next: Long)
+
+    private var state by mutableStateOf(saved?.let { runCatching { AppJson.decodeFromString<State>(it) }.getOrNull() } ?: fresh(0))
+    private val stores = HashMap<Long, ScreenStore>()
+
+    /** what to do once somebody has signed in, while the sign-in is asked for or under way */
+    internal class Ask(val why: String?, val then: () -> Unit)
+    internal var asking: Ask? by mutableStateOf(null)
+    private var waiting: Ask? = null
+    /** whose screens these are */
+    private var owner = Session.user?.id
+
+    /** goes up when the tab that is already open is tapped: its first screen scrolls to the top */
+    var homeTaps by mutableIntStateOf(0)
+        private set
+    internal var barHides by mutableIntStateOf(0)
+
+    val tab get() = state.tab
+    val top get() = state.stacks.getValue(state.tab).last()
+    /** what the back gesture uncovers; null when it leaves the app */
+    val behind: Entry? get() {
+        val stack = state.stacks.getValue(state.tab)
+        return if (stack.size > 1) stack[stack.size - 2] else if (tab != Tab.Home) state.stacks.getValue(Tab.Home).last() else null
+    }
+
+    /** Opens a screen on top of this one. The first screen of a tab opens in its tab. One that needs an account asks for it first */
+    fun open(route: Route) {
+        if (route is NeedsAccount && !Session.signedIn) return withAccount(null) { open(route) }
+        val place = Tab.of(route) ?: return push(tab, route)
+        val stack = state.stacks.getValue(place)
+        // a plain address goes back to the tab as it was left; one with settings starts it anew
+        val root = if (route == place.root || stack.first().route == route) stack.first() else Entry(state.next, route, place, 0)
+        state = state.copy(tab = place, stacks = state.stacks + (place to listOf(root)), next = state.next + 1)
+    }
+
+    /** opens a screen in place of this one: the next step of a flow nobody should go back into */
+    fun replace(route: Route) {
+        val stack = state.stacks.getValue(tab)
+        if (stack.size == 1 || Tab.of(route) != null) return open(route)
+        state = state.copy(stacks = state.stacks + (tab to stack.dropLast(1) + Entry(state.next, route, tab, stack.size - 1)), next = state.next + 1)
+    }
+
+    /** false when there is nothing to go back to */
+    fun back(): Boolean {
+        val stack = state.stacks.getValue(tab)
+        state = when {
+            stack.size > 1 -> state.copy(stacks = state.stacks + (tab to stack.dropLast(1)))
+            tab != Tab.Home -> state.copy(tab = Tab.Home)
+            else -> return false
+        }
+        return true
+    }
+
+    /** back to the last open screen that fits, e.g. `nav.backTo { it is HubRoute.Videos }`; to the tab's first one if none does */
+    fun backTo(fits: (Route) -> Boolean) {
+        val stack = state.stacks.getValue(tab)
+        val at = stack.indexOfLast { fits(it.route) }.coerceAtLeast(0)
+        state = state.copy(stacks = state.stacks + (tab to stack.take(at + 1)))
+    }
+
+    /** a tap on the bar: goes to the tab as it was left; the tab that is open goes to its first screen */
+    fun openTab(next: Tab) {
+        if (next != tab) { state = state.copy(tab = next); return }
+        if (top.depth == 0) homeTaps++ else backTo { false }
+    }
+
+    /** false when the address is not one of ours */
+    fun openLink(link: Uri): Boolean {
+        val route = routeOf(link) ?: return false
+        if (route is StartRoute) {
+            Invite.keep(link)
+            if (Session.signedIn) Core.scope.launch { Invite.claim() } else open(route)
+            return true
+        }
+        val place = Tab.of(route) ?: placeOf(route)
+        if (tab != place && (route !is NeedsAccount || Session.signedIn)) state = state.copy(tab = place)
+        if (top.route != route) open(route)
+        return true
+    }
+
+    /**
+     * Runs [then] now for somebody who is signed in, else after they have signed in and come back to this screen.
+     * [why] finishes the sheet's sentence. [then] may use `nav` and models made with `retain`, not `remember`ed state.
+     */
+    fun withAccount(why: String? = null, then: () -> Unit) {
+        if (Session.signedIn) then() else asking = Ask(why, then)
+    }
+
+    /** the session ran out: the screen stays, and the sheet asks to sign in again */
+    internal fun askAgain() {
+        if (top.route !is StartRoute) asking = Ask(null) {}
+    }
+
+    /** from the sheet to the sign-in screens */
+    internal fun goSignIn(first: StartRoute) {
+        waiting = asking
+        asking = null
+        open(first)
+    }
+
+    /** the sign-in screens call this when there is a session: they close, and what was waiting goes on */
+    fun signedIn() {
+        val next = waiting
+        waiting = null
+        val me = Session.user?.id
+        // somebody else's screens are not for this person
+        if (owner != null && me != owner) reset() else {
+            leaveStart()
+            next?.then?.invoke()
+        }
+        owner = me
+    }
+
+    /** "ลองดูก่อน" */
+    fun leaveStart() {
+        state = state.copy(stacks = state.stacks.mapValues { (_, stack) -> stack.filter { it.route !is StartRoute } })
+    }
+
+    /** the button "ออกจากระบบ" */
+    fun signOut() {
+        Session.signOut()
+        owner = null
+        reset()
+    }
+
+    /** every tab starts over */
+    fun reset() {
+        asking = null
+        waiting = null
+        state = fresh(state.next)
+    }
+
+    fun save(): String = AppJson.encodeToString(State.serializer(), state)
+
+    internal fun storeOf(entry: Entry) = stores.getOrPut(entry.id) { ScreenStore() }
+
+    /** closes what closed screens kept; returns their ids */
+    internal fun sweep(): List<Long> {
+        val open = state.stacks.values.flatten().mapTo(HashSet()) { it.id }
+        val gone = stores.keys.filter { it !in open }
+        gone.forEach { stores.remove(it)?.close() }
+        return gone
+    }
+
+    internal fun close() = stores.values.forEach(ScreenStore::close)
+
+    private fun push(on: Tab, route: Route) {
+        val stack = state.stacks.getValue(on)
+        if (stack.last().route == route) return // a double tap
+        state = state.copy(stacks = state.stacks + (on to stack + Entry(state.next, route, on, stack.size)), next = state.next + 1)
+    }
+
+    private fun fresh(next: Long) = State(Tab.Home, Tab.entries.associateWith { listOf(Entry(next + it.ordinal, it.root, it, 0)) }, next + Tab.entries.size)
+}

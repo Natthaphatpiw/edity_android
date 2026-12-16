@@ -1,0 +1,117 @@
+# How the Android app is put together
+
+One activity, one Gradle module, Compose without Material. `docs/APPS.md` in the web repo decides what is built, `DESIGN.md` how it looks, `edity_backend/docs/MOBILE_API.md` what the server says. The exact Thai wording comes from the web page that does the same job.
+
+## Packages and owners
+
+| Package under `com.edity.app` | What | Owner in APPS.md |
+|---|---|---|
+| `core/` | server, session, small store, pictures, uploads, formats, screen state | base |
+| `design/` | every colour, size, text style, icon and component | base |
+| `nav/` | routes, tabs, stacks, links, sign-in gate | base; each owner adds to their own `…Route.kt` |
+| `start/` | welcome, sign in and up, code, forgotten password, update | A (done) |
+| `make/` | home (done), tools, studio, images, templates, openings, Lemon8 | B |
+| `editor/` | projects, editor, export. **Other areas call only `editor/EditorApi.kt`** (`Editor.take`, `make`, `adopt`, `save`, `export`, `nav.openEditor`) | C |
+| `market/` | jobs, hire, checkout, chats, order room, review room, deal link | D |
+| `hub/`, `employer/` | the creator's and the employer's side | E |
+| `account/` | me, credits, memory, settings, legal texts | F |
+| `shared/` | pieces two areas need: `PickField`, `DayField`, `TimeField`, `NumberField`, `LinesField`, `PictureField`, `askBeforeLeaving`, `PlanWall` and `CallError`, `PlatformMarks`, `RatingText`, `Facts`, `QrPicture`, `ComplianceHints`, `ClipLibrary`, `share` and `copyText`. Look here before writing one | everybody, one file per piece |
+
+Stay in your package. If `core` or `design` lacks something, add it there in its own small file only when a second owner needs it too; otherwise keep it at home. Never change a signature others use without telling them. No colour, size or text style as a literal in a feature.
+
+**Generated, never edit by hand.** Run these in the web repo:
+
+| Files | Written by |
+|---|---|
+| `core/generated/ApiModels.kt`, `Labels.kt`, `assets/editor-catalog.json` | `npx tsx scripts/build-app-models.mjs` |
+| `res/font/*.ttf` (Noto Sans Thai for the interface, seven faces for text on a video) | `node scripts/build-app-fonts.mjs` |
+| `design/DuoIconData.kt` | `node scripts/build-icons.mjs` |
+
+## Add a screen
+
+Every screen of APPS.md already has a route and a file that says `Building(…)`. Replace that line. For a new one: a `@Serializable` route in your `…Route.kt` (ids and short texts only, it is saved as JSON), a line in your `…Screens.kt`, and a line in `nav/Links.kt` and the manifest if the website links to it.
+
+```kotlin
+@Composable
+fun VideosScreen() {
+    val nav = LocalNav.current
+    val videos = resource("videos", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
+    Page("คลังวิดีโอ", onRefresh = videos::refresh, bottom = { PillButton("เพิ่มวิดีโอ", { … }, Modifier.fillMaxWidth(), size = ButtonSize.Large) }) {
+        loaded(videos) { v ->
+            if (v.items.isEmpty()) item { EdityCard { EmptyState("ยังไม่มีวิดีโอ", text = "…", icon = DuoIcon.Video) } }
+            else items(v.items, key = { it.id }) { … }
+        }
+    }
+}
+```
+
+- `Page` is a lazy list of cards, `FormPage` the same for forms. Both know whether they are a tab's root (large title, room for the tab bar) or pushed (back button, bottom action), and keep clear of bars and keyboard.
+- A route marked `NeedsAccount` opens only after signing in. A tab's root never is: show guests an `EmptyState` with the button "เข้าสู่ระบบ".
+- Go places with `nav.open(route)`, `replace`, `back()`, `backTo { it is … }`, `openLink(uri)`. A tab's root calls `ToTopOnTap(list)`; `HideTabBar()` takes the bar away.
+- A flow that must ask before leaving uses `BackHandler(dirty) { ask = true }` from `design`.
+
+## State
+
+`remember` is gone when another page covers this one. What has to last: `rememberSaveable` for typed text and choices, `retain("name", keys…) { scope -> Model(scope) }` for a model, `resource("name", …)` for something loaded, `action("name")` for a call behind a button. Names are yours, each once per screen. All of them live through rotation and end with the screen; only `rememberSaveable` and the stacks survive the system closing the app.
+
+`Changes.tell("videos")` after a change reloads every `resource(…, on = "videos")` that is on the stack. Small settings: `var tier by Store.text("studio.tier", "pro")`.
+
+## Talk to the server
+
+`Api.get/post/put/patch/delete<Answer>("/v1/…", json("title" to title))`. The session goes along by itself. Whatever fails is an `ApiException` with a Thai `message` to show as it is; ask it `needsCredits`, `needsPlan`, `needsProfile`, `suspended`, `offline`, or look at `code`. A null in `json()` is left out. Addresses in answers may be relative: `NetImage` and `Video` know, elsewhere use `Hosts.absolute(url)`. Calls to the sign-in host: `Auth.withSession("POST", "/change-password", json(…))`.
+
+**Loading, empty, error.** `loaded(resource)` in a `Page`, `Loaded(resource)` elsewhere: skeleton, then the content, or the reason with "ลองใหม่" (or "เข้าสู่ระบบ"). Old data stays while it loads again. Pass a `skeleton` shaped like the content when it is not plain rows. Empty is your job: `EmptyState` with one action.
+
+**A button that calls.** `val save = action("save")`, then `save.run { Api.put<Unit>(…); nav.back() }`; `PillButton(if (save.busy) "กำลังบันทึก" else "บันทึก", …, busy = save.busy)`; `save.error?.let { Notice(it.message, tone = NoticeTone.Bad) }` above it.
+
+**After orders or credits change.** `Waiting.refresh(now = true)` for the red counts, `Session.refreshCredits()` for the balance.
+
+**Upload.** `val pick = pickMedia(PickVisualMedia.VideoOnly) { files -> send.run { url = Uploads.send(files.first(), UploadFor.Video) { progress = it } } }`. Cancelling the coroutine stops it. Over 50 MB it goes in parts by itself. Photos first through `smallJpeg(photo)`. A picked address is readable only while the app runs: the editor copies with `picked.copyTo(file)`.
+
+**Selling.** Hide what `AppConfig.now.features` says: `payments` every buy button, `digitalSales` credits, Pro, paid templates, style packs and boosts.
+
+## Sheets, dialogs, the sign-in gate
+
+Write them in the screen, next to the state that opens them; they are drawn above everything.
+
+```kotlin
+var picked by remember { mutableStateOf<ServiceCard?>(null) }
+val service = kept(picked)          // still there while the sheet slides away
+BottomSheet(picked != null, { picked = null }, title = service?.title) { … }
+AskDialog(ask, { ask = false }, "ลบคลิปนี้", "ลบคลิป", ::delete, kind = ButtonKind.Delete)
+Toasts.show("ลบแล้ว", "ย้อนกลับ") { undo() }
+```
+
+A step that needs an account: `nav.withAccount("บันทึกครีเอเตอร์ไว้ดูทีหลัง") { model.save() }`. The text finishes the sentence "ใช้บัญชี Edity เพื่อ…". The block runs after the sign-in, so it may touch `nav` and retained models, not `remember`ed state. Sign out with `nav.signOut()`. When the server ends a session the shell asks by itself and the screen stays.
+
+## Look at it
+
+`edity://gallery` (or a long press on the logo, debug builds) shows every component in its states, the gate, an upload and the player. Start there before writing a new one.
+
+```sh
+emulator -avd edity_api36 -port 5580 -gpu host -no-snapshot     # add -no-window; a second copy: other port, -read-only
+export EDITY_DEVICE=emulator-5580
+tools/see.py link edity://hub/videos; tools/see.py shot /tmp/videos.png
+tools/see.py list; tools/see.py tap "บันทึก"; tools/see.py errors
+```
+
+Check each screen at 360dp and 411dp (`adb shell wm size 1080x1920; wm density 480`), with `settings put system font_scale 1.3`, sideways, signed out and with the network off. Judge smoothness only with `-gpu host` and a `-Pedity.local` release build: the software renderer is slow for every app.
+
+Several people in this folder: your build fails when somebody's file is half written. Build from a copy: `rsync -a --delete --exclude build --exclude .gradle --exclude .kotlin edity_android/ /tmp/me/` and run Gradle there.
+
+## Libraries
+
+No new library without the owner's yes. The app uses Compose foundation, ui and animation, `activity-ktx`, `core-ktx`, `core-splashscreen`, `lifecycle`, coroutines, kotlinx-serialization, OkHttp, and Credential Manager for Google sign-in. The build has to work with `--offline`, which explains some odd lines:
+
+| What | Why |
+|---|---|
+| `androidx/customview/poolingcontainer/PoolingContainer.kt` | the library was not in the cache; Compose needs its few functions, so they are written here. To drop it: add the library and delete the file and the `exclude` |
+| `graphics-path` left out | only `Path.iterator()` uses it. Do not call that; `PathMeasure` works |
+| `lifecycle-process` left out, two start-up entries removed in the manifest | only the downloadable emoji font needed them |
+| three `-ktx` libraries left out, versions forced | empty shells, and versions that are in the cache |
+| no `activity-compose` | its parts are written here: `forResult`, `pickMedia`, `BackHandler`, `PredictiveBack` |
+| no Material | buttons, sheets and ripples are ours |
+| no Media3 | `Video` uses the system's MediaPlayer; the editor and export use MediaCodec, MediaMuxer and OpenGL |
+| Credential Manager and `googleid` | Google sign-in only (`core/session/GoogleSignIn.kt`). The owner agreed to them on 2026-12-16. The button shows when `/v1/app/config` gives `google.webClientId` |
+
+Refer to fonts and pictures as `R.font.kanit_bold`, never by name at run time: the release build drops what no code mentions.
