@@ -1,5 +1,7 @@
 # How the Android app is put together
 
+Follow the [Edity UX/UI plan](https://github.com/Natthaphatpiw/edity/blob/feat/redesign-float/docs/UX_UI_Phone_plan.md) in the web repository for Phase 1 results, the feature audit checklist, sign-in and push setup, and the shared progress log.
+
 One activity, one Gradle module, Compose without Material. `docs/APPS.md` in the web repo decides what is built, `DESIGN.md` how it looks, `edity_backend/docs/MOBILE_API.md` what the server says. The exact Thai wording comes from the web page that does the same job.
 
 ## Packages and owners
