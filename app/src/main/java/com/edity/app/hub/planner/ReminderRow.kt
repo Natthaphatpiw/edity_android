@@ -64,7 +64,7 @@ internal fun ReminderRow(item: PlannerItem, modifier: Modifier = Modifier) {
             onClick = { open = true },
         )
         if (refused) Notice("ยังเตือนไม่ได้ เพราะปิดการแจ้งเตือนของ Edity ไว้", Modifier.padding(top = 6.dp), NoticeTone.Warn, "เปิด") {
-            val settings = if (Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName) else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             runCatching { context.startActivity(settings) }
         }
         if (!exact && !refused && at != null && Reminders.moment(item, at) != null) Notice("เครื่องนี้อาจเตือนช้าไปบ้าง ถ้าอยากให้ตรงเวลา เปิดสิทธิ์นาฬิกาปลุกให้ Edity", Modifier.padding(top = 6.dp), NoticeTone.Sky, "เปิดสิทธิ์") {

@@ -178,7 +178,7 @@ internal class PreviewEngine {
                 // a stream that jumped still holds the picture from before: better than a black flash
                 s.sheet?.takeIf { same || s.shown != VideoStream.NONE || coarse }?.let { PictureSource(it, s.width, s.height, s.turn, listOf(asset.id, s.shown)) }
             } catch (_: IllegalStateException) { // the decoder was taken away: a new one next frame
-                pool!!.close(s)
+                pool!!.failed(s)
                 settled = false
                 null
             }

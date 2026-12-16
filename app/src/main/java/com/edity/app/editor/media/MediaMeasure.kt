@@ -1,10 +1,10 @@
 package com.edity.app.editor.media
 
 import android.graphics.BitmapFactory
-import android.media.ExifInterface
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import androidx.exifinterface.media.ExifInterface
 import com.edity.app.core.generated.MediaAsset
 import java.io.File
 

@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -63,6 +62,7 @@ import com.edity.app.design.Type
 import com.edity.app.design.kept
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.semibold
+import com.edity.app.design.windowHeightDp
 import com.edity.app.market.KeepFresh
 import com.edity.app.market.RoomFrame
 import com.edity.app.market.order.revisionsLeft
@@ -137,8 +137,8 @@ private fun Room(desk: ReviewDesk, room: ReviewRoomData, review: ReviewLink) {
     var writing by remember { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Verdict?>(null) }
     // held sideways there is no room for a clip that stays
-    val flat = LocalConfiguration.current.screenHeightDp < 520
-    val tall = if (writing) 150.dp else (LocalConfiguration.current.screenHeightDp * 0.36f).dp.coerceIn(150.dp, 340.dp)
+    val flat = windowHeightDp < 520
+    val tall = if (writing) 150.dp else (windowHeightDp * 0.36f).dp.coerceIn(150.dp, 340.dp)
     RoomFrame(
         head = {
             ReviewHead(room, review, owner)

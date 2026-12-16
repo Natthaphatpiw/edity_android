@@ -3,17 +3,17 @@ package com.edity.app.make.images
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.util.Base64
+import androidx.exifinterface.media.ExifInterface
 import com.edity.app.core.media.jpeg
 import com.edity.app.core.media.within
 import com.edity.app.core.net.json
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 /** pictures in and out of the AI; the sizes and the white edge are the website's (`lib/ai/images.ts`) */
 internal object PictureWork {

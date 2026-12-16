@@ -37,7 +37,7 @@ import com.edity.app.shared.PlatformMarks
 internal fun JobCard(job: JobPost, onClick: () -> Unit) {
     EdityCard(onClick = onClick) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(job.brandName, size = 44.dp)
+            Avatar(job.brandName, null, size = 44.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(job.title, style = Type.Lg.medium, maxLines = 3)
                 Facts(job.brandName, Labels.marketCategories[job.category], job.goal?.takeIf { it != "organic" }?.let { Labels.jobGoal[it] })

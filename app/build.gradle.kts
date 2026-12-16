@@ -21,7 +21,8 @@ android {
     defaultConfig {
         applicationId = "com.edity.app"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0.0"
         // both interface languages the system parts may speak; everything of ours is Thai
@@ -93,6 +94,9 @@ dependencies {
     implementation(libs.compose.runtime)
     implementation(libs.activity.ktx)
     implementation(libs.core.ktx)
+    implementation(libs.exif)
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.test.runner)
     implementation(libs.core.splashscreen)
     // The manifest references InitializationProvider directly to remove two initializers.
     implementation(libs.startup.runtime)

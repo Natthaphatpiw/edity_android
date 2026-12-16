@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.util.Base64
+import androidx.core.graphics.createBitmap
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.image.Images
 import com.edity.app.core.media.jpeg
@@ -11,13 +12,13 @@ import com.edity.app.core.media.within
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.editor.Editor
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.min
 
 /** The person's own pictures and second clips: read by the AI while the footage is watched, and told to the plan (the website's `lib/ai/settle.ts`) */
 internal class HandedMedia(private val x: CutContext, private val pictures: List<MediaAsset>, private val extras: List<MediaAsset>) {
@@ -108,7 +109,7 @@ internal class HandedMedia(private val x: CutContext, private val pictures: List
 
 internal fun Bitmap.onWhite(): Bitmap {
     if (!hasAlpha()) return this
-    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val out = createBitmap(width, height)
     out.eraseColor(android.graphics.Color.WHITE)
     Canvas(out).drawBitmap(this, 0f, 0f, null)
     return out

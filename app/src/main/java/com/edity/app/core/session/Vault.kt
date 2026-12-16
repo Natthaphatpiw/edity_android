@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -29,7 +30,7 @@ internal class Vault(context: Context) {
                 Base64.encodeToString(cipher.iv + cipher.doFinal(it.toByteArray()), Base64.NO_WRAP)
             }.getOrNull()
         }
-        prefs.edit().apply { if (sealed == null) remove(name) else putString(name, sealed) }.apply()
+        prefs.edit { if (sealed == null) remove(name) else putString(name, sealed) }
     }
 
     private fun key(): SecretKey {

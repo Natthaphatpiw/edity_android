@@ -3,6 +3,7 @@ package com.edity.app.editor.media
 import com.edity.app.core.generated.Clip
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.Project
+import com.edity.app.core.net.ApiException
 import com.edity.app.editor.draw.FrameSources
 import com.edity.app.editor.draw.GlKit
 import com.edity.app.editor.draw.PictureSource
@@ -15,6 +16,7 @@ import kotlin.math.abs
 internal class VideoPool(private val kit: GlKit, private val most: Int) {
     private val streams = ArrayList<VideoStream>()
     private val broken = HashMap<String, Long>()
+    private val software = mutableSetOf<String>()
     private var frame = 0L
     private var active = emptySet<String>()
 
@@ -33,9 +35,11 @@ internal class VideoPool(private val kit: GlKit, private val most: Int) {
         while (streams.size >= most) if (!closeOne()) break
         while (true) {
             try {
-                return use(VideoStream(kit, a.id, file).also { streams += it }, c)
+                return use(VideoStream(kit, a.id, file, a.id in software).also { streams += it }, c)
             } catch (_: Exception) { // no decoder free, or a file this phone cannot read
-                if (!closeOne()) { broken[a.id] = System.currentTimeMillis(); return null }
+                if (closeOne() || software.add(a.id)) continue
+                broken[a.id] = System.currentTimeMillis()
+                return null
             }
         }
     }
@@ -61,7 +65,14 @@ internal class VideoPool(private val kit: GlKit, private val most: Int) {
         streams.filter { s -> p.clips.none { it.id == s.owner && it.assetId == s.asset } }.forEach { it.owner = null }
     }
 
-    fun close(s: VideoStream) {
+    // Some devices accept configuration but reject the first input buffers.
+    // Remember the fallback for the rest of this session and avoid an endless retry.
+    fun failed(s: VideoStream) {
+        close(s)
+        if (s.software) broken[s.asset] = System.currentTimeMillis() else software.add(s.asset)
+    }
+
+    private fun close(s: VideoStream) {
         streams -= s
         s.release()
     }
@@ -70,25 +81,30 @@ internal class VideoPool(private val kit: GlKit, private val most: Int) {
         streams.forEach { it.release() }
         streams.clear()
         broken.clear()
+        software.clear()
     }
 }
 
 /** For the export and covers: waits for the exact frame */
-internal class ExactSources(kit: GlKit) : FrameSources {
+internal class ExactSources(kit: GlKit, private val exporting: Boolean = false) : FrameSources {
     private val pool = VideoPool(kit, 3)
     private val stills = Stills(wait = true)
 
     fun next(active: Set<String>) = pool.next(active)
 
     override fun video(clip: Clip, asset: MediaAsset, seconds: Double): PictureSource? {
-        val s = pool.stream(clip, asset, seconds) ?: return null
-        return try {
-            s.to(seconds)
-            s.sheet?.let { PictureSource(it, s.width, s.height, s.turn, listOf(asset.id, s.shown)) }
-        } catch (_: IllegalStateException) { // the decoder died: a new one next frame
-            pool.close(s)
-            null
+        for (attempt in 0..1) {
+            val s = pool.stream(clip, asset, seconds) ?: break
+            try {
+                check(s.to(seconds) && s.shown != VideoStream.NONE)
+                val frame = checkNotNull(s.sheet)
+                return PictureSource(frame, s.width, s.height, s.turn, listOf(asset.id, s.shown))
+            } catch (_: IllegalStateException) {
+                pool.failed(s)
+            }
         }
+        if (exporting) throw ApiException(400, "อ่านภาพจากคลิปไม่ได้ ลองเลือกไฟล์ต้นฉบับอีกครั้ง")
+        return null
     }
 
     override fun image(asset: MediaAsset) = stills.get(asset)

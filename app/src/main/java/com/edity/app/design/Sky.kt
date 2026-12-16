@@ -18,7 +18,7 @@ enum class Sky(internal val height: Dp) { Tall(440.dp), Short(320.dp) }
 
 /** the ground with the sky over its top. [Page] draws it already; only a screen without a Page needs it */
 @Composable
-fun SkyBackground(sky: Sky = Sky.Short, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun SkyBackground(sky: Sky, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxSize().sky(sky), content = content)
 }
 

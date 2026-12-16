@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -63,6 +62,7 @@ import com.edity.app.design.Type
 import com.edity.app.design.semibold
 import com.edity.app.design.sky
 import com.edity.app.design.skyVeil
+import com.edity.app.design.windowHeightDp
 
 /**
  * The studio's page: the sky with what stands in it, and a white sheet that goes down to the end of the screen.
@@ -82,7 +82,7 @@ internal fun SheetPage(
 ) {
     val top = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
     val under = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + LocalPageFrame.current.below
-    val low = typing() || LocalConfiguration.current.screenHeightDp < 480
+    val low = typing() || windowHeightDp < 480
     // a camera at the side pushes the words in, the white goes on to the glass
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val edge = max(sides.calculateLeftPadding(LayoutDirection.Ltr), sides.calculateRightPadding(LayoutDirection.Ltr))

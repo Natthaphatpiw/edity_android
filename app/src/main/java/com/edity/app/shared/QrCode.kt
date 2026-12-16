@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.createBitmap
 import kotlin.math.abs
 
 /** A QR code, sharp at any size. Give it a square through [modifier] and keep white around it */
@@ -29,7 +30,7 @@ fun qrBitmap(text: String, side: Int = 1024): Bitmap? {
     val dots = qrDots(text) ?: return null
     val k = side / (dots.size + 8)
     val edge = (side - k * dots.size) / 2
-    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(side, side)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.WHITE)
     val black = Paint().apply { color = android.graphics.Color.BLACK }

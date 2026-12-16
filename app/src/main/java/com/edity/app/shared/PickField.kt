@@ -54,7 +54,7 @@ fun FieldFace(text: String, onClick: () -> Unit, label: String, modifier: Modifi
 @Composable
 fun <K> PickField(label: String, options: List<Pair<K, String>>, value: K, onPick: (K) -> Unit, modifier: Modifier = Modifier, help: String? = null, error: String? = null, empty: String = "เลือก", enabled: Boolean = true) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Labelled(label, help, error, modifier) { FieldFace(options.firstOrNull { it.first == value }?.second.orEmpty(), { open = true }, label, empty = empty, enabled = enabled) }
+    Labelled(label, modifier, help, error) { FieldFace(options.firstOrNull { it.first == value }?.second.orEmpty(), { open = true }, label, empty = empty, enabled = enabled) }
     PickSheet(open, { open = false }, label, options, value, onPick)
 }
 

@@ -1,7 +1,7 @@
 package com.edity.app.market
 
-import android.net.Uri
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.core.net.toUri
 import com.edity.app.core.format.baht
 import com.edity.app.core.format.dateTime
 import com.edity.app.core.format.number
@@ -9,13 +9,13 @@ import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.PlatformStat
 import com.edity.app.market.order.path
-import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 // Sentences the market says about a job, an order and a creator, the same on every screen.
 
@@ -66,7 +66,7 @@ fun safeLink(s: String?) = s?.trim()?.takeIf { it.startsWith("http://", true) ||
 
 /** "tiktok.com/@shop/video/…" */
 fun shortLink(url: String): String {
-    val u = Uri.parse(url)
+    val u = url.toUri()
     val path = u.path.orEmpty().trimEnd('/')
     return u.host.orEmpty().removePrefix("www.") + if (path.length > 28) path.take(28) + "…" else path
 }

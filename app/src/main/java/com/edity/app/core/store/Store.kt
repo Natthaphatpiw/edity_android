@@ -2,6 +2,7 @@ package com.edity.app.core.store
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.edity.app.core.net.AppJson
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
@@ -27,19 +28,19 @@ object Store {
     var webOrigin by text("config.web", "")
     var authOrigin by text("config.auth", "")
 
-    fun flag(key: String, default: Boolean) = property({ prefs.getBoolean(key, default) }, { prefs.edit().putBoolean(key, it).apply() })
-    fun number(key: String, default: Long) = property({ prefs.getLong(key, default) }, { prefs.edit().putLong(key, it).apply() })
-    fun text(key: String, default: String) = property({ prefs.getString(key, default) ?: default }, { prefs.edit().putString(key, it).apply() })
+    fun flag(key: String, default: Boolean) = property({ prefs.getBoolean(key, default) }, { prefs.edit { putBoolean(key, it) } })
+    fun number(key: String, default: Long) = property({ prefs.getLong(key, default) }, { prefs.edit { putLong(key, it) } })
+    fun text(key: String, default: String) = property({ prefs.getString(key, default) ?: default }, { prefs.edit { putString(key, it) } })
 
     /** any @Serializable value. One that no longer fits the class reads as null */
     inline fun <reified T : Any> json(key: String): ReadWriteProperty<Any?, T?> = json(key, serializer<T>())
 
     fun <T : Any> json(key: String, of: KSerializer<T>) = property<T?>(
         { prefs.getString(key, null)?.let { runCatching { AppJson.decodeFromString(of, it) }.getOrNull() } },
-        { v -> prefs.edit().apply { if (v == null) remove(key) else putString(key, AppJson.encodeToString(of, v)) }.apply() },
+        { v -> prefs.edit { if (v == null) remove(key) else putString(key, AppJson.encodeToString(of, v)) } },
     )
 
-    fun remove(prefix: String) = prefs.edit().apply { prefs.all.keys.filter { it.startsWith(prefix) }.forEach(::remove) }.apply()
+    fun remove(prefix: String) = prefs.edit { prefs.all.keys.filter { it.startsWith(prefix) }.forEach(::remove) }
 
     private fun <T> property(read: () -> T, write: (T) -> Unit) = object : ReadWriteProperty<Any?, T> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = read()

@@ -1,5 +1,6 @@
 package com.edity.app.market.pay
 
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas // keep
@@ -125,7 +126,7 @@ internal fun PromptPay(desk: PayDesk, p: PaymentOrder, taxInvoice: Boolean, onOt
 private fun qrCard(context: Context, p: PaymentOrder): Bitmap {
     val side = 1024
     val qr = qrBitmap(p.qrPayload, side) ?: throw ApiException(400, "บันทึกรูปไม่สำเร็จ ลองใหม่อีกครั้ง")
-    val card = Bitmap.createBitmap(side, side + side / 5, Bitmap.Config.ARGB_8888)
+    val card = createBitmap(side, side + side / 5)
     val canvas = Canvas(card)
     canvas.drawColor(Palette.Card.toArgb())
     canvas.drawBitmap(qr, 0f, 0f, null)

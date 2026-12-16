@@ -1,7 +1,7 @@
 package com.edity.app.market.order
 
-import android.net.Uri
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.core.net.toUri
 import com.edity.app.account.legal.termsText
 import com.edity.app.core.Hosts
 import com.edity.app.core.generated.CreatorProfile
@@ -85,7 +85,7 @@ val Order.tone
 /** a draft sent through the review room, where comments are pinned to moments */
 val OrderDelivery.reviewToken get() = if (link.startsWith("/review/")) link.removePrefix("/review/") else null
 
-private val OrderDelivery.address get() = Uri.parse(Hosts.absolute(link))
-val OrderDelivery.isStored get() = link.startsWith("/v1/") || address.host.orEmpty().let { it.endsWith(".blob.vercel-storage.com") || it == Uri.parse(Hosts.api).host }
+private val OrderDelivery.address get() = Hosts.absolute(link).toUri()
+val OrderDelivery.isStored get() = link.startsWith("/v1/") || address.host.orEmpty().let { it.endsWith(".blob.vercel-storage.com") || it == Hosts.api.toUri().host }
 /** a clip kept by Edity plays in the app; everything else is a link */
 val OrderDelivery.isClip get() = isStored && address.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase() in listOf("mp4", "mov", "webm", "m4v")

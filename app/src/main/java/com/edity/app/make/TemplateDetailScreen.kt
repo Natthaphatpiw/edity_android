@@ -19,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -63,6 +62,7 @@ import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.raiseShadow
 import com.edity.app.design.rememberVideo
+import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.openEditor
 import com.edity.app.make.cut.at
 import com.edity.app.make.cut.list
@@ -164,7 +164,7 @@ fun TemplateDetailScreen(route: MakeRoute.TemplateDetail) {
 @Composable
 private fun Film(t: ClipTemplate) {
     val shape = ratioOf(t.aspectRatio)
-    val tall = (LocalConfiguration.current.screenHeightDp * 0.52f).dp.coerceIn(220.dp, 460.dp)
+    val tall = (windowHeightDp * 0.52f).dp.coerceIn(220.dp, 460.dp)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.height(tall).aspectRatio(shape, matchHeightConstraintsFirst = true).raiseShadow(Corner.card)) {
             val film = t.previewVideo

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import androidx.core.graphics.createBitmap
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.editor.engine.Ink
 
@@ -14,7 +15,7 @@ internal object SlotCard {
         val w = (a.width ?: 540.0).toInt().coerceIn(200, 1080)
         val h = (a.height ?: 960.0).toInt().coerceIn(200, 1920)
         val i = slot.index.toInt()
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val b = createBitmap(w, h)
         val g = Canvas(b)
         val ink = Ink.of("#16191d")!!
         g.drawColor(Ink.of(if (i % 2 == 1) "#eef7d6" else "#e6f5ff")!!.argb)

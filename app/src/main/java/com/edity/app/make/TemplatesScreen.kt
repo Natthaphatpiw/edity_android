@@ -20,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.StylePack
@@ -49,6 +48,7 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
 import com.edity.app.design.semibold
+import com.edity.app.design.windowWidthDp
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.home.TemplateTile
 import com.edity.app.make.styles.MyPacks
@@ -88,7 +88,7 @@ fun TemplatesScreen(route: MakeRoute.Templates) {
     val packs = resource("packs", on = "packs") { Api.get<Paged<StylePack>>("/v1/style-packs") }
     val mine = if (Session.signedIn) resource("my-packs", on = "packs") { Api.get<MyPacks>("/v1/style-packs/mine") } else null
     val list = rememberLazyListState()
-    val columns = if (LocalConfiguration.current.screenWidthDp >= 560) 3 else 2
+    val columns = if (windowWidthDp >= 560) 3 else 2
 
     Page(
         if (styles) "สไตล์ตัดต่อ" else "เทมเพลตวิดีโอ",

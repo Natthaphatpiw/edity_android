@@ -1,9 +1,9 @@
 package com.edity.app.editor.draw
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.core.graphics.createBitmap
 import com.edity.app.editor.engine.Ink
 import com.edity.app.editor.engine.Tear
 import com.edity.app.editor.engine.isVideo
@@ -91,7 +91,7 @@ private fun FrameRenderer.torn(r: Box, amp: Double, seed: String): Edge.Cut {
     val key = listOf("torn", seed, (r.w * 4).roundToInt(), (r.h * 4).roundToInt(), (amp * 4).roundToInt())
     val mask = drawn[key] ?: run {
         val q = min(1.0, 1600 / max(box.w, box.h))
-        val b = Bitmap.createBitmap(ceil(box.w * q).toInt(), ceil(box.h * q).toInt(), Bitmap.Config.ARGB_8888)
+        val b = createBitmap(ceil(box.w * q).toInt(), ceil(box.h * q).toInt())
         val g = Canvas(b)
         g.scale(q.toFloat(), q.toFloat())
         g.translate(-box.x.toFloat(), -box.y.toFloat())

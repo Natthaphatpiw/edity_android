@@ -4,7 +4,6 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import android.os.Build
 import com.edity.app.core.Core
 import java.io.File
 import java.io.RandomAccessFile
@@ -78,7 +77,7 @@ internal class PcmFile(val id: String, private val source: File, private val fil
                 val out = raf.channel.map(FileChannel.MapMode.READ_WRITE, 0, raf.length()).order(ByteOrder.LITTLE_ENDIAN) as MappedByteBuffer
                 map = out
                 val c = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).also { codec = it }
-                if (Build.VERSION.SDK_INT >= 24) format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
                 c.configure(format, null, null, 0)
                 c.start()
                 val sink = Sink(out.asShortBuffer(), (raf.length() / 4).toInt())
@@ -106,7 +105,7 @@ internal class PcmFile(val id: String, private val source: File, private val fil
                         b.position(info.offset).limit(info.offset + info.size)
                         // sound that starts later than the picture keeps its place
                         sink.seek(info.presentationTimeUs / 1e6, f.getInteger(MediaFormat.KEY_SAMPLE_RATE))
-                        sink.add(b, f.getInteger(MediaFormat.KEY_CHANNEL_COUNT), f.getInteger(MediaFormat.KEY_SAMPLE_RATE), if (Build.VERSION.SDK_INT >= 24 && f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT)
+                        sink.add(b, f.getInteger(MediaFormat.KEY_CHANNEL_COUNT), f.getInteger(MediaFormat.KEY_SAMPLE_RATE), if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT)
                         frames = sink.written
                         peaks = sink.peaks()
                     }

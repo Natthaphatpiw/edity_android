@@ -111,7 +111,7 @@ private fun OfferRow(p: Proposal, alone: Boolean, busy: Boolean, enabled: Boolea
     val who = p.creator
     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().pressRow(label = "ดูโปรไฟล์", onClick = onWho), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Avatar(who?.name ?: "?", size = 48.dp)
+            Avatar(who?.name ?: "?", null, size = 48.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 VerifiedName(who?.name.orEmpty(), who?.verified == true)
                 Facts(who?.let { Labels.levelLabel[it.level] }, who?.platforms?.top?.takeIf { it.followers > 0 }?.let { "ผู้ติดตาม ${count(it.followers)}" })

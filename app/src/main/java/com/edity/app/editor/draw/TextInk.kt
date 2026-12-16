@@ -1,11 +1,12 @@
 package com.edity.app.editor.draw
 
-import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
 import com.edity.app.core.generated.Clip
 import com.edity.app.editor.engine.Ink
 import com.edity.app.editor.engine.Keys
@@ -87,7 +88,7 @@ private fun FrameRenderer.emoji(text: String, px: Double): Pair<Sheet, Box> {
     val box = Box(-w / 2.0 / size, -h / 2.0 / size, w / size, h / size)
     val key = listOf("emoji", text, size)
     return (drawn[key] ?: run {
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val b = createBitmap(w, h)
         val f = p.fontMetrics
         Canvas(b).drawText(text, (w - width) / 2, h / 2f - (f.ascent + f.descent) / 2, p)
         drawn.put(key, Gl.upload(b, levels = true), b.byteCount * 4 / 3).also { b.recycle() }
@@ -236,7 +237,7 @@ private class TextPen(val r: FrameRenderer, val lines: TextLines, val move: Move
         val at = Box(box.x, box.y, w / q, h / q)
         val key = listOf("text", System.identityHashCode(lines), part, unit?.line, unit?.from, unit?.to, shown, (q * 4096).roundToInt(), if (shade) (turn * 8).roundToInt() else 0)
         drawn(key)?.let { return it to at }
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val b = createBitmap(w, h)
         val g = Canvas(b)
         g.scale(q.toFloat(), q.toFloat())
         g.translate(-box.x.toFloat(), -box.y.toFloat())
@@ -258,16 +259,16 @@ private class TextPen(val r: FrameRenderer, val lines: TextLines, val move: Move
             while (from < to) {
                 var end = from + 1
                 while (end < to && row[end].lit == row[from].lit && lines.arc == 0.0) end++
-                g.save()
-                val origin = if (unit != null) -(row[unit.from].x + row[unit.to - 1].x + row[unit.to - 1].width) / 2 to 0.0
-                else if (lines.arc != 0.0) {
-                    val a = bend(l, row[from].mid, Affine())
-                    g.translate(a.tx.toFloat(), a.ty.toFloat())
-                    g.rotate(Math.toDegrees(kotlin.math.atan2(a.b, a.a)).toFloat())
-                    -row[from].mid to 0.0
-                } else l.x to l.y
-                run(g, l, row.subList(from, end), part, origin.first, origin.second + VideoFonts.drop(st.font) * l.size)
-                g.restore()
+                g.withSave {
+                    val origin = if (unit != null) -(row[unit.from].x + row[unit.to - 1].x + row[unit.to - 1].width) / 2 to 0.0
+                    else if (lines.arc != 0.0) {
+                        val a = bend(l, row[from].mid, Affine())
+                        g.translate(a.tx.toFloat(), a.ty.toFloat())
+                        g.rotate(Math.toDegrees(kotlin.math.atan2(a.b, a.a)).toFloat())
+                        -row[from].mid to 0.0
+                    } else l.x to l.y
+                    run(g, l, row.subList(from, end), part, origin.first, origin.second + VideoFonts.drop(st.font) * l.size)
+                }
                 from = end
             }
         }
@@ -289,15 +290,15 @@ private class TextPen(val r: FrameRenderer, val lines: TextLines, val move: Move
             if (!st.shadow || part == Part.Mask) return
             val unit = r.k / scale
             val rad = Math.toRadians(turn)
-            g.save()
-            g.translate((sin(rad) * 4 * unit).toFloat(), (cos(rad) * 4 * unit).toFloat())
-            paint.colorFilter = PorterDuffColorFilter(Ink(0f, 0f, 0f, 1f).argb, PorterDuff.Mode.SRC_IN)
-            paint.maskFilter = BlurMaskFilter(max(0.05, (sigma * unit - 0.5) / 0.57735).toFloat(), BlurMaskFilter.Blur.NORMAL)
-            paint.color = Ink(0f, 0f, 0f, a.toFloat()).argb
-            put(emoji = false)
-            paint.colorFilter = null
-            paint.maskFilter = null
-            g.restore()
+            g.withSave {
+                g.translate((sin(rad) * 4 * unit).toFloat(), (cos(rad) * 4 * unit).toFloat())
+                paint.colorFilter = PorterDuffColorFilter(Ink(0f, 0f, 0f, 1f).argb, PorterDuff.Mode.SRC_IN)
+                paint.maskFilter = BlurMaskFilter(max(0.05, (sigma * unit - 0.5) / 0.57735).toFloat(), BlurMaskFilter.Blur.NORMAL)
+                paint.color = Ink(0f, 0f, 0f, a.toFloat()).argb
+                put(emoji = false)
+                paint.colorFilter = null
+                paint.maskFilter = null
+            }
         }
         if (stroke > 0 && (part == Part.All || part == Part.Stroke)) {
             paint.style = Paint.Style.STROKE

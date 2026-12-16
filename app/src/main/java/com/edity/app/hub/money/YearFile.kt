@@ -22,7 +22,7 @@ fun yearFile(f: FinanceSummary): File {
     val edity = f.payouts.filter { it.year == year }.map {
         YearLine(Books.day(it.paidAt), "Edity", "", it.label, it.netThb, if (it.whtThb > 0 && it.netThb > 0) (it.whtThb / it.netThb * 100).roundToLong().toDouble() else 0.0, it.whtThb, if (it.whtThb > 0) "ขอจาก Edity" else "")
     }
-    val thai = Collator.getInstance(Locale("th", "TH"))
+    val thai = Collator.getInstance(Locale.forLanguageTag("th-TH"))
     val lines = (own + edity).sortedWith(compareBy<YearLine, String>(thai::compare) { it.payer }.thenBy { it.day })
     fun id(v: String) = PlainDigits(if (v.isNotEmpty() && v.all { it.isDigit() || it == ' ' || it == '-' }) v.filter(Char::isDigit) else v)
     val gross = lines.sumOf { it.gross }

@@ -19,7 +19,7 @@ import com.edity.app.design.RoundIconButton
 /** A list of short lines a form grows one by one: deliverables, the points of a brief */
 @Composable
 fun LinesField(label: String, lines: List<String>, onChange: (List<String>) -> Unit, modifier: Modifier = Modifier, placeholder: String = "", most: Int = 8, maxLength: Int = 120, help: String? = null, error: String? = null, add: String = "เพิ่มอีกข้อ") {
-    Labelled(label, help, error, modifier) {
+    Labelled(label, modifier, help, error) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             lines.forEachIndexed { i, line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

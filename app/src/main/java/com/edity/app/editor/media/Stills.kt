@@ -3,8 +3,8 @@ package com.edity.app.editor.media
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.util.Base64
+import androidx.exifinterface.media.ExifInterface
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.editor.draw.Gl
 import com.edity.app.editor.draw.Keep

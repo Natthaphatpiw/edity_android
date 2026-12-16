@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -23,11 +22,12 @@ import com.edity.app.design.Star
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.raiseShadow
+import com.edity.app.design.windowHeightDp
 
 /** น้อง Edity behind the edge of the sheet, saying one line */
 @Composable
 internal fun EditySays(words: String, modifier: Modifier = Modifier) {
-    val star = if (LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenHeightDp < 480) 112.dp else 156.dp
+    val star = if (LocalDensity.current.fontScale > 1.15f || windowHeightDp < 480) 112.dp else 156.dp
     Box(modifier.fillMaxWidth().heightIn(min = star * 0.82f)) {
         Star(Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = star * 0.16f), size = star)
         Box(

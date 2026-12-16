@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 /** a person or a brand: their picture, or the first letter of the name on a tint that stays theirs. The name must stand beside it: TalkBack hears nothing here */
 @Composable
-fun Avatar(name: String, image: String? = null, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+fun Avatar(name: String, image: String?, modifier: Modifier = Modifier, size: Dp = 48.dp) {
     val clean = name.trim()
     val first = if (clean.isEmpty()) "?" else String(Character.toChars(clean.codePointAt(0)))
     // the same sum as on the web, so a person has the same colour in both places

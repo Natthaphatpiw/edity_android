@@ -1,8 +1,8 @@
 package com.edity.app.editor.draw
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.core.graphics.createBitmap
 import com.edity.app.core.generated.Clip
 import com.edity.app.editor.engine.Ease
 import com.edity.app.editor.engine.Ink
@@ -64,7 +64,7 @@ internal fun FrameRenderer.watermark(words: String) {
     fun art(stroke: Boolean): Sheet {
         val key = listOf("mark", words, size, stroke)
         return drawn[key] ?: run {
-            val b = Bitmap.createBitmap(box.w.toInt(), box.h.toInt(), Bitmap.Config.ARGB_8888)
+            val b = createBitmap(box.w.toInt(), box.h.toInt())
             if (stroke) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = edge.toFloat()

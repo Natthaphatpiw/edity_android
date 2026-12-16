@@ -70,7 +70,7 @@ fun Skeleton(modifier: Modifier = Modifier, shape: Shape = Corner.inner) {
 
 /** rows that are still loading */
 @Composable
-fun SkeletonRows(rows: Int = 3, modifier: Modifier = Modifier, height: Dp = 56.dp) {
+fun SkeletonRows(rows: Int, modifier: Modifier = Modifier, height: Dp = 56.dp) {
     Column(modifier.fillMaxWidth().semantics { contentDescription = "กำลังโหลด" }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(rows) { Skeleton(Modifier.fillMaxWidth().height(height), Corner.field) }
     }

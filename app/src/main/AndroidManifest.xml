@@ -21,6 +21,7 @@
     <application
         android:name=".EdityApp"
         android:allowBackup="false"
+        android:fullBackupContent="@xml/no_backup_legacy"
         android:dataExtractionRules="@xml/no_backup"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
@@ -28,7 +29,7 @@
         android:networkSecurityConfig="@xml/network_security"
         android:supportsRtl="false"
         android:theme="@style/Theme.Edity"
-        tools:targetApi="36">
+        tools:targetApi="37">
 
         <activity
             android:name=".MainActivity"
@@ -66,7 +67,7 @@
         </activity>
 
         <receiver android:name=".hub.planner.ReminderReceiver" android:exported="false" />
-        <receiver android:name=".hub.planner.ReminderBoot" android:exported="true">
+        <receiver android:name=".hub.planner.ReminderBoot" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -85,13 +86,13 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
         </provider>
 
-        <!-- started at launch by two libraries and not needed: the font is ours, and lifecycle-process is left out (ARCHITECTURE.md, "Libraries") -->
+        <!-- Emoji initialization is unnecessary for the bundled fonts. lifecycle-process is excluded (ARCHITECTURE.md, "Libraries") -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
             tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
-            <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" tools:node="remove" />
         </provider>
     </application>
 </manifest>

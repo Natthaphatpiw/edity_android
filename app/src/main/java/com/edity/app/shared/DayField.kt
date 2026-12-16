@@ -45,7 +45,7 @@ import java.time.YearMonth
 @Composable
 fun DayField(label: String, day: String?, onPick: (String?) -> Unit, modifier: Modifier = Modifier, empty: String = "เลือกวันที่", from: LocalDate? = null, to: LocalDate? = null, clears: Boolean = true, help: String? = null, error: String? = null, enabled: Boolean = true) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Labelled(label, help, error, modifier) { FieldFace(thDate(day), { open = true }, label, empty = empty, enabled = enabled) }
+    Labelled(label, modifier, help, error) { FieldFace(thDate(day), { open = true }, label, empty = empty, enabled = enabled) }
     DaySheet(open, { open = false }, label, day, onPick, from, to, clears)
 }
 

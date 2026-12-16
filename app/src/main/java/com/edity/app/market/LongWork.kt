@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,7 +28,7 @@ import kotlinx.coroutines.launch
 internal class LongWork(private val scope: CoroutineScope) {
     var doing by mutableStateOf("")
         private set
-    var part by mutableStateOf(0f)
+    var part by mutableFloatStateOf(0f)
         private set
     var busy by mutableStateOf(false)
         private set

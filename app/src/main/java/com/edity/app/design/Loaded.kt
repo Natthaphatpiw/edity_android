@@ -20,7 +20,7 @@ private fun Failed(of: Resource<*>) {
 
 /** Draws the state [of] is in: its skeleton, an error with "ลองใหม่", or the [content]. Old data stays on screen while it loads again */
 @Composable
-fun <T : Any> Loaded(of: Resource<T>, modifier: Modifier = Modifier, skeleton: @Composable () -> Unit = { SkeletonRows() }, content: @Composable (T) -> Unit) {
+fun <T : Any> Loaded(of: Resource<T>, modifier: Modifier = Modifier, skeleton: @Composable () -> Unit = { SkeletonRows(3) }, content: @Composable (T) -> Unit) {
     val data = of.data
     val error = of.error
     Column(modifier) {
@@ -33,7 +33,7 @@ fun <T : Any> Loaded(of: Resource<T>, modifier: Modifier = Modifier, skeleton: @
 }
 
 /** the same inside a [Page]: the list's items come from [content] */
-fun <T : Any> LazyListScope.loaded(of: Resource<T>, skeleton: @Composable () -> Unit = { EdityCard { SkeletonRows() } }, content: LazyListScope.(T) -> Unit) {
+fun <T : Any> LazyListScope.loaded(of: Resource<T>, skeleton: @Composable () -> Unit = { EdityCard { SkeletonRows(3) } }, content: LazyListScope.(T) -> Unit) {
     val data = of.data
     val error = of.error
     when {

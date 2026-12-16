@@ -3,6 +3,7 @@ package com.edity.app.editor.media
 import android.webkit.MimeTypeMap
 import com.edity.app.core.Core
 import com.edity.app.core.Hosts
+import com.edity.app.core.allocatableBytes
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.media.Picked
 import com.edity.app.core.net.ApiException
@@ -47,7 +48,7 @@ internal object MediaShelf {
         } catch (e: Exception) {
             part.delete()
             found.remove(id)
-            if (e is IOException || e is SecurityException || e is IllegalStateException) throw ApiException(400, if (dir.usableSpace < 50_000_000) "พื้นที่ในเครื่องเหลือน้อย ลบไฟล์ที่ไม่ใช้แล้วลองใหม่" else "เปิดไฟล์ ${from.name} ไม่ได้ ลองเลือกไฟล์อีกครั้ง") else throw e
+            if (e is IOException || e is SecurityException || e is IllegalStateException) throw ApiException(400, if (allocatableBytes(dir) < 50_000_000) "พื้นที่ในเครื่องเหลือน้อย ลบไฟล์ที่ไม่ใช้แล้วลองใหม่" else "เปิดไฟล์ ${from.name} ไม่ได้ ลองเลือกไฟล์อีกครั้ง") else throw e
         }
     }
 

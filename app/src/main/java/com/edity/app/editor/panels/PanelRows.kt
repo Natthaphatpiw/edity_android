@@ -142,7 +142,7 @@ private fun plain(v: Double): String = String.format(Locale.US, "%.6f", v).trimE
 
 /** Things side by side in columns of one width, as many as fit */
 @Composable
-internal fun <T> PanelGrid(items: List<T>, least: Dp, gap: Dp = 8.dp, rowGap: Dp = gap, modifier: Modifier = Modifier, tile: @Composable (T, Modifier) -> Unit) {
+internal fun <T> PanelGrid(items: List<T>, least: Dp, modifier: Modifier = Modifier, gap: Dp = 8.dp, rowGap: Dp = gap, tile: @Composable (T, Modifier) -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val n = ((maxWidth + gap) / (least + gap)).toInt().coerceAtLeast(1)
         Column(verticalArrangement = Arrangement.spacedBy(rowGap)) {

@@ -3,13 +3,13 @@ package com.edity.app.core.image
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
-import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.net.toUri
+import androidx.exifinterface.media.ExifInterface
 import com.edity.app.core.Core
 import com.edity.app.core.Hosts
 import com.edity.app.core.net.Http
@@ -86,7 +86,7 @@ object Images {
 
     private suspend fun bytes(url: String): ByteArray? = when {
         url.startsWith("data:") -> withContext(Dispatchers.Default) { Base64.decode(url.substringAfter(','), Base64.DEFAULT) }
-        url.startsWith("content:") || url.startsWith("file:") -> withContext(Dispatchers.IO) { Core.context.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes() } }
+        url.startsWith("content:") || url.startsWith("file:") -> withContext(Dispatchers.IO) { Core.context.contentResolver.openInputStream(url.toUri())?.use { it.readBytes() } }
         else -> client.newCall(Request.Builder().url(Hosts.absolute(url)).build()).await { if (it.isSuccessful) it.body?.bytes() else null }
     }
 

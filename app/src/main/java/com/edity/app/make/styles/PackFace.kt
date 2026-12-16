@@ -1,6 +1,5 @@
 package com.edity.app.make.styles
 
-import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.edity.app.core.Hosts
 import com.edity.app.core.generated.StylePack
 import com.edity.app.core.media.frameAt
@@ -77,7 +77,7 @@ private fun Half(url: String, name: String?, modifier: Modifier, onPlay: ((Strin
 internal fun SampleFace(url: String, modifier: Modifier = Modifier) {
     if (!isClip(url)) return NetImage(url, modifier, shape = RectangleShape)
     val still by produceState<ImageBitmap?>(Stills[url], url) {
-        if (value == null) value = frameAt(Uri.parse(Hosts.absolute(url)), 0.5, 720)?.asImageBitmap()?.also { Stills.put(url, it) }
+        if (value == null) value = frameAt(Hosts.absolute(url).toUri(), 0.5, 720)?.asImageBitmap()?.also { Stills.put(url, it) }
     }
     Box(modifier.background(Palette.Ink)) { still?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.editor.engine.isImage
 import kotlinx.coroutines.CoroutineScope
@@ -136,7 +137,7 @@ private class FrameReader(path: String) {
         val near = index.sampleTime >= 0 && abs(index.sampleTime - us) <= slack * 1e6
         val how = if (near) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
         if (Build.VERSION.SDK_INT >= 27) from.getScaledFrameAtTime(us, how, max(1, size.first), max(1, size.second))
-        else from.getFrameAtTime(us, how)?.let { Bitmap.createScaledBitmap(it, max(1, size.first), max(1, size.second), true) }
+        else from.getFrameAtTime(us, how)?.let { it.scale(max(1, size.first), max(1, size.second), true) }
     }.getOrNull()
 
     fun close() { runCatching { from.release() }; index.release() }

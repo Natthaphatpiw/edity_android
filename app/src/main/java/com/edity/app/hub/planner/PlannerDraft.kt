@@ -1,10 +1,10 @@
 package com.edity.app.hub.planner
 
-import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import com.edity.app.core.Core
 import com.edity.app.core.generated.CrmStage
 import com.edity.app.core.generated.CrmStages
@@ -215,7 +215,7 @@ class PlannerDraft private constructor(private val scope: CoroutineScope, val id
 fun webLink(s: String): String? {
     val t = s.trim()
     val url = if (t.startsWith("http://", true) || t.startsWith("https://", true)) t else "https://$t"
-    val host = runCatching { Uri.parse(url).host }.getOrNull().orEmpty()
+    val host = runCatching { url.toUri().host }.getOrNull().orEmpty()
     return url.takeIf { "." in host && !host.endsWith(".") && " " !in t }
 }
 

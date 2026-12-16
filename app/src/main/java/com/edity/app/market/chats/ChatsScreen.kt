@@ -151,7 +151,7 @@ private fun ChatRow(l: ChatLine, first: Boolean, onClick: () -> Unit) {
             .padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Avatar(l.other, size = 56.dp)
+        Avatar(l.other, null, size = 56.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(l.other, Modifier.weight(1f), style = Type.Base.semibold, maxLines = 1)

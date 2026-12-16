@@ -1,7 +1,6 @@
 package com.edity.app.shared
 
 import android.graphics.Bitmap
-import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,12 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.edity.app.core.Hosts
 import com.edity.app.core.format.clock
 import com.edity.app.core.format.thDate
@@ -58,6 +57,7 @@ import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
+import com.edity.app.design.windowWidthDp
 import kotlin.math.min
 
 private val frames = LruCache<String, Bitmap>(24)
@@ -68,7 +68,7 @@ fun ClipCover(v: CreatorVideo, modifier: Modifier = Modifier, shape: Shape = Cor
     if (!v.thumb.isNullOrEmpty()) return NetImage(v.thumb, modifier, shape = shape, scale = ContentScale.Fit, fill = Palette.Ink)
     var frame by remember(v.id) { mutableStateOf(frames[v.id]) }
     LaunchedEffect(v.id) {
-        if (frame == null && v.url.isNotEmpty()) frame = runCatching { frameAt(Uri.parse(Hosts.absolute(v.url)), min(0.5, v.duration / 4), 720) }.getOrNull()?.also { frames.put(v.id, it) }
+        if (frame == null && v.url.isNotEmpty()) frame = runCatching { frameAt(Hosts.absolute(v.url).toUri(), min(0.5, v.duration / 4), 720) }.getOrNull()?.also { frames.put(v.id, it) }
     }
     Box(modifier.clip(shape).background(Palette.Ink)) { frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) } }
 }
@@ -100,7 +100,7 @@ fun <T> LazyListScope.tiles(items: List<T>, across: Int, key: (T) -> Any, tile: 
 
 @Composable
 fun tilesAcross(width: Dp = 150.dp): Int {
-    val room = min(LocalConfiguration.current.screenWidthDp, Space.reading.value.toInt()) - 2 * Space.screen.value.toInt()
+    val room = min(windowWidthDp, Space.reading.value.toInt()) - 2 * Space.screen.value.toInt()
     return ((room + 14) / (width.value.toInt() + 14)).coerceAtLeast(2)
 }
 

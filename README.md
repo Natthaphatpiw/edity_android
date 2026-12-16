@@ -50,3 +50,7 @@ Raise `versionCode` and `versionName` in `app/build.gradle.kts` for each release
 ## Change the hosts
 
 All addresses are in `app/src/main/java/com/edity/app/core/Hosts.kt`. `GET /v1/app/config` can move the two web addresses of a released app without an update. Links from the website open the app once it serves `/.well-known/assetlinks.json` (set `ANDROID_CERT_SHA256` in the web project).
+
+## Editor regression tests
+
+Run `./gradlew :app:testDebugUnitTest` to check splits, trimming, speed and export sizes on the JVM. Run `./gradlew :app:connectedDebugAndroidTest` on a test device to exercise the real video decoder, renderer and MP4 encoder. The tests use a bundled two-second synthetic H.264/AAC clip. They check both sides of a half-second cut at 24, 30 and 60 fps and require missing video to fail explicitly. The three outputs are in the debug app cache as `edity-test-<fps>.mp4`. For a local server use `-Pedity.host=localhost` with the adb reverse setup above. The first build needs access to Maven Central and Google Maven to cache the test libraries and AndroidX ExifInterface.

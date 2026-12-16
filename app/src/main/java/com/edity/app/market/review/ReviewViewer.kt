@@ -1,6 +1,5 @@
 package com.edity.app.market.review
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.edity.app.core.Hosts
 import com.edity.app.core.generated.ReviewLink
 import com.edity.app.core.generated.ReviewRoomData
@@ -50,9 +50,9 @@ import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
 import com.edity.app.shared.shareFile
+import okhttp3.Request
 import java.io.File
 import java.io.IOException
-import okhttp3.Request
 
 private val Points5 = listOf("เห็นสินค้าชัดและถูกตัว", "ชื่อแบรนด์ ราคา และโปรโมชันถูกต้อง", "ไม่มีคำกล่าวอ้างเกินจริง", "ซับไม่มีคำผิดและไม่บังสินค้า", "ช่วง 3 วินาทีแรกชวนดูต่อ")
 
@@ -124,7 +124,7 @@ private fun CleanFile(title: String, address: String) {
 
 private suspend fun download(address: String, title: String, onProgress: (Float) -> Unit): File {
     val url = Hosts.absolute(address)
-    val kind = Uri.parse(url).lastPathSegment.orEmpty().substringAfterLast('.', "mp4").lowercase().takeIf { it in listOf("mp4", "mov", "webm", "m4v") } ?: "mp4"
+    val kind = url.toUri().lastPathSegment.orEmpty().substringAfterLast('.', "mp4").lowercase().takeIf { it in listOf("mp4", "mov", "webm", "m4v") } ?: "mp4"
     val file = shareFile("$title.$kind")
     val failed = ApiException(0, "โหลดไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง")
     try {

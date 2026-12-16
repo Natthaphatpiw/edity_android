@@ -123,7 +123,7 @@ internal fun MyOffersSheet(open: Boolean, onClose: () -> Unit, offers: List<MyOf
         offers.forEachIndexed { i, o ->
             if (i > 0) Hairline()
             ListRow(
-                o.job.title, sub = "${o.job.brandName} เสนอ ${baht(o.price)} ส่งใน ${o.days.whole} วัน", media = { Avatar(o.job.brandName, size = 44.dp) },
+                o.job.title, sub = "${o.job.brandName} เสนอ ${baht(o.price)} ส่งใน ${o.days.whole} วัน", media = { Avatar(o.job.brandName, null, size = 44.dp) },
                 onClick = { onClose(); nav.open(MarketRoute.JobDetail(o.job.id)) },
                 trailing = {
                     if (o.status == "accepted") Tag("แบรนด์รับแล้ว", tone = TagTone.Good)

@@ -69,13 +69,13 @@ import com.edity.app.shared.copyText
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
 import com.edity.app.shared.shareFile
-import java.io.File
-import java.util.Locale
-import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+import kotlin.math.min
 
 private const val CREDITS = 5
 
@@ -131,7 +131,7 @@ fun Lemon8Screen(route: MakeRoute.Lemon8) {
             Text("ได้คลิป 3:4 ที่ข้อความไม่หลุดกรอบ รูปปกพร้อมหัวเรื่อง และแคปชันสำหรับ Lemon8 เก็บแยกเป็นคลิปใหม่ ของเดิมไม่เปลี่ยน", color = Palette.N700)
             EdityTextField(s.product, { s.product = it }, Modifier.padding(top = 16.dp), label = "สินค้าหรือเรื่องในคลิป (ไม่บังคับ)", placeholder = "เช่น เซรั่มวิตามินซี", maxLength = 160, enabled = !job.busy, ime = ImeAction.Done)
         }
-        else if (words != null) {
+        else {
             CoverCard(s, video)
             CaptionCard(words)
         }

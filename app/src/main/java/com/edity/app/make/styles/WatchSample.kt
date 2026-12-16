@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.Corner
@@ -16,6 +15,7 @@ import com.edity.app.design.Video
 import com.edity.app.design.VideoBar
 import com.edity.app.design.kept
 import com.edity.app.design.rememberVideo
+import com.edity.app.design.windowHeightDp
 
 /** a sample clip played large, with its sound */
 @Composable
@@ -26,7 +26,7 @@ internal fun WatchSample(url: String?, onClose: () -> Unit) {
         val video = rememberVideo(clip)
         LaunchedEffect(video) { video.play() }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Video(video, Modifier.height((LocalConfiguration.current.screenHeightDp * 0.58f).dp).aspectRatio(9f / 16, matchHeightConstraintsFirst = true), shape = Corner.card)
+            Video(video, Modifier.height((windowHeightDp * 0.58f).dp).aspectRatio(9f / 16, matchHeightConstraintsFirst = true), shape = Corner.card)
             VideoBar(video)
         }
     }

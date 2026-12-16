@@ -67,7 +67,7 @@ fun EdityTextField(
 ) {
     val secret = keyboard == KeyboardType.Password || keyboard == KeyboardType.NumberPassword
     var open by rememberSaveable { mutableStateOf(false) }
-    Labelled(label, help, error, modifier) {
+    Labelled(label, modifier, help, error) {
         FieldBox(
             value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, error, enabled,
             options = KeyboardOptions(if (keyboard == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = keyboard == KeyboardType.Text, keyboardType = keyboard, imeAction = ime),
@@ -100,7 +100,7 @@ fun TextArea(
     maxLength: Int = Int.MAX_VALUE,
 ) {
     val count = if (maxLength == Int.MAX_VALUE) null else "${value.length}/$maxLength"
-    Labelled(label, help, error, modifier, count) {
+    Labelled(label, modifier, help, error, count) {
         FieldBox(
             value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, error, enabled,
             options = KeyboardOptions(KeyboardCapitalization.Sentences),
@@ -124,7 +124,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = 
 
 /** label above, error or help below: for any control that is not a text field too */
 @Composable
-fun Labelled(label: String?, help: String? = null, error: String? = null, modifier: Modifier = Modifier, count: String? = null, content: @Composable () -> Unit) {
+fun Labelled(label: String?, modifier: Modifier = Modifier, help: String? = null, error: String? = null, count: String? = null, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         if (label != null) Text(label, Modifier.padding(bottom = 6.dp), style = Type.Sm.medium)
         content()

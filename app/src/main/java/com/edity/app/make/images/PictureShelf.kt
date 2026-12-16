@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,15 +67,16 @@ import com.edity.app.design.Toasts
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.press
+import com.edity.app.design.windowHeightDp
 import com.edity.app.make.studio.line
 import com.edity.app.shared.copyText
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
 import com.edity.app.shared.shareFile
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /** The picture that is looked at, what can be done with it, and all the others. At most [room] go into a clip */
 @Composable
@@ -111,7 +111,7 @@ internal fun PictureShelf(room: Int, onUse: () -> Unit) = EdityCard {
 @Composable
 private fun Large(p: ShelfPicture) {
     val ratio = if (p.height > 0) (p.width.toFloat() / p.height).coerceAtLeast(0.5f) else 1f
-    val tall = (LocalConfiguration.current.screenHeightDp * 0.5f).dp.coerceIn(220.dp, 440.dp)
+    val tall = (windowHeightDp * 0.5f).dp.coerceIn(220.dp, 440.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().clip(Corner.inner).then(if (p.transparent) Modifier.squares() else Modifier.background(Palette.N100)).padding(12.dp), contentAlignment = Alignment.Center) {
         val height = tall.coerceAtMost(maxWidth / ratio)
         NetImage(Uri.fromFile(p.path).toString(), Modifier.size(height * ratio, height), description = p.prompt, shape = Corner.tile, scale = ContentScale.Fit, fill = Color.Transparent)

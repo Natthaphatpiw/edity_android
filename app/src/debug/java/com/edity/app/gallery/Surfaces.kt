@@ -53,7 +53,7 @@ fun LazyListScope.surfaces() {
     item {
         EdityCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar("มายด์ รีวิวทุกอย่าง")
+                Avatar("มายด์ รีวิวทุกอย่าง", null)
                 Column(Modifier.weight(1f)) { VerifiedName("มายด์ รีวิวทุกอย่าง", true); Text("บิวตี้", style = Type.Sm) }
                 SampleTag()
             }

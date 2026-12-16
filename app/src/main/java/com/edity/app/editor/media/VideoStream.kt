@@ -2,6 +2,7 @@ package com.edity.app.editor.media
 
 import android.graphics.SurfaceTexture
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
@@ -18,7 +19,7 @@ import java.util.concurrent.TimeUnit
  * One video being read: holds the last picture at or before the moment asked for, and one step further nothing is drawn.
  * Belongs to the thread that draws. [to] goes forward by decoding and jumps by the nearest key picture.
  */
-internal class VideoStream(private val kit: GlKit, val asset: String, file: File) {
+internal class VideoStream(private val kit: GlKit, val asset: String, file: File, val software: Boolean) {
     private val ex = MediaExtractor()
     /** looks for key pictures without moving the reader */
     private val scout = MediaExtractor()
@@ -61,28 +62,40 @@ internal class VideoStream(private val kit: GlKit, val asset: String, file: File
     var usedAt = 0L
 
     init {
-        ex.setDataSource(file.path)
-        val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
-        ex.selectTrack(track)
-        scout.setDataSource(file.path)
-        scout.selectTrack(track)
-        val f = ex.getTrackFormat(track)
-        turn = if (f.containsKey(MediaFormat.KEY_ROTATION)) f.getInteger(MediaFormat.KEY_ROTATION) else 0
-        // the turn is ours to make, so every phone does the same
-        f.setInteger(MediaFormat.KEY_ROTATION, 0)
-        val w = f.getInteger(MediaFormat.KEY_WIDTH)
-        val h = f.getInteger(MediaFormat.KEY_HEIGHT)
-        if (turn % 180 == 0) { width = w; height = h } else { width = h; height = w }
-        if (Build.VERSION.SDK_INT >= 31 && f.containsKey(MediaFormat.KEY_COLOR_TRANSFER) && f.getInteger(MediaFormat.KEY_COLOR_TRANSFER).let { it == MediaFormat.COLOR_TRANSFER_HLG || it == MediaFormat.COLOR_TRANSFER_ST2084 })
-            f.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
-        surfaceTexture.setDefaultBufferSize(w, h)
-        surfaceTexture.setOnFrameAvailableListener({ arrived.release() }, Frames.handler)
-        format = f
-        codec = open(f)
+        try {
+            ex.setDataSource(file.path)
+            val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("video/") }
+            ex.selectTrack(track)
+            scout.setDataSource(file.path)
+            scout.selectTrack(track)
+            val f = ex.getTrackFormat(track)
+            turn = if (f.containsKey(MediaFormat.KEY_ROTATION)) f.getInteger(MediaFormat.KEY_ROTATION) else 0
+            // the turn is ours to make, so every phone does the same
+            f.setInteger(MediaFormat.KEY_ROTATION, 0)
+            val w = f.getInteger(MediaFormat.KEY_WIDTH)
+            val h = f.getInteger(MediaFormat.KEY_HEIGHT)
+            if (turn % 180 == 0) { width = w; height = h } else { width = h; height = w }
+            if (Build.VERSION.SDK_INT >= 31 && f.containsKey(MediaFormat.KEY_COLOR_TRANSFER) && f.getInteger(MediaFormat.KEY_COLOR_TRANSFER).let { it == MediaFormat.COLOR_TRANSFER_HLG || it == MediaFormat.COLOR_TRANSFER_ST2084 })
+                f.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+            surfaceTexture.setDefaultBufferSize(w, h)
+            surfaceTexture.setOnFrameAvailableListener({ arrived.release() }, Frames.handler)
+            format = f
+            codec = open(f)
+        } catch (e: Exception) {
+            releaseSurfaces()
+            throw e
+        }
     }
 
     private fun open(f: MediaFormat): MediaCodec {
-        val c = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME)!!)
+        val mime = requireNotNull(f.getString(MediaFormat.KEY_MIME))
+        val c = if (!software) MediaCodec.createDecoderByType(mime) else {
+            val decoder = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+                !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
+                    (if (Build.VERSION.SDK_INT >= 29) info.isSoftwareOnly else info.name.startsWith("OMX.google."))
+            } ?: error("No software decoder for $mime")
+            MediaCodec.createByCodecName(decoder.name)
+        }
         try {
             c.configure(f, surface, null, 0)
             c.start()
@@ -184,7 +197,7 @@ internal class VideoStream(private val kit: GlKit, val asset: String, file: File
             } else if (o == MediaCodec.INFO_TRY_AGAIN_LATER) {
                 if (System.nanoTime() > deadline) return
                 // a codec that says nothing for three seconds has hung
-                if (++idle > 1000) { drained = true; return }
+                check(++idle <= 1000) { "Video decoder timed out" }
             }
         }
     }
@@ -192,7 +205,7 @@ internal class VideoStream(private val kit: GlKit, val asset: String, file: File
     private fun draw(index: Int, at: Long) {
         arrived.drainPermits()
         codec.releaseOutputBuffer(index, true)
-        if (!arrived.tryAcquire(600, TimeUnit.MILLISECONDS)) { shown = at; return }
+        check(arrived.tryAcquire(600, TimeUnit.MILLISECONDS)) { "Video texture timed out" }
         surfaceTexture.updateTexImage()
         surfaceTexture.getTransformMatrix(matrix)
         val side = turn % 180 != 0
@@ -203,7 +216,10 @@ internal class VideoStream(private val kit: GlKit, val asset: String, file: File
 
     fun release() {
         runCatching { codec.stop() }
-        codec.release()
+        try { codec.release() } finally { releaseSurfaces() }
+    }
+
+    private fun releaseSurfaces() {
         surface.release()
         surfaceTexture.release()
         ex.release()

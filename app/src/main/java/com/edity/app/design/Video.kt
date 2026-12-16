@@ -1,10 +1,8 @@
 package com.edity.app.design
 
-import android.content.Context
 import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.background
@@ -31,12 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.edity.app.core.Core
@@ -111,7 +109,7 @@ class VideoState internal constructor(private val url: String, start: Double) {
                 if (seconds > 0 || !playing) it.seekTo((seconds * 1000).toLong(), MediaPlayer.SEEK_CLOSEST)
                 if (playing) it.start()
             }
-            runCatching { setDataSource(Core.context, Uri.parse(Hosts.absolute(url))); prepareAsync() }.onFailure { fail() }
+            runCatching { setDataSource(Core.context, Hosts.absolute(url).toUri()); prepareAsync() }.onFailure { fail() }
         }
     }
 
@@ -150,7 +148,6 @@ fun rememberVideo(url: String): VideoState = rememberSaveable(url, saver = Saver
 fun Video(video: VideoState, modifier: Modifier = Modifier, poster: String? = null, shape: Shape = Corner.inner, crop: Boolean = false, loop: Boolean = false, muted: Boolean = false) {
     video.loop = loop
     video.muted = muted
-    val context = LocalContext.current
     DisposableEffect(video) { onDispose(video::close) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { video.pause() }
     LaunchedEffect(video, video.playing) { while (video.playing) { video.tick(); delay(40) } }
@@ -165,7 +162,11 @@ fun Video(video: VideoState, modifier: Modifier = Modifier, poster: String? = nu
         val byWidth = (maxWidth / maxHeight < ratio) != crop
         val size = if (byWidth) Modifier.requiredSize(maxWidth, maxWidth / ratio) else Modifier.requiredSize(maxHeight * ratio, maxHeight)
         // another clip in the same place gets a surface of its own: the old one only tells its first clip about itself
-        key(video) { AndroidView({ Picture(context, video) }, size) }
+        key(video) {
+            AndroidView({ context ->
+                TextureView(context).apply { surfaceTextureListener = VideoSurface(video) }
+            }, size)
+        }
         if (!video.drawn && poster != null) NetImage(poster, Modifier.fillMaxSize(), fill = Palette.Ink)
         if (video.failed) Text("เล่นคลิปนี้ไม่ได้", color = Palette.Card, style = Type.Sm)
         else if (!video.playing) RoundIconButton("เล่นคลิป", video::play, Modifier.clearAndSetSemantics { }, glyph = Glyph.Play, size = 56.dp)
@@ -184,9 +185,7 @@ fun VideoBar(video: VideoState, modifier: Modifier = Modifier) {
     }
 }
 
-private class Picture(context: Context, video: VideoState) : TextureView(context), TextureView.SurfaceTextureListener {
-    private val state = video
-    init { surfaceTextureListener = this }
+private class VideoSurface(private val state: VideoState) : TextureView.SurfaceTextureListener {
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = state.show(Surface(texture))
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}

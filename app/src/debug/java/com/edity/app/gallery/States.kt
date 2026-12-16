@@ -17,7 +17,7 @@ import com.edity.app.design.Spinner
 import com.edity.app.design.Tick
 
 fun LazyListScope.states() {
-    item { EdityCard { SkeletonRows() } }
+    item { EdityCard { SkeletonRows(3) } }
     item { EdityCard { EmptyState("ยังไม่มีคลิป", text = "คลิปที่ส่งออกแล้วเก็บไว้ที่นี่ได้ เปิดจากเครื่องไหนก็ได้", icon = DuoIcon.Folder, action = "เพิ่มคลิป") } }
     item { EdityCard { EmptyState("ยังไม่เคยให้ Edity ตัด", star = true) } }
     item { EdityCard { ErrorState("ต่ออินเทอร์เน็ตไม่ได้ ตรวจสัญญาณแล้วลองใหม่", {}) } }

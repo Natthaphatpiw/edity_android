@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import com.edity.app.core.Core
 import com.edity.app.core.image.Images
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +91,7 @@ suspend fun smallJpeg(photo: Picked, longSide: Int = 1600, quality: Int = 86): B
 
 /** a logo with a see-through ground stands on white: a JPEG would turn it black */
 fun Bitmap.jpeg(quality: Int): ByteArray {
-    val flat = if (!hasAlpha()) this else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+    val flat = if (!hasAlpha()) this else createBitmap(width, height).also {
         val canvas = android.graphics.Canvas(it)
         canvas.drawColor(android.graphics.Color.WHITE)
         canvas.drawBitmap(this, 0f, 0f, null)
@@ -99,7 +101,7 @@ fun Bitmap.jpeg(quality: Int): ByteArray {
 
 fun Bitmap.within(longSide: Int): Bitmap {
     val k = min(1f, longSide.toFloat() / max(width, height))
-    return if (k == 1f) this else Bitmap.createScaledBitmap(this, (width * k).roundToInt(), (height * k).roundToInt(), true)
+    return if (k == 1f) this else this.scale((width * k).roundToInt(), (height * k).roundToInt(), true)
 }
 
 private fun <T> reading(uri: Uri, read: (MediaMetadataRetriever) -> T): T? {

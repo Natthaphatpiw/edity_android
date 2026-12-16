@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,7 +93,7 @@ private fun Wheel(label: String, state: LazyListState, count: Int, text: (Int) -
         Spacer(Modifier.fillMaxWidth().height(WheelRow).background(Palette.N100, Corner.field))
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(vertical = WheelRow), flingBehavior = rememberSnapFlingBehavior(state)) {
             items(count) { i ->
-                val on = i == state.firstVisibleItemIndex
+                val on by remember(state, i) { derivedStateOf { i == state.firstVisibleItemIndex } }
                 Box(Modifier.fillMaxWidth().height(WheelRow).clickable(null, null) { scope.launch { state.animateScrollToItem(i) } }.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
                     NumberText(text(i), style = if (on) Type.Xl2 else Type.Lg, color = if (on) Palette.Ink else Palette.N400)
                 }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -75,7 +76,7 @@ val Context.activity: ComponentActivity
 
 /** opens an address in the browser (or the app that owns it). False when nothing on the phone can */
 fun Context.openLink(url: String): Boolean =
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
 /** the system's share sheet for a link or a text */
 fun Context.shareText(text: String, title: String? = null) {

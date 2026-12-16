@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +69,7 @@ import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.raiseShadow
 import com.edity.app.design.rememberVideo
+import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.engine.length
 import com.edity.app.editor.openEditor
 import com.edity.app.make.cut.Ai
@@ -134,7 +134,7 @@ private fun ResultPlayer(file: File) {
     val busy = Cut.busy
     val shape = Cut.project?.aspectRatio?.split(":")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] / it[1] } ?: (9f / 16)
     LaunchedEffect(video, busy) { if (busy) video.pause() else video.play() }
-    val tall = (LocalConfiguration.current.screenHeightDp * 0.56f).dp
+    val tall = (windowHeightDp * 0.56f).dp
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.Center) {
         val height = tall.coerceAtMost(maxWidth / shape)
         Box(Modifier.size(height * shape, height).raiseShadow(Corner.card)) {

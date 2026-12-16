@@ -56,7 +56,7 @@ fun NavHost(nav: Nav, screen: @Composable (Entry) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         stage.layers.forEachIndexed { i, entry ->
             key(entry.id) {
-                Box(Modifier.fillMaxSize().then(stage.look(isOver = i == 1))) {
+                Box(with(stage) { Modifier.fillMaxSize().look(isOver = i == 1) }) {
                     holder.SaveableStateProvider(entry.id) {
                         CompositionLocalProvider(LocalScreenStore provides remember { nav.storeOf(entry) }) { screen(entry) }
                     }
@@ -101,15 +101,15 @@ private class Stage(first: Entry) {
         layers = listOf(under, over)
     }
 
-    fun look(isOver: Boolean): Modifier = when {
-        layers.size == 1 -> Modifier
-        !slides -> if (isOver) Modifier.graphicsLayer { alpha = 1f - away.value } else Modifier
-        isOver -> Modifier.graphicsLayer {
+    fun Modifier.look(isOver: Boolean): Modifier = when {
+        layers.size == 1 -> this
+        !slides -> if (isOver) this.graphicsLayer { alpha = 1f - away.value } else this
+        isOver -> this.graphicsLayer {
             translationX = size.width * away.value
             shape = RoundedCornerShape(28.dp)
             clip = away.value > 0f
         }
-        else -> Modifier
+        else -> this
             .graphicsLayer { translationX = -0.25f * size.width * (1f - away.value) }
             .drawWithContent {
                 drawContent()

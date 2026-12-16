@@ -6,7 +6,9 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.opengl.GLES30
+import androidx.core.graphics.createBitmap
 import com.edity.app.core.Core
+import com.edity.app.core.allocatableBytes
 import com.edity.app.core.generated.Project
 import com.edity.app.core.net.ApiException
 import com.edity.app.editor.ExportOptions
@@ -50,7 +52,7 @@ internal object VideoExport {
             val dir = File(Core.context.cacheDir, "exports").apply { mkdirs() }
             dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 6 * 3_600_000 }?.forEach { it.delete() }
             val room = FileSize.bytes(p, o.height, o.fps, o.small)
-            if (dir.usableSpace < room * 1.5 + 30_000_000) throw ApiException(400, "พื้นที่ในเครื่องไม่พอสำหรับไฟล์นี้ ลบไฟล์ที่ไม่ใช้แล้วลองใหม่")
+            if (allocatableBytes(dir) < room * 1.5 + 30_000_000) throw ApiException(400, "พื้นที่ในเครื่องไม่พอสำหรับไฟล์นี้ ลบไฟล์ที่ไม่ใช้แล้วลองใหม่")
             val file = File(dir, "export-${System.currentTimeMillis()}.mp4")
             var ok = false
             try {
@@ -111,7 +113,7 @@ internal object VideoExport {
             val window = checkNotNull(context.window(input)) { "no surface" }
             val kit = GlKit()
             val r = FrameRenderer(kit).also { renderer = it }
-            val from = ExactSources(kit).also { sources = it }
+            val from = ExactSources(kit, exporting = true).also { sources = it }
             val mux = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also { muxer = it }
             val info = MediaCodec.BufferInfo()
             var picture = -1
@@ -216,6 +218,6 @@ internal object VideoExport {
         GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
         GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
         b.rewind()
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(b) }
+        return createBitmap(w, h).apply { copyPixelsFromBuffer(b) }
     }
 }

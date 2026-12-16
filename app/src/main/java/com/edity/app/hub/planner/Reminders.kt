@@ -8,7 +8,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -17,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
 import com.edity.app.MainActivity
 import com.edity.app.R
 import com.edity.app.core.Core
@@ -26,11 +26,11 @@ import com.edity.app.core.generated.PlannerStatuss
 import com.edity.app.core.session.Session
 import com.edity.app.core.store.Store
 import com.edity.app.design.Palette
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.Serializable
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import kotlinx.coroutines.cancel
-import kotlinx.serialization.Serializable
 
 /** when a reminder rings */
 enum class RemindAt(val key: String) {
@@ -103,7 +103,7 @@ object Reminders {
 
     /** 0 takes the alarm away */
     private fun alarm(itemId: String, at: Long) {
-        fun ring(way: String) = PendingIntent.getBroadcast(Core.context, 0, Intent(Core.context, ReminderReceiver::class.java).setData(Uri.parse("edity://$way/$itemId")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun ring(way: String) = PendingIntent.getBroadcast(Core.context, 0, Intent(Core.context, ReminderReceiver::class.java).setData("edity://$way/$itemId".toUri()), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val soon = ring("reminder")
         val asleep = ring("reminder-asleep")
         alarms.cancel(soon)
@@ -124,8 +124,8 @@ object Reminders {
         val context = Core.context
         val notes = NotificationManagerCompat.from(context)
         if (!notes.areNotificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(Channel, "เตือนจากแพลนเนอร์", NotificationManager.IMPORTANCE_HIGH))
-        val open = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse("edity://hub/planner?item=$itemId"))
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(Channel, "เตือนจากแพลนเนอร์", NotificationManager.IMPORTANCE_HIGH))
+        val open = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData("edity://hub/planner?item=$itemId".toUri())
         notes.notify(
             itemId.hashCode(),
             NotificationCompat.Builder(context, Channel)
@@ -147,5 +147,12 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** the phone was restarted, the app updated, the clock moved or exact alarms allowed */
 class ReminderBoot : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Reminders.armAll()
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> Reminders.armAll()
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
+                if (Build.VERSION.SDK_INT >= 31 && Reminders.exact) Reminders.armAll()
+        }
+    }
 }
