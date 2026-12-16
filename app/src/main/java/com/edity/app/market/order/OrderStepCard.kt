@@ -75,11 +75,16 @@ internal fun OrderStepCard(desk: OrderDesk, d: OrderView, modifier: Modifier = M
     }
 }
 
-/** works [value] out again every half minute, for a sentence with the time left in it */
+/** Recomputes [read] every half minute to show the time left. */
 @Composable
-private fun <T> everyHalfMinute(value: () -> T): T {
-    val turn by produceState(0) { while (true) { delay(30_000); this.value++ } }
-    return turn.let { value() }
+private fun <T> everyHalfMinute(read: () -> T): T {
+    val turn by produceState(0) {
+        while (true) {
+            delay(30_000)
+            value = value + 1
+        }
+    }
+    return turn.let { read() }
 }
 
 /** a white plate in the sky card, for words that are not Edity's own */

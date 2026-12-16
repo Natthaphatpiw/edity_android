@@ -72,7 +72,8 @@ internal object VideoExport {
     }
 
     private fun encoder(w: Int, h: Int, o: ExportOptions): MediaCodec {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+        // Build a fresh format per attempt. The copy constructor is unavailable on API 26–28.
+        fun format() = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, FileSize.picture(w, h, o.fps, o.small))
             setInteger(MediaFormat.KEY_FRAME_RATE, o.fps)
@@ -87,12 +88,12 @@ internal object VideoExport {
             return c
         }
         return try {
-            open(MediaFormat(format).apply {
+            open(format().apply {
                 setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
                 setInteger(MediaFormat.KEY_LEVEL, if (o.fps > 30) MediaCodecInfo.CodecProfileLevel.AVCLevel42 else MediaCodecInfo.CodecProfileLevel.AVCLevel4)
             })
         } catch (_: Exception) { // an encoder without the high profile
-            open(format)
+            open(format())
         }
     }
 

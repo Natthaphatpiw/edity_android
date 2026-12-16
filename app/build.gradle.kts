@@ -64,7 +64,6 @@ android {
     }
 
     packaging.resources.excludes += setOf("META-INF/*.version", "META-INF/**/LICENSE*", "kotlin/**", "DebugProbesKt.bin")
-    lint.checkReleaseBuilds = false
 }
 
 // The build must work with --offline. ARCHITECTURE.md, "Libraries", says why each line is here.
@@ -95,6 +94,8 @@ dependencies {
     implementation(libs.activity.ktx)
     implementation(libs.core.ktx)
     implementation(libs.core.splashscreen)
+    // The manifest references InitializationProvider directly to remove two initializers.
+    implementation(libs.startup.runtime)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.coroutines.android)
