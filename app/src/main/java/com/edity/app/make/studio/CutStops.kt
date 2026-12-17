@@ -121,7 +121,7 @@ internal fun CutNeedsCredits() = CutStage {
     val typical = Ai.typical?.clip?.takeIf { it > 0 }?.whole
     StageWords(
         "เครดิตไม่พอสำหรับคลิปนี้",
-        (if (typical != null) "คลิปหนึ่งใช้ราว $typical เครดิต ตอนนี้มี ${number(have)}" else "ตอนนี้มี ${number(have)} เครดิต") + if (waiting) " คลิปที่เลือกไว้ยังอยู่ครบ" else " งานที่ทำไว้ยังอยู่ครบ",
+        (if (typical != null) "คลิปหนึ่งใช้ราว $typical เครดิต ตอนนี้มี ${number(have)} เครดิต" else "ตอนนี้มี ${number(have)} เครดิต") + if (waiting) " คลิปที่เลือกไว้ยังอยู่ครบ" else " งานที่ทำไว้ยังอยู่ครบ",
     )
     StageActions {
         if (sellsHere) PillButton(if (waiting) "เติมเครดิตแล้วตัดต่อเลย" else "เติมเครดิต", { nav.open(AccountRoute.Credits) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)

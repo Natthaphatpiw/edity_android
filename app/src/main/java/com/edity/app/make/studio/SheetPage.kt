@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -58,6 +60,7 @@ import com.edity.app.design.Motion
 import com.edity.app.design.Palette
 import com.edity.app.design.Sky
 import com.edity.app.design.Space
+import com.edity.app.design.SystemButtonsVeil
 import com.edity.app.design.Type
 import com.edity.app.design.semibold
 import com.edity.app.design.sky
@@ -86,12 +89,15 @@ internal fun SheetPage(
     // a camera at the side pushes the words in, the white goes on to the glass
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val edge = max(sides.calculateLeftPadding(LayoutDirection.Ltr), sides.calculateRightPadding(LayoutDirection.Ltr))
+    // a title on two lines makes the bar taller than its button
+    var barTall by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     val veil by animateFloatAsState(if (state.value == 0) 0f else 1f, Motion.quick())
     Column(modifier.fillMaxSize().sky(Sky.Tall).windowInsetsPadding(WindowInsets.ime)) {
         BoxWithConstraints(Modifier.weight(1f)) {
             val side = ((maxWidth - edge * 2 - Space.reading) / 2).coerceAtLeast(0.dp) + edge + Space.text
             Column(Modifier.fillMaxSize().verticalScroll(state)) {
-                Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = top + if (bar != null) 68.dp else 10.dp), content = head)
+                Column(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (bar != null) (top + 68.dp).coerceAtLeast(barTall + 6.dp) else top + 10.dp), content = head)
                 Column(
                     Modifier.fillMaxWidth().whiteDown().padding(start = side, end = side, top = 22.dp, bottom = 24.dp + if (bottom != null && !low) 0.dp else under),
                     verticalArrangement = Arrangement.spacedBy(gap),
@@ -102,7 +108,8 @@ internal fun SheetPage(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().skyVeil(Sky.Tall) { veil }.padding(top = top, bottom = 6.dp)) {
+            if (bottom == null && LocalPageFrame.current.below == 0.dp) SystemButtonsVeil(Modifier.align(Alignment.BottomCenter))
+            Box(Modifier.fillMaxWidth().onSizeChanged { barTall = with(density) { it.height.toDp() } }.skyVeil(Sky.Tall) { veil }.padding(top = top, bottom = 6.dp)) {
                 if (bar != null) Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = side - Space.text + Space.screen), contentAlignment = Alignment.Center) {
                     if (title != null) Heading(title, Modifier.padding(horizontal = 58.dp), style = Type.Lg.semibold, align = TextAlign.Center, maxLines = 2)
                     bar()

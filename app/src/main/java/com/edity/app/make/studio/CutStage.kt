@@ -26,8 +26,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.edity.app.design.EdityCard
@@ -39,6 +44,7 @@ import com.edity.app.design.Sky
 import com.edity.app.design.SkyBackground
 import com.edity.app.design.Space
 import com.edity.app.design.Star
+import com.edity.app.design.SystemButtonsVeil
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.nav.LocalNav
@@ -62,11 +68,16 @@ internal fun CutStage(bob: Boolean = false, content: @Composable ColumnScope.() 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // a short screen, or large words: the star gives way before the words do
-                val star = if (tall < 720.dp || LocalDensity.current.fontScale > 1.2f) tall * 0.15f else (tall * 0.27f).coerceAtMost(240.dp)
-                Box(Modifier.padding(top = if (star < 130.dp) 12.dp else 56.dp, bottom = 16.dp)) { Star(size = star, bob = bob) }
-                EdityCard(Modifier.widthIn(max = 520.dp).fillMaxWidth(), padding = PaddingValues(22.dp), content = content)
+                // a short screen, or large words: the star gives way before the words and the buttons do
+                val density = LocalDensity.current
+                var card by remember { mutableStateOf(0.dp) }
+                val full = if (tall < 720.dp || density.fontScale > 1.2f) tall * 0.15f else (tall * 0.27f).coerceAtMost(240.dp)
+                val fits = full + 72.dp + card <= room
+                val star = if (fits) full else (room - card - 28.dp).coerceIn(84.dp.coerceAtMost(full), full)
+                Box(Modifier.padding(top = if (star < 130.dp || !fits) 12.dp else 56.dp, bottom = 16.dp)) { Star(size = star, bob = bob) }
+                EdityCard(Modifier.widthIn(max = 520.dp).fillMaxWidth().onSizeChanged { card = with(density) { it.height.toDp() } }, padding = PaddingValues(22.dp), content = content)
             }
+            SystemButtonsVeil(Modifier.align(Alignment.BottomCenter))
             RoundIconButton("ปิดหน้านี้", { nav.back() }, Modifier.align(Alignment.TopEnd).padding(top = top + 8.dp, end = Space.screen), glyph = Glyph.Close)
         }
     }

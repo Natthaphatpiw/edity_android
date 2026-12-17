@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
 import com.edity.app.design.Heading
 import com.edity.app.design.ListRow
+import com.edity.app.design.Motion
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.NumberText
@@ -66,9 +68,9 @@ import com.edity.app.design.Type
 import com.edity.app.design.Video
 import com.edity.app.design.kept
 import com.edity.app.design.medium
+import com.edity.app.design.playUnasked
 import com.edity.app.design.press
 import com.edity.app.design.raiseShadow
-import com.edity.app.design.playUnasked
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.engine.length
@@ -101,7 +103,11 @@ internal fun CutResult() {
     val file = kept(Cut.file) ?: return
     val keep = action("gallery")
     val made = Cut.made
+    val scroll = rememberScrollState()
+    // a change is followed on the clip, where its progress and its way out are
+    LaunchedEffect(Cut.busy) { if (Cut.busy) scroll.animateScrollTo(0, Motion.normal()) }
     SheetPage(
+        state = scroll,
         title = if (Cut.preview) "ตัวอย่าง 15 วินาทีแรก" else "คลิปพร้อมโพสต์แล้ว",
         bar = {
             RoundIconButton("กลับ", { nav.back() }, Modifier.align(Alignment.CenterStart), glyph = Glyph.Back)
@@ -134,7 +140,7 @@ private fun ResultPlayer(file: File) {
     var loud by rememberSaveable { mutableStateOf(false) }
     val busy = Cut.busy
     val shape = Cut.project?.aspectRatio?.split(":")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] / it[1] } ?: (9f / 16)
-    LaunchedEffect(video, busy) { if (busy) video.pause() else video.playUnasked() }
+    LaunchedEffect(video, busy) { if (busy) video.pause() else video.playUnasked(still = true) }
     val tall = (windowHeightDp * 0.56f).dp
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.Center) {
         val height = tall.coerceAtMost(maxWidth / shape)

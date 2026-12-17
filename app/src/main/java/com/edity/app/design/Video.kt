@@ -166,8 +166,8 @@ class VideoState internal constructor(private val url: String, start: Double) {
 @Composable
 fun rememberVideo(url: String): VideoState = rememberSaveable(url, saver = Saver({ it.seconds }, { VideoState(url, it) })) { VideoState(url, 0.0) }
 
-/** starts by itself, unless the phone is set to remove animations: then the clip waits for a tap */
-fun VideoState.playUnasked() { if (ValueAnimator.areAnimatorsEnabled()) play() }
+/** starts by itself, unless the phone is set to remove animations: then the clip waits for a tap. [still]: it has no poster, so its first picture is shown while it waits */
+fun VideoState.playUnasked(still: Boolean = false) { if (ValueAnimator.areAnimatorsEnabled()) play() else if (still) seek(seconds) }
 
 /**
  * A clip from the server or this phone. A tap plays and pauses; it stops when the app goes to the back.
