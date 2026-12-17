@@ -27,6 +27,8 @@ adb reverse tcp:8787 tcp:8787; adb reverse tcp:3000 tcp:3000; adb reverse tcp:87
 ./gradlew installDebug -Pedity.host=localhost
 ```
 
+Use the same commands on an Android 17 (API 37) emulator. An app that targets 37 may not reach local addresses such as `10.0.2.2` without `ACCESS_LOCAL_NETWORK`, which Edity does not ask for: only development needs it.
+
 ## Build the apk
 
 ```sh
