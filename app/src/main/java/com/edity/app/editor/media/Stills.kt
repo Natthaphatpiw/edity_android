@@ -8,6 +8,7 @@ import androidx.exifinterface.media.ExifInterface
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.editor.draw.Gl
 import com.edity.app.editor.draw.Keep
+import com.edity.app.editor.draw.PictureRoom
 import com.edity.app.editor.draw.PictureSource
 import com.edity.app.editor.draw.SlotCard
 import com.edity.app.editor.engine.isCard
@@ -18,14 +19,17 @@ import java.util.concurrent.Executors
 
 /** Pictures as textures for one drawing context. With [wait] a picture is read at once; without, it comes a moment later and [ready] is called */
 internal class Stills(private val wait: Boolean, private val ready: () -> Unit = {}) {
-    private val held = Keep<PictureSource>(220L shl 20) { it.sheet.release() }
+    private val held = Keep<PictureSource>(PictureRoom.here.stills) { it.sheet.release() }
     private val decoded = ConcurrentHashMap<String, Bitmap>()
     private val asked = ConcurrentHashMap.newKeySet<String>()
 
+    /** a new frame begins */
+    fun next() = held.next()
+
     fun get(a: MediaAsset): PictureSource? {
         held[a.id]?.let { return it }
-        val b = decoded.remove(a.id) ?: if (wait) StillFile.read(a, LONGEST) else {
-            if (asked.add(a.id)) worker.execute { StillFile.read(a, LONGEST)?.let { decoded[a.id] = it; ready() } }
+        val b = decoded.remove(a.id) ?: if (wait) StillFile.read(a, longest) else {
+            if (asked.add(a.id)) worker.execute { StillFile.read(a, longest)?.let { decoded[a.id] = it; ready() } }
             null
         } ?: return null
         asked.remove(a.id)
@@ -37,7 +41,7 @@ internal class Stills(private val wait: Boolean, private val ready: () -> Unit =
     fun release() = held.empty()
 
     private companion object {
-        const val LONGEST = 2560
+        val longest get() = PictureRoom.here.longest
         val worker = Executors.newFixedThreadPool(2)
     }
 }

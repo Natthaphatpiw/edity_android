@@ -202,6 +202,7 @@ internal class PreviewEngine {
         settled = true
         val active = p.videosAt(t)
         pool!!.next(active)
+        stills!!.next()
         pool!!.keep(p)
         g.rest()
         val sheet = r.draw(p, t, w, h, Live(began + if (playing) 11_000_000 else 24_000_000))

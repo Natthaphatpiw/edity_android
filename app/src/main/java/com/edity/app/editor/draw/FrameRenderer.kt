@@ -47,7 +47,7 @@ internal interface FrameSources {
  */
 internal class FrameRenderer(val kit: GlKit) {
     /** text, stickers, cut-outs and torn paper, drawn once and used until they change */
-    val drawn = Keep<Sheet>(140L shl 20) { it.release() }
+    val drawn = Keep<Sheet>(PictureRoom.here.drawn) { it.release() }
     private val texts = Keep<TextLines>(4L shl 20) {}
 
     var W = 0.0; private set
@@ -70,6 +70,7 @@ internal class FrameRenderer(val kit: GlKit) {
         k = min(W, H) / 1080
         t = at
         boxes.clear()
+        drawn.next()
         canvas = kit.take(width, height)
         sheet.clear(if (p.background == "blur") Ink.Black else Ink.of(p.background)?.copy(a = 1f) ?: Ink.Black)
 

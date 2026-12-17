@@ -90,7 +90,7 @@ internal class ExactSources(kit: GlKit, private val exporting: Boolean = false) 
     private val pool = VideoPool(kit, 3)
     private val stills = Stills(wait = true)
 
-    fun next(active: Set<String>) = pool.next(active)
+    fun next(active: Set<String>) { pool.next(active); stills.next() }
 
     override fun video(clip: Clip, asset: MediaAsset, seconds: Double): PictureSource? {
         for (attempt in 0..1) {

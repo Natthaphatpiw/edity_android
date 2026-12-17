@@ -58,11 +58,14 @@ fun WelcomeScreen() {
                 Panel(Modifier.weight(1.2f).background(Palette.Card, Corner.card))
             } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
-                    Logo(Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.1f), height = 48.dp)
+                    val short = maxHeight < 300.dp
+                    Logo(Modifier.align(Alignment.TopCenter).padding(top = if (short) 8.dp else maxHeight * 0.1f), height = if (short) 32.dp else 48.dp)
                     // it stands behind the panel, which covers its feet
-                    Star(Modifier.align(Alignment.BottomCenter).offset(y = 14.dp), size = min((maxHeight - 110.dp) * 1.02f, min(maxWidth * 0.78f, 340.dp)))
+                    val room = maxHeight - if (short) 44.dp else 110.dp
+                    if (room > 72.dp) Star(Modifier.align(Alignment.BottomCenter).offset(y = 14.dp), size = min(room * 1.02f, min(maxWidth * 0.78f, 340.dp)))
                 }
-                Panel(Modifier.heightIn(max = high * 0.62f).fillMaxWidth().background(Palette.Card, Corner.sheet).navigationBarsPadding())
+                // as high as its words need: every way in is on the screen at once, and น้อง Edity gets what is left
+                Panel(Modifier.heightIn(max = high - 96.dp).fillMaxWidth().background(Palette.Card, Corner.sheet).navigationBarsPadding())
             }
         }
     }

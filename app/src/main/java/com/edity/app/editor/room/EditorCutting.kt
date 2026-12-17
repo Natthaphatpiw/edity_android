@@ -7,6 +7,7 @@ import com.edity.app.core.generated.Clip
 import com.edity.app.core.generated.Project
 import com.edity.app.core.generated.TimelineTrack
 import com.edity.app.core.media.Picked
+import com.edity.app.core.media.frameShown
 import com.edity.app.core.net.ApiException
 import com.edity.app.editor.Editor
 import com.edity.app.editor.engine.Keys
@@ -188,7 +189,7 @@ internal suspend fun EditorModel.freeze() {
             val r = MediaMetadataRetriever()
             try {
                 r.setDataSource(file.path)
-                r.getFrameAtTime((at * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)?.let { b ->
+                r.frameShown((at * 1e6).toLong())?.let { b ->
                     File.createTempFile("still", ".jpg", Core.context.cacheDir).also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) } }
                 }
             } finally { r.release() }

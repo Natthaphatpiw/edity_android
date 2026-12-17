@@ -190,23 +190,27 @@ internal class Painter(private val kit: GlKit, private val fbo: Int, private val
     }
 }
 
-/** keeps what was used last, up to a size */
+/** keeps what was used last, up to a size. What this frame and the one before it showed stays whatever it weighs, or it would be read anew for every frame */
 internal class Keep<V>(private val limit: Long, private val drop: (V) -> Unit) {
-    private class Held<V>(val value: V, val bytes: Long)
+    private class Held<V>(val value: V, val bytes: Long, var frame: Int)
     private val items = LinkedHashMap<Any, Held<V>>(16, 0.75f, true)
     private var total = 0L
+    private var frame = 0
 
-    operator fun get(key: Any): V? = items[key]?.value
+    /** a new frame begins */
+    fun next() { frame++ }
+
+    operator fun get(key: Any): V? = items[key]?.also { it.frame = frame }?.value
 
     fun put(key: Any, v: V, bytes: Int): V {
         items.remove(key)?.let { total -= it.bytes; drop(it.value) }
-        items[key] = Held(v, bytes.toLong())
+        items[key] = Held(v, bytes.toLong(), frame)
         total += bytes
         if (total > limit) {
             val i = items.entries.iterator()
             while (i.hasNext() && total > limit * 3 / 4) {
                 val e = i.next()
-                if (e.key == key) continue
+                if (e.key == key || e.value.frame >= frame - 1) continue
                 total -= e.value.bytes
                 drop(e.value.value)
                 i.remove()
