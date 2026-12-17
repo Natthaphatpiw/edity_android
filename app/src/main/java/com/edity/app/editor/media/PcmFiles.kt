@@ -204,9 +204,11 @@ internal object PcmFiles {
 
     /** starts reading when it has not been read. Null when the file is not here */
     fun get(id: String): PcmFile? {
-        open[id]?.let { return it }
-        val source = MediaShelf.file(id) ?: return null
-        return open.computeIfAbsent(id) { PcmFile(id, source, File(dir, source.nameWithoutExtension + ".pcm")).also { f -> worker.execute { trim(); f.run() } } }
+        val media = MediaShelf.current
+        val key = media.key + "_" + id
+        open[key]?.let { return it }
+        val source = media.file(id) ?: return null
+        return open.computeIfAbsent(key) { PcmFile(key, source, File(dir, media.key + "_" + source.nameWithoutExtension + ".pcm")).also { f -> worker.execute { trim(); f.run() } } }
     }
 
     /** waits until all of it is there; called off the main thread */
@@ -224,9 +226,9 @@ internal object PcmFiles {
         }
     }
 
-    fun forget(id: String) {
-        open.remove(id)
-        val name = id.ifEmpty { return }
+    fun forget(owner: String, id: String) {
+        open.remove(owner + "_" + id)
+        val name = owner + "_" + id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }
         File(dir, "$name.pcm").delete()
         File(dir, "$name.pcm.peaks").delete()
     }

@@ -11,6 +11,7 @@ fun HubScreens(route: HubRoute) = when (route) {
     is HubRoute.PlannerItem -> PlannerItemScreen(route)
     is HubRoute.PlannerScript -> PlannerScriptScreen(route)
     HubRoute.Videos -> VideosScreen()
+    is HubRoute.OrderVideos -> VideosScreen(orderId = route.orderId)
     HubRoute.ReviewLinks -> VideosScreen(links = true)
     is HubRoute.VideoDetail -> VideoDetailScreen(route)
     is HubRoute.ReviewLinkNew -> ReviewLinkNewScreen(route)

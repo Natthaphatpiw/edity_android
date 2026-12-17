@@ -22,9 +22,25 @@ import java.io.File
 
 /** The projects on this phone: a file each, an index for the list, a small cover */
 internal object ProjectShelf {
+    // Never infer ownership of legacy unscoped projects from whoever signs in next.
+    // Retain those files in place. Each editor keeps its own shelf through async saves.
+    var current by mutableStateOf(AccountProjects("guest"))
+        private set
+
+    fun select(userId: String?) {
+        val key = userId?.let {
+            java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte) }
+        } ?: "guest"
+        if (current.key != key) current = AccountProjects(key)
+    }
+}
+
+internal class AccountProjects(val key: String) {
+    val media = AccountMedia(key)
     @Serializable private class Line(val id: String = "", val name: String = "", val changed: Long = 0, val seconds: Double = 0.0, val shape: String = "9:16", val cover: Long = 0)
 
-    private val dir by lazy { File(Core.context.filesDir, "projects").apply { mkdirs() } }
+    private val dir by lazy { File(Core.context.filesDir, "drafts/$key/projects").apply { mkdirs() } }
     private val index get() = File(dir, "index.json")
     private val lock = Mutex()
     /** the files as they were read, for the fields this version does not know */
@@ -35,10 +51,15 @@ internal object ProjectShelf {
     private fun held(): List<Line> = lines ?: readIndex().also { lines = it }
     val cards: List<ProjectCard> get() = held().map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
 
-    private fun coverFile(id: String) = File(dir, "$id.jpg")
+    private fun path(id: String, ext: String): File {
+        require(id.isNotBlank() && id != "index" && !id.contains('/') && !id.contains('\\') && !id.contains('\u0000'))
+        return File(dir, "$id.$ext")
+    }
+
+    private fun coverFile(id: String) = path(id, "jpg")
     // the number in the address changes with the cover, so a list does not show the old one from its memory
     private fun coverOf(l: Line) = if (l.cover == 0L) null else Uri.fromFile(coverFile(l.id)).toString() + "?v=${l.cover}"
-    private fun file(id: String) = File(dir, "$id.json")
+    private fun file(id: String) = path(id, "json")
 
     private fun readIndex(): List<Line> = runCatching { AppJson.decodeFromString(ListSerializer(Line.serializer()), index.readText()) }.getOrElse {
         dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { f ->
@@ -57,7 +78,7 @@ internal object ProjectShelf {
 
     suspend fun read(id: String): Project? = withContext(Dispatchers.IO) {
         lock.withLock {
-            val f = file(id)
+            val f = runCatching { file(id) }.getOrNull() ?: return@withLock null
             if (!f.exists()) return@withLock null
             runCatching { ProjectJson.read(f.readText()) }.getOrNull()?.let {
                 sources[id] = it.source
@@ -111,6 +132,6 @@ internal object ProjectShelf {
     suspend fun dropUnused(ids: Collection<String>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
         val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() }
-        ids.filter { id -> used.none { "\"$id\"" in it } }.forEach(MediaShelf::delete)
+        ids.filter { id -> used.none { "\"$id\"" in it } }.forEach(media::delete)
     }
 }

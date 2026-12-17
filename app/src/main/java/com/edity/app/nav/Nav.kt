@@ -108,9 +108,18 @@ class Nav(saved: String? = null) {
             if (Session.signedIn) Core.scope.launch { Invite.claim() } else open(route)
             return true
         }
+        val needsSession = route is NeedsAccount || (route is MakeRoute.Studio && route.orderId != null)
+        if (needsSession && !Session.signedIn) {
+            withAccount { openLink(link) }
+            return true
+        }
         val place = Tab.of(route) ?: placeOf(route)
-        if (tab != place && (route !is NeedsAccount || Session.signedIn)) state = state.copy(tab = place)
-        if (top.route != route) open(route)
+        if (tab != place) state = state.copy(tab = place)
+        // Reapply explicit deep links even if the recipient changed tabs in the same screen.
+        if (route is MakeRoute.Studio || route == MarketRoute.Chats) {
+            state = state.copy(stacks = state.stacks + (place to listOf(Entry(state.next, route, place, 0))), next = state.next + 1)
+        } else if (top.route != route) open(route)
+        else if (route is MakeRoute.Templates || route == HubRoute.ReviewLinks || route is HubRoute.OrderVideos) replace(route)
         return true
     }
 

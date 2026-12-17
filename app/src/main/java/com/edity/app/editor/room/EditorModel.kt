@@ -206,14 +206,15 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
 
     // ---- saving
 
-    private val worthKeeping get() = project.clips.isNotEmpty() || project.assets.isNotEmpty() || ProjectShelf.cards.any { it.id == project.id }
+    private val shelf = ProjectShelf.current
+    private val worthKeeping get() = project.clips.isNotEmpty() || project.assets.isNotEmpty() || shelf.cards.any { it.id == project.id }
 
     fun saveNow() {
         saver?.cancel()
         if (!unsaved || !worthKeeping) return
         unsaved = false
         val p = project
-        Core.scope.launch { ProjectShelf.write(p); if (!unsaved) saving = false }
+        Core.scope.launch { shelf.write(p); if (!unsaved) saving = false }
     }
 
     /** for a screen that reads the project from the phone */
@@ -221,7 +222,7 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
         endGesture()
         saver?.cancel()
         unsaved = false
-        if (worthKeeping) ProjectShelf.write(project)
+        if (worthKeeping) shelf.write(project)
         saving = false
     }
 
@@ -232,8 +233,8 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
         val p = project
         if (!worthKeeping) return
         Core.scope.launch {
-            if (unsaved) ProjectShelf.write(p)
-            if (p.clips.any { it.isMedia }) runCatching { Editor.picture(p, longSide = 480) }.getOrNull()?.let { if (ProjectShelf.cards.any { c -> c.id == p.id }) ProjectShelf.cover(p.id, it) }
+            if (unsaved) shelf.write(p)
+            if (p.clips.any { it.isMedia }) runCatching { Editor.picture(p, longSide = 480) }.getOrNull()?.let { if (shelf.cards.any { c -> c.id == p.id }) shelf.cover(p.id, it) }
         }
     }
 

@@ -55,9 +55,13 @@ object CutDesk {
 
     // ---- what comes from elsewhere
 
+    private var incoming: Job? = null
     fun take(from: MakeRoute.Studio) {
+        incoming?.cancel()
+        if (order.orderId != null) dropNote()
+        val account = Session.user?.id
         if (from.reference) change { copy(follows = true) }
-        Core.scope.launch {
+        incoming = Core.scope.launch {
             try {
                 from.styleId?.let { id ->
                     loadMemory()
@@ -67,8 +71,9 @@ object CutDesk {
                 }
                 from.orderId?.let { id ->
                     val job = Api.get<OrderBrief>("/v1/market/orders/$id")
+                    if (Session.user?.id != account || job.order.id != id) return@launch
                     note(job.words, "บรีฟงาน \"${job.order.title}\"")
-                    change { copy(orderId = job.order.id) }
+                    change { copy(orderId = job.order.id, follows = from.reference) }
                 }
                 // the words as they are typed now come before what the planner has kept
                 if (from.note != null) note(from.note, "สคริปต์ \"${from.note.lineSequence().first().removePrefix("สินค้า: ")}\"")
@@ -190,11 +195,22 @@ object CutDesk {
         nudge = null
     }
 
+    fun forgetAccount() {
+        incoming?.cancel()
+        calm?.cancel()
+        memory = null
+        order = CutOrder()
+        from = ""
+        nudge = null
+    }
+
     // ---- memory
 
     suspend fun loadMemory() {
         if (!Session.signedIn) { memory = null; return }
+        val owner = Session.user?.id ?: return
         val m = Api.get<CreatorMemory>("/v1/me/memory")
+        if (Session.user?.id != owner) return
         memory = m
         if (order.style.let { s -> s != null && m.styles.none { it.id == s.id } }) change { copy(style = null) }
     }

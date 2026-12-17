@@ -19,7 +19,15 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The files behind the assets: one file each, named after the asset's id. A project never holds a path */
 internal object MediaShelf {
-    private val dir by lazy { File(Core.context.filesDir, "media").apply { mkdirs() } }
+    val current get() = ProjectShelf.current.media
+    fun file(id: String) = current.file(id)
+    fun place(id: String, extension: String) = current.place(id, extension)
+    fun delete(id: String) = current.delete(id)
+    suspend fun fetch(a: MediaAsset, onProgress: (Float) -> Unit) = current.fetch(a, onProgress)
+}
+
+internal class AccountMedia(val key: String) {
+    private val dir by lazy { File(Core.context.filesDir, "drafts/$key/media").apply { mkdirs() } }
     private val found = ConcurrentHashMap<String, File>()
 
     private fun safe(id: String) = id.map { if (it.isLetterOrDigit() && it.code < 128 || it == '_' || it == '-') it else '_' }.joinToString("")
@@ -99,7 +107,7 @@ internal object MediaShelf {
     fun delete(id: String) {
         file(id)?.delete()
         found.remove(id)
-        PcmFiles.forget(id)
+        PcmFiles.forget(key, id)
     }
 
     fun ids(): List<String> = dir.list()?.map { it.substringBeforeLast('.') }.orEmpty()

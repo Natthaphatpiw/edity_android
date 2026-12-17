@@ -14,11 +14,12 @@ sealed interface HubRoute : Route {
     /** the words of one clip; null writes a script first and keeps it as an idea */
     @Serializable data class PlannerScript(val id: String? = null) : HubRoute, NeedsAccount
     @Serializable data object Videos : HubRoute, NeedsAccount
+    @Serializable data class OrderVideos(val orderId: String) : HubRoute, NeedsAccount
     /** every link given to a client to check a clip */
     @Serializable data object ReviewLinks : HubRoute, NeedsAccount
-    @Serializable data class VideoDetail(val id: String) : HubRoute, NeedsAccount
+    @Serializable data class VideoDetail(val id: String, val orderId: String? = null) : HubRoute, NeedsAccount
     /** a link a client checks this clip with, or the draft of an order. [replace] is the link that gets this clip as its next round */
-    @Serializable data class ReviewLinkNew(val videoId: String, val replace: String? = null) : HubRoute, NeedsAccount
+    @Serializable data class ReviewLinkNew(val videoId: String, val replace: String? = null, val orderId: String? = null) : HubRoute, NeedsAccount
     /** [videoId] starts with adding that clip */
     @Serializable data class Portfolio(val videoId: String? = null) : HubRoute, NeedsAccount
     @Serializable data object HubProfile : HubRoute, NeedsAccount

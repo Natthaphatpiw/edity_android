@@ -34,13 +34,14 @@ internal class EditorOpening(private val scope: CoroutineScope, private val id: 
     fun open() {
         trouble = null
         scope.launch {
-            val kept = Editor.project(id)
+            val shelf = com.edity.app.editor.media.ProjectShelf.current
+            val kept = shelf.read(id)
             if (kept == null && !fresh) { trouble = "ไม่พบโปรเจกต์นี้ในเครื่อง อาจถูกลบไปแล้ว"; return@launch }
             val p = kept ?: TimelineOps.create().copy(id = id)
             // what came from the shelves may have been cleared by the phone: the room opens when the clips are there
             val away = p.assets.filter { it.source != "upload" && it.source != "placeholder" && it.url.isNotEmpty() && Editor.file(it.id) == null }
             away.forEachIndexed { i, a -> runCatching { Editor.fetch(a) { part = (i + it) / away.size } } }
-            model = EditorModel(scope, p)
+            if (shelf === com.edity.app.editor.media.ProjectShelf.current) model = EditorModel(scope, p)
         }
     }
 }

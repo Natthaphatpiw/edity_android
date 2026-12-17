@@ -123,7 +123,7 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
             {
                 if (work.busy) WorkProgress(work) else {
                     CallError(work.error)
-                    PillButton("ส่งลิงก์ให้ลูกค้าตรวจ", { nav.open(HubRoute.ReviewLinkNew(c.id)) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+                    PillButton(if (route.orderId == null) "ส่งลิงก์ให้ลูกค้าตรวจ" else "ส่งร่างให้ผู้จ้างตรวจ", { nav.open(HubRoute.ReviewLinkNew(c.id, orderId = route.orderId)) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
                 }
             }
         },
@@ -149,7 +149,7 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
                         if (i > 0) Hairline()
                         ListRow(
                             if (k.id == c.parentVideoId) "ต้นฉบับ: ${k.title}" else k.variantLabel?.ifEmpty { null } ?: k.title, sub = clock(k.duration),
-                            media = { ClipCover(k, Modifier.size(40.dp, 64.dp), Corner.tag) }, onClick = { nav.open(HubRoute.VideoDetail(k.id)) },
+                            media = { ClipCover(k, Modifier.size(40.dp, 64.dp), Corner.tag) }, onClick = { nav.open(HubRoute.VideoDetail(k.id, route.orderId)) },
                         )
                     }
                 }

@@ -12,6 +12,7 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.store.Store
 import com.edity.app.core.Waiting
+import com.edity.app.editor.media.ProjectShelf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -55,6 +56,7 @@ object Session {
             user = savedUser
             creator = savedCreator
         }
+        ProjectShelf.select(user?.id)
     }
 
     /** takes the two strings of a sign-in and loads the account */
@@ -100,6 +102,7 @@ object Session {
 
     /** after a screen changed the account or the creator profile and got the new one back */
     fun keep(user: User, creator: CreatorProfile? = this.creator) {
+        ProjectShelf.select(user.id)
         this.user = user
         this.creator = creator
         savedUser = user
@@ -139,6 +142,9 @@ object Session {
         vault.write("auth", null)
         apiToken = null
         authToken = null
+        com.edity.app.make.cut.Cut.reset()
+        com.edity.app.make.cut.CutDesk.forgetAccount()
+        ProjectShelf.select(null)
         user = null
         creator = null
         welcomeCredits = null

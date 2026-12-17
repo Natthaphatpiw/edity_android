@@ -45,25 +45,27 @@ import java.io.File
  */
 object Editor {
     /** the projects on this phone, the last changed first. Compose state: a list that shows it follows it */
-    val projects: List<ProjectCard> get() = ProjectShelf.cards
+    val projects: List<ProjectCard> get() = ProjectShelf.current.cards
 
-    suspend fun project(id: String): Project? = ProjectShelf.read(id)
+    suspend fun project(id: String): Project? = ProjectShelf.current.read(id)
 
     /** Keeps a project on the phone, over the one with the same id. Without a [cover] its own first picture is drawn. Returns the id */
     suspend fun save(project: Project, cover: Bitmap? = null): String {
-        val art = cover ?: if (project.clips.any { it.isMedia } && !ProjectShelf.hasCover(project.id)) picture(project) else null
-        return ProjectShelf.write(project, art)
+        val shelf = ProjectShelf.current
+        val art = cover ?: if (project.clips.any { it.isMedia } && !shelf.hasCover(project.id)) picture(project) else null
+        return shelf.write(project, art)
     }
 
     /** the id of the copy */
     suspend fun copy(id: String): String? {
-        val p = ProjectShelf.read(id) ?: return null
+        val shelf = ProjectShelf.current
+        val p = shelf.read(id) ?: return null
         val copy = p.copy(id = newId("prj"), name = (p.name.take(110) + " (สำเนา)"))
-        return ProjectShelf.write(copy, ProjectShelf.copyCover(id, copy.id))
+        return shelf.write(copy, shelf.copyCover(id, copy.id))
     }
 
     /** the project, and every file no other project uses */
-    suspend fun delete(id: String): Unit = ProjectShelf.delete(id)
+    suspend fun delete(id: String): Unit = ProjectShelf.current.delete(id)
 
     // ---- files
 
@@ -72,9 +74,10 @@ object Editor {
 
     /** Copies a picked or downloaded file into the editor's storage under [id] and measures it: kind, seconds, size as it is watched, whether it has sound, a small picture */
     suspend fun take(file: Picked, id: String = newId("ast"), name: String = file.name): MediaAsset {
-        val kept = MediaShelf.copy(file, id)
+        val media = MediaShelf.current
+        val kept = media.copy(file, id)
         return withContext(Dispatchers.IO) { MediaMeasure.of(kept, id, name, file.type) } ?: run {
-            MediaShelf.delete(id)
+            media.delete(id)
             throw ApiException(400, "เครื่องนี้เปิดไฟล์ $name ไม่ได้ ลองไฟล์ MP4, MOV, JPG หรือ PNG")
         }
     }
@@ -86,7 +89,7 @@ object Editor {
     suspend fun fetch(asset: MediaAsset, onProgress: (Float) -> Unit = {}): Boolean = MediaShelf.fetch(asset, onProgress)
 
     /** deletes taken files that no kept project uses: a clip put aside before anything was made of it */
-    suspend fun discard(assetIds: Collection<String>): Unit = ProjectShelf.dropUnused(assetIds)
+    suspend fun discard(assetIds: Collection<String>): Unit = ProjectShelf.current.dropUnused(assetIds)
 
     /** pauses and loudness of a clip's sound, what the AI stages want as `signals` (MOBILE_API 6.1) */
     suspend fun signals(asset: MediaAsset): SoundSignals = withContext(Dispatchers.IO) { SoundCheck.of(asset.id) }

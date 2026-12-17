@@ -74,6 +74,8 @@ import com.edity.app.market.WorkProgress
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
+import com.edity.app.nav.MarketRoute
+import com.edity.app.design.CardHead
 import com.edity.app.shared.CallError
 import com.edity.app.shared.ClipLibrary
 import com.edity.app.shared.ClipTile
@@ -90,7 +92,7 @@ import kotlinx.serialization.json.JsonElement
 
 /** every clip kept in Edity, and the links clients check drafts with */
 @Composable
-fun VideosScreen(links: Boolean = false) {
+fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     val nav = LocalNav.current
     var showLinks by rememberSaveable { mutableStateOf(links) }
     val clips = resource("clips", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
@@ -117,13 +119,22 @@ fun VideosScreen(links: Boolean = false) {
             }
         },
     ) {
+        if (orderId != null) item("order") {
+            EdityCard {
+                CardHead("กำลังส่งร่างให้งานที่รับไว้", sub = "เลือกคลิปที่จะส่งให้ผู้จ้างตรวจ")
+                Row {
+                    PillButton("ดูรายละเอียดงาน", { nav.open(MarketRoute.OrderRoom(orderId)) }, Modifier.weight(1f), kind = ButtonKind.Line)
+                    PillButton("ยกเลิก", { nav.replace(HubRoute.Videos) }, Modifier.weight(1f), kind = ButtonKind.Line)
+                }
+            }
+        }
         item("storage") { StorageCard(plan) }
         item("side") { Segmented(listOf(false to counted("คลิป", clips.data?.items?.size), true to counted("ลิงก์ตรวจงาน", reviews.data?.items?.size)), showLinks, { showLinks = it }) }
         if (!showLinks) loaded(clips, { TilesSkeleton(across) }) { page ->
             if (page.items.isEmpty()) item("none") {
                 EdityCard { EmptyState("ยังไม่มีคลิปในคลัง", text = "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { nav.open(MakeRoute.Studio()) }) }
             }
-            tiles(page.items, across, { it.id }) { v, m -> ClipTile(v, m, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id)) } }
+            tiles(page.items, across, { it.id }) { v, m -> ClipTile(v, m, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id, orderId)) } }
         } else loaded(reviews, { EdityCard { SkeletonRows(4) } }) { page ->
             item("links") {
                 EdityCard(padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
@@ -142,7 +153,7 @@ fun VideosScreen(links: Boolean = false) {
     val v = kept(clips.data?.items?.firstOrNull { it.id == more })
     BottomSheet(more != null, { more = null }, v?.title) {
         if (v == null) return@BottomSheet
-        ListRow("ส่งลิงก์ให้ลูกค้าตรวจ", icon = DuoIcon.ChatCheck, onClick = { more = null; nav.open(HubRoute.ReviewLinkNew(v.id)) })
+        ListRow(if (orderId == null) "ส่งลิงก์ให้ลูกค้าตรวจ" else "ส่งร่างให้ผู้จ้างตรวจ", icon = DuoIcon.ChatCheck, onClick = { more = null; nav.open(HubRoute.ReviewLinkNew(v.id, orderId = orderId)) })
         Hairline()
         ListRow("โชว์ในโปรไฟล์", icon = DuoIcon.Star, onClick = { more = null; nav.open(HubRoute.Portfolio(v.id)) })
         PillButton("ลบคลิปนี้", { more = null; deleting = v.id }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Danger)

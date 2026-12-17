@@ -14,6 +14,11 @@ fun routeOf(link: Uri): Route? {
     // edity://jobs/1 has "jobs" as its host
     val p = (if (own) listOfNotNull(link.host?.takeIf { it.isNotEmpty() }) else emptyList()) + link.pathSegments.filter { it.isNotEmpty() }
     val id = p.getOrNull(1)
+    fun String.validId() = matches(Regex("[A-Za-z0-9_-]{1,128}"))
+    fun param(name: String) = link.getQueryParameter(name)?.takeIf { it.validId() }
+    // An invalid order must never silently turn a handoff into an unrelated upload.
+    val order = param("order")
+    if (link.getQueryParameter("order") != null && order == null) return null
     return when (p.firstOrNull()) {
         null -> MakeRoute.Home
         "jobs" -> when (id) { null -> MarketRoute.Work(); "new" -> MarketRoute.JobNew(); else -> MarketRoute.JobDetail(id) }
@@ -24,20 +29,28 @@ fun routeOf(link: Uri): Route? {
         }
         "for-creators" -> MarketRoute.ForCreators
         "for-brands" -> MarketRoute.ForBrands
-        "templates" -> when (id) { null -> MakeRoute.Templates(); "new" -> MakeRoute.TemplateNew; else -> MakeRoute.TemplateDetail(id) }
+        "templates" -> when (id) { null -> MakeRoute.Templates(category = param("cat"), styles = param("tab") == "styles"); "new" -> MakeRoute.TemplateNew; else -> MakeRoute.TemplateDetail(id) }
         "orders" -> id?.let(MarketRoute::OrderRoom)
         "deal" -> id?.let(MarketRoute::DealLink)
         "review" -> id?.let(MarketRoute::ReviewRoom)
         "m" -> id?.let(MarketRoute::MediaKit)
-        "studio" -> MakeRoute.Studio()
+        "studio" -> MakeRoute.Studio(reference = param("mode") == "reference", orderId = order)
         "images" -> MakeRoute.Images
         "editor" -> EditorRoute.Projects
         "hub" -> when (id) {
             "planner" -> link.getQueryParameter("item")?.let { HubRoute.PlannerItem(it) } ?: HubRoute.Planner()
-            "videos" -> link.getQueryParameter("clip")?.takeIf { it.isNotBlank() }?.let(HubRoute::VideoDetail) ?: HubRoute.Videos
+            "videos" -> param("clip")?.let { HubRoute.VideoDetail(it, order) } ?: when {
+                order != null -> HubRoute.OrderVideos(order)
+                param("tab") == "links" -> HubRoute.ReviewLinks
+                else -> HubRoute.Videos
+            }
             "portfolio" -> HubRoute.Portfolio()
             "profile" -> HubRoute.HubProfile
-            "services" -> HubRoute.Services
+            "services" -> when (val service = p.getOrNull(2)) {
+                null -> HubRoute.Services
+                "new" -> HubRoute.ServiceEdit()
+                else -> if (service.validId()) HubRoute.ServiceEdit(service) else null
+            }
             "deals" -> HubRoute.Deals
             "mediakit" -> HubRoute.HubMediaKit
             "finance" -> HubRoute.Finance
@@ -47,7 +60,7 @@ fun routeOf(link: Uri): Route? {
         "employer" -> when (id) {
             "find" -> EmployerRoute.Find
             "saved" -> EmployerRoute.Saved
-            "jobs" -> EmployerRoute.MyJobs
+            "jobs" -> if (p.getOrNull(2) == "new") MarketRoute.JobNew() else EmployerRoute.MyJobs
             "campaigns" -> (p.getOrNull(2) ?: link.getQueryParameter("id"))?.let(EmployerRoute::Campaign) ?: link.getQueryParameter("pack")?.let { EmployerRoute.CampaignNew(it) }
                 ?: if (link.getQueryParameter("new") == "1") EmployerRoute.CampaignNew() else EmployerRoute.Campaigns
             "packs" -> EmployerRoute.Packs
@@ -58,6 +71,7 @@ fun routeOf(link: Uri): Route? {
         }
         "account" -> when {
             id == "settings" -> AccountRoute.Settings
+            link.fragment == "orders" -> MarketRoute.Chats
             link.fragment == "memory" -> AccountRoute.Memory
             link.fragment == "templates" -> AccountRoute.MyTemplates
             else -> AccountRoute.Credits

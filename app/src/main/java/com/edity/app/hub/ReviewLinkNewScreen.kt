@@ -93,7 +93,7 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
     val work = retain("make link") { LongWork(it) }
     KeepScreenOn(work.busy)
     val v = clips.data?.items?.firstOrNull { it.id == route.videoId }
-    var order by rememberSaveable { mutableStateOf("") }
+    var order by rememberSaveable { mutableStateOf(route.orderId.orEmpty()) }
     var replace by rememberSaveable { mutableStateOf(route.replace.orEmpty()) }
     var title by rememberSaveable { mutableStateOf<String?>(null) }
     var gate by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(LinkGate()) }
@@ -106,7 +106,10 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
     val jobs = orders.data?.items.orEmpty().filter { it.buyerId != Session.user?.id && it.status in setOf(OrderStatuss.IN_PROGRESS, OrderStatuss.REVISION_REQUESTED) }
     val open = reviews.data?.items.orEmpty().filter { it.orderId == null && !it.released }
 
+    val selected = jobs.firstOrNull { it.id == order }
+    val canSend = order.isEmpty() || selected != null
     fun make(clip: CreatorVideo) {
+        if (!canSend || (route.orderId != null && order != route.orderId)) return
         if (order.isEmpty() && replace.isEmpty()) {
             gate = gate.copy(asked = true)
             if (!gate.ok(false)) return
@@ -128,7 +131,7 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
         bottom = if (v == null) null else ({
             if (work.busy) { WorkProgress(work); Text("เปิดหน้านี้ค้างไว้จนเสร็จ", style = Type.Sm, color = Palette.Ink2) } else {
                 CallError(work.error)
-                PillButton(if (order.isNotEmpty()) "ส่งร่างให้ตรวจ" else if (replace.isEmpty()) "สร้างลิงก์" else "อัปเดตลิงก์", { make(v) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+                PillButton(if (order.isNotEmpty()) "ส่งร่างให้ตรวจ" else if (replace.isEmpty()) "สร้างลิงก์" else "อัปเดตลิงก์", { make(v) }, Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = canSend)
             }
         }),
     ) {
@@ -140,7 +143,15 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
                         ClipCover(v, Modifier.size(54.dp, 96.dp), Corner.tile)
                         Column(Modifier.weight(1f)) { Text(v.title, style = Type.Base.medium); Facts(v.variantLabel, clock(v.duration)) }
                     }
-                    if (jobs.isNotEmpty()) PickField("ส่งให้งานไหน", listOf("" to "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง") + jobs.map { it.id to "${it.title} (${it.buyerName})" }, order, { order = it; replace = "" }, Modifier.padding(top = 18.dp), enabled = !work.busy)
+                    if (route.orderId != null) {
+                        val text = when {
+                            selected != null -> "ส่งให้งาน ${selected.title} (${selected.buyerName})"
+                            orders.data != null -> "งานนี้ยังส่งร่างไม่ได้ หรือคุณไม่มีสิทธิ์ส่งร่างให้งานนี้"
+                            orders.error != null -> "ตรวจสอบออเดอร์ไม่ได้ กรุณากลับไปแล้วลองอีกครั้ง"
+                            else -> "กำลังตรวจสอบออเดอร์"
+                        }
+                        Text(text, modifier = Modifier.padding(top = 16.dp), style = Type.Base)
+                    } else if (jobs.isNotEmpty()) PickField("ส่งให้งานไหน", listOf("" to "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง") + jobs.map { it.id to "${it.title} (${it.buyerName})" }, order, { order = it; replace = "" }, Modifier.padding(top = 18.dp), enabled = !work.busy)
                     if (order.isNotEmpty()) TextArea(note, { note = it }, Modifier.padding(top = 18.dp), label = "ข้อความถึงผู้จ้าง", placeholder = "เช่น แก้ราคาและซับตามที่ขอแล้ว", enabled = !work.busy, minLines = 3, maxLines = 8, maxLength = 1000)
                     else if (open.isNotEmpty()) PickField("ลิงก์", listOf("" to "สร้างลิงก์ใหม่") + open.map { it.id to "อัปเดตลิงก์เดิม: ${it.title} (รอบที่ ${it.round.toInt() + 1})" }, replace, { replace = it }, Modifier.padding(top = 18.dp), enabled = !work.busy)
                 }
