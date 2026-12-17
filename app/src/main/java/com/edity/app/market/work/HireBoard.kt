@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +45,7 @@ import com.edity.app.design.ListRow
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
+import com.edity.app.design.RoundIconButton
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
@@ -148,7 +150,8 @@ private fun HireHead(board: HireBoard, onFilter: () -> Unit) {
         }
         Spacer(Modifier.weight(1f))
         val n = board.filter.count(board.people)
-        Chip(if (n > 0) "ตัวกรอง $n" else "ตัวกรอง", n > 0, onFilter, glyph = Glyph.Filter)
+        if (LocalDensity.current.fontScale > 1.15f) RoundIconButton("ตัวกรอง", onFilter, glyph = Glyph.Filter, ink = n > 0)
+        else Chip(if (n > 0) "ตัวกรอง $n" else "ตัวกรอง", n > 0, onFilter, glyph = Glyph.Filter)
     }
 }
 

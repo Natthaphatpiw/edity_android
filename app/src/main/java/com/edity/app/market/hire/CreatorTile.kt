@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.baht
 import com.edity.app.core.format.count
@@ -56,8 +57,10 @@ internal fun CreatorTile(c: CreatorCard, onClick: () -> Unit) {
             }
         }
         Fill(Modifier.padding(top = 14.dp), PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+            val large = LocalDensity.current.fontScale > 1.4f // the price gets a line of its own
+            if (large) RatingText(c.rating, c.reviewCount)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RatingText(c.rating, c.reviewCount, Modifier.weight(1f))
+                if (!large) RatingText(c.rating, c.reviewCount, Modifier.weight(1f))
                 if (c.rateFrom > 0) {
                     Text("เริ่มต้น", style = Type.Sm, color = Palette.Ink2)
                     NumberText(baht(c.rateFrom), style = Type.Xl.semibold)

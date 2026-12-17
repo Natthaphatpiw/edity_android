@@ -103,9 +103,9 @@ private fun Colours(hex: String, onChange: (String) -> Unit) {
                 },
         )
         Slider(hsv[0], { take(floatArrayOf(it, hsv[1], hsv[2])) }, "เฉดสี", range = 0f..359f, valueText = "${hsv[0].roundToInt()}°")
-        PanelGrid(swatches, 44.dp) { c, mod ->
+        PanelGrid(swatches, 48.dp) { c, mod ->
             Box(mod, contentAlignment = Alignment.Center) {
-                Spacer(Modifier.size(44.dp).background(inkOf(c), Corner.pill).border(if (c.equals(hex, true)) 3.dp else 1.dp, if (c.equals(hex, true)) Palette.Ink else Palette.N300, Corner.pill).press(Corner.pill) { take(hsvOf(c)) }.semantics { contentDescription = "สี $c" })
+                Spacer(Modifier.size(48.dp).background(inkOf(c), Corner.pill).border(if (c.equals(hex, true)) 3.dp else 1.dp, if (c.equals(hex, true)) Palette.Ink else Palette.N300, Corner.pill).press(Corner.pill) { take(hsvOf(c)) }.semantics { contentDescription = "สี $c" })
             }
         }
         EdityTextField(

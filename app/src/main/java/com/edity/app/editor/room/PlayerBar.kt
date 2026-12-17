@@ -17,15 +17,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.edity.app.design.AskDialog
@@ -53,6 +55,11 @@ internal fun PlayerBar(model: EditorModel, full: Boolean, onFull: (Boolean) -> U
     val ink = if (full) Color.White else Palette.Ink
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         val wide = maxWidth >= 560.dp
+        // in a narrow half of an open fold the safe zones step aside before the clock is cut
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        fun wide(text: String) = with(density) { measurer.measure(text, Type.Row.tabular, maxLines = 1).size.width.toDp() }
+        val safe = maxWidth >= 220.dp + wide(TimeScale.clock(model.time, TimeScale.tick(model.pps).decimals)) + wide("9:16") + wide("เซฟโซน")
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             RoundIconButton(if (model.playing) "หยุด" else "เล่น", { model.toggle() }, glyph = if (model.playing) Glyph.Pause else Glyph.Play)
             PlayerClock(model, ink, Modifier.weight(1f))
@@ -62,7 +69,7 @@ internal fun PlayerBar(model: EditorModel, full: Boolean, onFull: (Boolean) -> U
             }
             if (!full) {
                 ShapeMenu(model)
-                if (model.project.aspectRatio == "9:16") SafeMenu(model)
+                if (safe && model.project.aspectRatio == "9:16") SafeMenu(model)
             }
             Bare(if (full) ActionGlyph.Small else ActionGlyph.Whole, if (full) "ออกจากเต็มจอ" else "ดูเต็มจอ", ink) { onFull(!full) }
         }
@@ -86,7 +93,7 @@ private fun PlayerClock(model: EditorModel, ink: Color, modifier: Modifier) {
         val t = TimeScale.parse(typed)
         if (t == null) wrong = true else { model.seek(t); asking = false }
     }
-    Box(
+    BoxWithConstraints(
         modifier.press(Corner.pill, onInk = ink == Color.White) {
             model.pause()
             typed = ""
@@ -95,10 +102,12 @@ private fun PlayerClock(model: EditorModel, ink: Color, modifier: Modifier) {
         }.semantics { contentDescription = "เวลาปัจจุบัน $now จาก $all กดเพื่อพิมพ์เวลาที่จะไป" }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
+        val measurer = rememberTextMeasurer()
+        val both = with(LocalDensity.current) { measurer.measure("$now / $all", Type.Row.medium.tabular, maxLines = 1).size.width.toDp() } <= maxWidth
         Text(buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = ink)) { append(now) }
             // a clock with many digits needs the room of the length
-            if (digits < 3) withStyle(SpanStyle(color = if (ink == Color.White) Palette.N300 else Palette.Muted)) { append(" / $all") }
+            if (digits < 3 && both) withStyle(SpanStyle(color = if (ink == Color.White) Palette.N300 else Palette.Muted)) { append(" / $all") }
         }, Modifier.clearAndSetSemantics { }, style = Type.Row.tabular, maxLines = 1)
     }
     AskDialog(asking, { asking = false }, "ไปที่เวลา", "ไป", ::go, text = "พิมพ์ได้ละเอียดถึง 0.000001 วินาที เช่น 4.25 หรือ 1:02.5") {

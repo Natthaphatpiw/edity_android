@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Avatar(name: String, image: String?, modifier: Modifier = Modifier, size: Dp = 48.dp) {
     val clean = name.trim()
-    val first = if (clean.isEmpty()) "?" else String(Character.toChars(clean.codePointAt(0)))
+    val first = initialOf(clean)
     // the same sum as on the web, so a person has the same colour in both places
     val tint = Palette.AvatarTints[clean.codePoints().sum().mod(Palette.AvatarTints.size)]
     Box(modifier.size(size).background(tint, Corner.pill).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
@@ -30,11 +30,18 @@ fun Avatar(name: String, image: String?, modifier: Modifier = Modifier, size: Dp
     }
 }
 
+/** the letter that stands for a name: "แพรว" goes by พ, because the vowel written in front of it says nothing alone */
+internal fun initialOf(name: String): String {
+    val points = name.trim().codePoints().toArray()
+    val letter = points.firstOrNull { Character.isLetterOrDigit(it) && it !in 0x0E40..0x0E44 } ?: points.firstOrNull() ?: return "?"
+    return String(Character.toChars(letter)).uppercase()
+}
+
 /** a name with the shield of an account Edity has checked */
 @Composable
 fun VerifiedName(name: String, verified: Boolean, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = Type.Base.medium) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, Modifier.weight(1f, fill = false), style = style, maxLines = 1)
+        Text(name, Modifier.weight(1f, fill = false), style = style, maxLines = if (LocalDensity.current.fontScale > 1.4f) 2 else 1)
         if (verified) Duo(DuoIcon.Shield, Modifier.semantics { contentDescription = "ยืนยันตัวตนแล้ว" }, size = 16.dp)
     }
 }

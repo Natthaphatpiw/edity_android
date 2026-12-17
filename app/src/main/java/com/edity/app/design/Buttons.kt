@@ -105,7 +105,7 @@ private val ButtonKind.tint: Color
 @Composable
 fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, style: TextStyle = Type.Sm, enabled: Boolean = true) {
     Box(
-        modifier.press(Corner.pill, enabled = enabled, onClick = onClick).heightIn(min = 40.dp).padding(horizontal = 8.dp),
+        modifier.press(Corner.pill, enabled = enabled, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = style, color = if (enabled) Palette.SkyDeep else Palette.Muted)

@@ -2,6 +2,7 @@ package com.edity.app.make.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +51,7 @@ fun TemplateTile(t: ClipTemplate, modifier: Modifier = Modifier, owned: Boolean 
     Column(modifier.press(Corner.field, onClick = onClick)) {
         NetImage(t.cover, Modifier.fillMaxWidth().aspectRatio(9f / 16f), shape = Corner.field, fill = Palette.N200)
         Text(t.title, Modifier.padding(top = 8.dp), style = Type.Row.medium, maxLines = 1)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             NumberText("${t.slotCount.whole} ช่อง ${t.duration.whole} วินาที", style = Type.Sm, color = Palette.Ink2)
             if (t.price <= 0) Text("ฟรี", style = Type.Sm, color = Palette.Ink2)
         }

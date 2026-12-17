@@ -2,11 +2,13 @@ package com.edity.app.market.review
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.ReviewLink
@@ -59,6 +62,7 @@ import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.TextArea
 import com.edity.app.design.Type
+import com.edity.app.design.fitsTwoColumns
 import com.edity.app.design.kept
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.semibold
@@ -137,12 +141,13 @@ private fun Room(desk: ReviewDesk, room: ReviewRoomData, review: ReviewLink) {
     var writing by remember { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf<Verdict?>(null) }
     // held sideways there is no room for a clip that stays
-    val flat = windowHeightDp < 520
+    val both = fitsTwoColumns
+    val flat = windowHeightDp < 520 && !both
     val tall = if (writing) 150.dp else (windowHeightDp * 0.36f).dp.coerceIn(150.dp, 340.dp)
     RoomFrame(
         head = {
             ReviewHead(room, review, owner)
-            if (!flat) ReviewPlayer(desk, video, tall)
+            if (!flat && !both) ReviewPlayer(desk, video, tall)
         },
         foot = {
             if (judges && !writing) {
@@ -156,6 +161,9 @@ private fun Room(desk: ReviewDesk, room: ReviewRoomData, review: ReviewLink) {
         },
         atTop = { !list.canScrollBackward },
         onRefresh = desk.room::refresh,
+        // the clip stands still at its full height, what is said about it beside it
+        beside = if (both) ({ pad -> BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding().padding(pad)) { ReviewPlayer(desk, video, (maxHeight - if (desk.current.isEmpty()) 54.dp else 108.dp).coerceAtLeast(120.dp)) } }) else null,
+        besideFirst = true,
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize(), list, pad, verticalArrangement = Arrangement.spacedBy(Space.cards)) {
             if (flat) item(key = "clip") { ReviewPlayer(desk, video, tall) }

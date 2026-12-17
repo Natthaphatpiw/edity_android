@@ -18,7 +18,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     if (count <= 0) return
-    val side = with(LocalDensity.current) { 19.sp.toDp() } // grows with the number, so it stays round
+    // grows with the reader's text, but not so far that it hides the icon it sits on; the label says the number
+    val density = LocalDensity.current
+    val size = with(density) { minOf(Type.Xs.fontSize.toDp(), 15.dp) }
+    val side = size * 1.58f
     Box(
         modifier
             .offset(x = 3.dp, y = (-3).dp)
@@ -30,7 +33,7 @@ fun CountBadge(count: Int, modifier: Modifier = Modifier) {
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (count > 9) "9+" else "$count", style = Type.Xs.semibold.tabular, color = Color.White)
+        Text(if (count > 9) "9+" else "$count", style = Type.Xs.semibold.tabular.copy(fontSize = with(density) { size.toSp() }, lineHeight = with(density) { (size * 1.5f).toSp() }), color = Color.White)
     }
 }
 
@@ -38,7 +41,8 @@ fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 @Composable
 fun CountMark(count: Int, modifier: Modifier = Modifier) {
     if (count <= 0) return
-    Box(modifier.background(Palette.Alert, Corner.pill).sizeIn(minWidth = 22.dp, minHeight = 22.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+    val side = maxOf(22.dp, with(LocalDensity.current) { 19.sp.toDp() }) // stays round in large text
+    Box(modifier.background(Palette.Alert, Corner.pill).sizeIn(minWidth = side, minHeight = side).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Text(if (count > 99) "99+" else "$count", style = Type.Xs.semibold.tabular, color = Color.White)
     }
 }

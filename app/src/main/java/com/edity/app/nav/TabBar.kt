@@ -136,7 +136,7 @@ private fun Place(tab: Tab, current: Boolean, count: Int, fit: Fit, modifier: Mo
             // large system text: the name gets smaller before it is cut
             if (current) BasicText(
                 tab.label, style = Type.Row.medium.copy(color = Color.White), maxLines = 1, softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = Type.Row.fontSize, stepSize = 0.5.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 10.dp.toSp() }, maxFontSize = Type.Row.fontSize, stepSize = 0.5.sp),
             )
         }
         if (count > 0) CountBadge(count, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-5).dp))

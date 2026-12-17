@@ -68,7 +68,7 @@ internal fun BoxScope.ToastHost() {
         ) {
             Text(m.text, Modifier.weight(1f, fill = false).padding(vertical = 10.dp), style = Type.Sm.medium, color = Color.White)
             if (m.action != null) Box(
-                Modifier.press(Corner.pill, onInk = true) { Toasts.current = null; m.onAction() }.heightIn(min = 44.dp).padding(horizontal = 12.dp),
+                Modifier.press(Corner.pill, onInk = true) { Toasts.current = null; m.onAction() }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(m.action, style = Type.Sm.semibold, color = Palette.Sky2) }
         }

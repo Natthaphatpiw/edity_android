@@ -49,10 +49,10 @@ import com.edity.app.shared.copyText
 
 /** The deal behind the conversation: the next step in words, the money, what was sent, what was agreed and everything that travels with it */
 @Composable
-internal fun OrderDetails(desk: OrderDesk, d: OrderView, pad: PaddingValues, state: LazyListState) {
+internal fun OrderDetails(desk: OrderDesk, d: OrderView, pad: PaddingValues, state: LazyListState, step: Boolean = true) {
     val o = d.order
     LazyColumn(Modifier.fillMaxSize(), state, pad, verticalArrangement = Arrangement.spacedBy(Space.cards)) {
-        item(key = "step") { OrderStepCard(desk, d) }
+        if (step) item(key = "step") { OrderStepCard(desk, d) }
         item(key = "money") { OrderMoneyCard(d) }
         if (o.deliveries.isNotEmpty()) item(key = "sent") { SentCard(desk, o) }
         item(key = "scope") { ScopeCard(d) }

@@ -82,7 +82,7 @@ fun <K> PickPill(title: String, options: List<Pair<K, String>>, value: K, onPick
     var open by rememberSaveable { mutableStateOf(false) }
     val name = options.firstOrNull { it.first == value }?.second.orEmpty()
     Row(
-        modifier.raised(Corner.pill).press(Corner.pill, enabled = enabled) { open = true }.semantics(mergeDescendants = true) { contentDescription = "$title $name" }.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 4.dp),
+        modifier.raised(Corner.pill).press(Corner.pill, enabled = enabled) { open = true }.semantics(mergeDescendants = true) { contentDescription = "$title $name" }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

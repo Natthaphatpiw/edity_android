@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
@@ -131,7 +132,8 @@ private fun Kit(kit: PublicMediaKit, path: String, onRefresh: suspend () -> Unit
         Spacer(Modifier.fillMaxWidth().height(top + 72.dp).drawBehind { if (scroll.value > 0) drawRect(Brush.verticalGradient(0f to theme.sky(0f), 0.8f to theme.sky(0.14f), 1f to theme.sky(0.17f).copy(alpha = 0f))) })
         KitBar(kit, Modifier.padding(top = top))
         if (kit.asks) Spacer(
-            Modifier.align(Alignment.BottomCenter).background(Brush.verticalGradient(0f to theme.ground.copy(alpha = 0f), 0.3f to theme.ground, 1f to theme.ground))
+            // wider than the page, so it also runs beside the camera of a phone on its side
+            Modifier.align(Alignment.BottomCenter).drawBehind { drawRect(Brush.verticalGradient(0f to theme.ground.copy(alpha = 0f), 0.3f to theme.ground, 1f to theme.ground), Offset(-size.width, 0f), Size(size.width * 3, size.height)) }
                 .navigationBarsPadding().height(88.dp).fillMaxWidth(),
         )
         if (kit.asks) Box(

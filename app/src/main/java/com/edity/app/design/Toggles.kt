@@ -76,7 +76,7 @@ fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, modifi
     ) {
         val fill by animateColorAsState(if (checked) Palette.Ink else Color.White, Motion.quick())
         Box(
-            Modifier.padding(top = 1.dp).size(22.dp).background(fill, Corner.tag).border(1.5.dp, if (checked) Palette.Ink else Palette.N300, Corner.tag),
+            Modifier.padding(top = 1.dp).size(22.dp).background(fill, Corner.tag).border(1.5.dp, if (checked) Palette.Ink else Palette.Muted, Corner.tag),
             contentAlignment = Alignment.Center,
         ) { if (checked) Icon(Glyph.Check, size = 15.dp, tint = Color.White, weight = 3f) }
         Text(text, Modifier.weight(1f), style = Type.Base, color = if (enabled) Palette.Ink else Palette.Muted)

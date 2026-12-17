@@ -85,7 +85,7 @@ private fun CommentRow(desk: ReviewDesk, c: ReviewComment, owner: Boolean, onSee
         if (owner && c.authorRole == "client") Box(
             Modifier.size(48.dp).press(Corner.pill, role = Role.Checkbox) { desk.tick(c) }.semantics { contentDescription = "แก้แล้ว"; selected = c.resolved },
             contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(34.dp).background(if (c.resolved) Palette.GoodTint else Palette.N100, Corner.pill), contentAlignment = Alignment.Center) { Icon(Glyph.Check, size = 17.dp, tint = if (c.resolved) Palette.Good else Palette.N400, weight = 2.6f) } }
+        ) { Box(Modifier.size(34.dp).background(if (c.resolved) Palette.GoodTint else Palette.N100, Corner.pill), contentAlignment = Alignment.Center) { Icon(Glyph.Check, size = 17.dp, tint = if (c.resolved) Palette.Good else Palette.Muted, weight = 2.6f) } }
     }
 }
 

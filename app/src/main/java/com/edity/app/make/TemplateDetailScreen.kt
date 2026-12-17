@@ -61,6 +61,7 @@ import com.edity.app.design.Video
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.raiseShadow
+import com.edity.app.design.playUnasked
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.openEditor
@@ -171,7 +172,7 @@ private fun Film(t: ClipTemplate) {
             if (film.isNullOrEmpty()) NetImage(t.cover, Modifier.fillMaxSize(), shape = Corner.card, fill = Palette.N200)
             else {
                 val video = rememberVideo(film)
-                LaunchedEffect(video) { video.play() }
+                LaunchedEffect(video) { video.playUnasked() }
                 Video(video, Modifier.fillMaxSize(), poster = t.cover, shape = Corner.card, crop = true, loop = true, muted = true)
             }
         }

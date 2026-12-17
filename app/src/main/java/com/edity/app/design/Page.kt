@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -38,9 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -125,11 +131,14 @@ private fun PageShell(
     val top = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
     val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val veil by animateFloatAsState(if (atTop()) 0f else 1f, Motion.quick())
+    // a title in large text can take two lines: the page starts under the bar as it is
+    var tall by remember { mutableStateOf(TopBarHeight) }
+    val density = LocalDensity.current
     Box(modifier.fillMaxSize().sky(sky)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val side = ((maxWidth - Space.reading) / 2).coerceAtLeast(0.dp) + Space.screen
-                val bar = if (onBack != null) TopBarHeight else 0.dp
+                val bar = if (onBack != null) tall else 0.dp
                 val pad = PaddingValues(
                     start = side, end = side,
                     top = top + bar + if (onBack != null) 8.dp else 6.dp,
@@ -139,13 +148,22 @@ private fun PageShell(
                     RefreshBox(onRefresh, atTop, top + bar) { body(pad, if (onBack == null && title.isNotEmpty()) ({ RootHead(title, sub, actions) }) else null) }
                 }
                 Box(Modifier.fillMaxWidth().skyVeil(sky) { veil }.semantics { isTraversalGroup = true; traversalIndex = -1f }) {
-                    if (onBack != null) TopBar(title, onBack, Modifier.padding(top = top, bottom = 4.dp), sub, actions)
+                    // on a wide screen the buttons stay beside the page they belong to
+                    if (onBack != null) TopBar(title, onBack, Modifier.padding(start = side - Space.screen, end = side - Space.screen, top = top, bottom = 4.dp).onSizeChanged { tall = with(density) { it.height.toDp() } }, sub, actions)
                     else Spacer(Modifier.height(top + 6.dp))
                 }
             }
             if (bottom != null) BottomAction(bottom)
         }
+        if (bottom == null && frame.below == 0.dp) SystemButtonsVeil(Modifier.align(Alignment.BottomCenter))
     }
+}
+
+/** Phones set to the three buttons draw them over the page. The words underneath fade out there; with gestures there is nothing to read past, so nothing is drawn */
+@Composable
+internal fun SystemButtonsVeil(modifier: Modifier = Modifier) {
+    val buttons = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
+    if (buttons > 0.dp) Spacer(modifier.fillMaxWidth().height(buttons + 16.dp).background(Brush.verticalGradient(0f to Palette.Desk.copy(alpha = 0f), 0.35f to Palette.Desk.copy(alpha = 0.9f), 1f to Palette.Desk)))
 }
 
 /** the large title of a tab's root, with one or two round buttons at the right */

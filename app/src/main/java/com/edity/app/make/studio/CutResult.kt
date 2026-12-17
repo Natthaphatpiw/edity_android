@@ -68,6 +68,7 @@ import com.edity.app.design.kept
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.raiseShadow
+import com.edity.app.design.playUnasked
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.engine.length
@@ -133,7 +134,7 @@ private fun ResultPlayer(file: File) {
     var loud by rememberSaveable { mutableStateOf(false) }
     val busy = Cut.busy
     val shape = Cut.project?.aspectRatio?.split(":")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] / it[1] } ?: (9f / 16)
-    LaunchedEffect(video, busy) { if (busy) video.pause() else video.play() }
+    LaunchedEffect(video, busy) { if (busy) video.pause() else video.playUnasked() }
     val tall = (windowHeightDp * 0.56f).dp
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 20.dp), contentAlignment = Alignment.Center) {
         val height = tall.coerceAtMost(maxWidth / shape)

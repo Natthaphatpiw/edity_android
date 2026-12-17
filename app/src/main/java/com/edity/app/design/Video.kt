@@ -1,5 +1,6 @@
 package com.edity.app.design
 
+import android.animation.ValueAnimator
 import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -9,9 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -38,9 +41,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.edity.app.core.Core
+import com.edity.app.core.net.Http
+import com.edity.app.core.net.await
 import com.edity.app.core.Hosts
 import com.edity.app.core.format.clock
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.Request
+import java.io.IOException
 
 /** A clip that plays: where it is, and how to steer it. Made with [rememberVideo], shown with [Video] */
 @Stable
@@ -62,6 +71,10 @@ class VideoState internal constructor(private val url: String, start: Double) {
     internal var ratio by mutableFloatStateOf(0f)
         private set
 
+    /** asked to play, and the file is not open yet */
+    val opening get() = playing && length == 0.0 && !failed
+
+    private var look: Job? = null
     private var player: MediaPlayer? = null
     private var ready = false
     private var surface: Surface? = null
@@ -111,6 +124,17 @@ class VideoState internal constructor(private val url: String, start: Double) {
             }
             runCatching { setDataSource(Core.context, Hosts.absolute(url).toUri()); prepareAsync() }.onFailure { fail() }
         }
+        if (player != null) lookForFile()
+    }
+
+    /** The system's player tries a missing file again for half a minute before it says so. This asks for the first byte beside it */
+    private fun lookForFile() {
+        val address = Hosts.absolute(url)
+        if (!address.startsWith("http")) return
+        look = Core.scope.launch {
+            val gone = try { Http.client.newCall(Request.Builder().url(address).header("Range", "bytes=0-0").build()).await { it.code in 400..499 && it.code != 416 } } catch (_: IOException) { false }
+            if (gone && !ready) fail()
+        }
     }
 
     private fun volume(p: MediaPlayer) = if (muted) p.setVolume(0f, 0f) else p.setVolume(1f, 1f)
@@ -128,6 +152,8 @@ class VideoState internal constructor(private val url: String, start: Double) {
     }
 
     internal fun close() {
+        look?.cancel()
+        look = null
         player?.release()
         player = null
         ready = false
@@ -140,12 +166,16 @@ class VideoState internal constructor(private val url: String, start: Double) {
 @Composable
 fun rememberVideo(url: String): VideoState = rememberSaveable(url, saver = Saver({ it.seconds }, { VideoState(url, it) })) { VideoState(url, 0.0) }
 
+/** starts by itself, unless the phone is set to remove animations: then the clip waits for a tap */
+fun VideoState.playUnasked() { if (ValueAnimator.areAnimatorsEnabled()) play() }
+
 /**
  * A clip from the server or this phone. A tap plays and pauses; it stops when the app goes to the back.
  * Give it a size through [modifier]. [crop] fills that size, else the whole picture shows. [VideoBar] adds the time line.
+ * When the file cannot be played it says so; [onRetry] is for an address that has to be asked for anew.
  */
 @Composable
-fun Video(video: VideoState, modifier: Modifier = Modifier, poster: String? = null, shape: Shape = Corner.inner, crop: Boolean = false, loop: Boolean = false, muted: Boolean = false) {
+fun Video(video: VideoState, modifier: Modifier = Modifier, poster: String? = null, shape: Shape = Corner.inner, crop: Boolean = false, loop: Boolean = false, muted: Boolean = false, onRetry: (() -> Unit)? = null) {
     video.loop = loop
     video.muted = muted
     DisposableEffect(video) { onDispose(video::close) }
@@ -168,7 +198,11 @@ fun Video(video: VideoState, modifier: Modifier = Modifier, poster: String? = nu
             }, size)
         }
         if (!video.drawn && poster != null) NetImage(poster, Modifier.fillMaxSize(), fill = Palette.Ink)
-        if (video.failed) Text("เล่นคลิปนี้ไม่ได้", color = Palette.Card, style = Type.Sm)
+        if (video.opening) Spinner(size = 32.dp, color = Palette.Card)
+        if (video.failed) Column(Modifier.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            Text("เล่นคลิปนี้ไม่ได้", color = Palette.Card, style = Type.Sm)
+            PillButton("ลองใหม่", onRetry ?: video::play, kind = ButtonKind.Line)
+        }
         else if (!video.playing) RoundIconButton("เล่นคลิป", video::play, Modifier.clearAndSetSemantics { }, glyph = Glyph.Play, size = 56.dp)
     }
 }

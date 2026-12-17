@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.baht
@@ -58,11 +59,16 @@ internal fun ServiceTile(s: ServiceCard, onClick: () -> Unit) {
 @Composable
 internal fun PriceLine(rating: Double, reviews: Double, hours: Double, from: Double, modifier: Modifier = Modifier) {
     Fill(modifier, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val known = @Composable { m: Modifier ->
+            FlowRow(m, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RatingText(rating, reviews)
                 if (hours > 0) Text("ตอบใน ${hours.whole} ชม.", style = Type.Sm, color = Palette.Ink2)
             }
+        }
+        val large = LocalDensity.current.fontScale > 1.4f // the price gets a line of its own
+        if (large) known(Modifier)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!large) known(Modifier.weight(1f))
             Text("เริ่มต้น", style = Type.Sm, color = Palette.Ink2)
             NumberText(baht(from), style = Type.Xl.semibold)
         }

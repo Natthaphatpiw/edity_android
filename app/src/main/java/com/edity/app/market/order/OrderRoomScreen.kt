@@ -17,10 +17,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -36,6 +39,7 @@ import com.edity.app.design.BackHandler
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner
+import com.edity.app.design.DuoIcon
 import com.edity.app.design.Glyph
 import com.edity.app.design.Heading
 import com.edity.app.design.Motion
@@ -49,6 +53,7 @@ import com.edity.app.design.Skeleton
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.fitsTwoColumns
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.press
@@ -75,6 +80,12 @@ fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
     fees()
     val version = Changes["orders"]
     LaunchedEffect(desk, version) { desk.look() }
+    // a message half written is still there after the system closed the app behind another one
+    var half by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(desk) {
+        if (desk.words.isEmpty()) desk.words = half
+        snapshotFlow { desk.words }.collect { half = it }
+    }
     LaunchedEffect(desk) { while (true) { delay(45_000); desk.look() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { desk.lookSoon() }
     LaunchedEffect(d.order.messages.size) { ChatReads.read(d.order) }
@@ -83,11 +94,14 @@ fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
     val details = rememberLazyListState()
     BackHandler(desk.details) { desk.details = false }
     LaunchedEffect(desk.said) { if (desk.said > 0) chat.animateScrollToItem(0) }
+    val both = fitsTwoColumns
+    LaunchedEffect(both) { if (both) desk.details = false }
     RoomFrame(
-        head = { OrderHead(d, desk.details) { desk.details = it } },
+        head = { OrderHead(d, desk.details, both) { desk.details = it } },
         foot = { OrderFoot(desk, d) },
         atTop = { if (desk.details) !details.canScrollBackward else !chat.canScrollForward },
         onRefresh = desk::look,
+        beside = if (both) ({ OrderDetails(desk, d, it, details, step = false) }) else null,
     ) { pad -> if (desk.details) OrderDetails(desk, d, pad, details) else OrderChat(desk, d, pad, chat) }
 
     OrderSheets(desk, d)
@@ -96,7 +110,7 @@ fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
 
 /** Who it is with, what it is about, how far it is; and the way to the deal behind the conversation */
 @Composable
-private fun OrderHead(d: OrderView, details: Boolean, onDetails: (Boolean) -> Unit) {
+private fun OrderHead(d: OrderView, details: Boolean, both: Boolean, onDetails: (Boolean) -> Unit) {
     val nav = LocalNav.current
     val o = d.order
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -109,7 +123,10 @@ private fun OrderHead(d: OrderView, details: Boolean, onDetails: (Boolean) -> Un
             Heading(d.other, style = Type.Lg.semibold, maxLines = 1)
             Text(o.title, style = Type.Sm, color = Palette.N700, maxLines = 1)
         }
-        PillButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, kind = ButtonKind.Line)
+        // in large text the words would take the room of the name
+        if (both) Unit
+        else if (LocalDensity.current.fontScale > 1.4f) RoundIconButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, icon = if (details) DuoIcon.Chat else DuoIcon.Receipt)
+        else PillButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, kind = ButtonKind.Line)
     }
     OrderProgress(o)
 }

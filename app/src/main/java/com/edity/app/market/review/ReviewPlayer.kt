@@ -27,15 +27,12 @@ import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.clock
 import com.edity.app.core.generated.ReviewComment
 import com.edity.app.core.upload.text
-import com.edity.app.design.ButtonKind
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Motion
 import com.edity.app.design.Palette
-import com.edity.app.design.PillButton
 import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Slider
-import com.edity.app.design.Spinner
 import com.edity.app.design.Video
 import com.edity.app.design.VideoState
 import com.edity.app.design.press
@@ -50,9 +47,7 @@ internal fun ReviewPlayer(desk: ReviewDesk, video: VideoState, tall: Dp) {
     LaunchedEffect(stream) { if (stream != null && video.length == 0.0) video.seek(video.seconds) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth().height(height), contentAlignment = Alignment.Center) {
-            Video(video, Modifier.fillMaxSize())
-            if (video.playing && video.length == 0.0) Spinner(size = 32.dp, color = Palette.Card)
-            if (video.failed) PillButton("โหลดใหม่", desk::reloadClip, Modifier.align(Alignment.BottomCenter).padding(12.dp), kind = ButtonKind.Line)
+            Video(video, Modifier.fillMaxSize(), onRetry = desk::reloadClip)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(if (video.playing) "หยุดคลิป" else "เล่นคลิป", video::toggle, glyph = if (video.playing) Glyph.Pause else Glyph.Play)
@@ -67,8 +62,8 @@ internal fun ReviewPlayer(desk: ReviewDesk, video: VideoState, tall: Dp) {
 /** one mark for each comment, where it belongs in the clip. Marks that would cover each other are pushed apart */
 @Composable
 private fun Pins(comments: List<ReviewComment>, video: VideoState) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "จุดที่มีคอมเมนต์" }) {
-        val wide = 40.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = "จุดที่มีคอมเมนต์" }) {
+        val wide = 48.dp
         val room = maxWidth - wide
         Spacer(Modifier.align(Alignment.Center).fillMaxWidth().height(3.dp).background(Palette.N300, Corner.pill))
         var free = -wide

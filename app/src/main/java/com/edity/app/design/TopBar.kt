@@ -23,9 +23,10 @@ internal val TopBarHeight = 64.dp
 fun TopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, sub: String? = null, action: (@Composable () -> Unit)? = null, close: Boolean = false) {
     Box(modifier.fillMaxWidth().heightIn(min = TopBarHeight).padding(horizontal = Space.screen).semantics { isTraversalGroup = true }, contentAlignment = Alignment.Center) {
         RoundIconButton(if (close) "ปิด" else "กลับ", onBack, Modifier.align(Alignment.CenterStart), glyph = if (close) Glyph.Close else Glyph.Back)
-        Column(Modifier.padding(horizontal = 58.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Heading(title, style = Type.Lg.semibold, align = TextAlign.Center, maxLines = if (sub == null) 2 else 1)
-            if (sub != null) Text(sub, style = Type.Xs, color = Palette.N700, align = TextAlign.Center, maxLines = 1)
+        // two lines of large text make the bar taller; [Page] measures it
+        Column(Modifier.padding(horizontal = 58.dp, vertical = 6.dp).widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Heading(title, style = Type.Lg.semibold, align = TextAlign.Center, maxLines = 2)
+            if (sub != null) Text(sub, style = Type.Xs, color = Palette.N700, align = TextAlign.Center, maxLines = 2)
         }
         if (action != null) Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { action() }
     }
