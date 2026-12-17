@@ -9,6 +9,7 @@ import com.edity.app.core.generated.AppSettingsFeatures
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.store.Store
+import com.edity.app.core.session.Auth
 
 /**
  * What the owner can switch without a new app version: GET /v1/app/config. Until it has answered once, or when a
@@ -24,23 +25,24 @@ object AppConfig {
         private set
 
     /** shows what it knew last time at once, so a switched-off feature does not flash up */
-    internal fun start() { saved?.let { now = it.copy(update = "none") } }
+    private var browser by mutableStateOf(emptySet<String>())
+    val googleBrowser get() = "google" in browser
+    val appleBrowser get() = now.features.apple && "apple" in browser
+    internal fun start() { saved?.let { now = it.copy(update = "none", features = it.features.copy(payments = false, digitalSales = false, apple = false, push = false)) } }
 
-    private var askedAt = 0L
-
-    /** at a start and when the app comes to the front, at most every quarter of an hour */
+    /** Revalidate purchase rights every time the app comes back to the front. */
     suspend fun refresh() {
-        if (System.currentTimeMillis() - askedAt < 900_000) return
         val next = try {
             Api.get<AppSettings>("/v1/app/config", "platform" to "android", "version" to BuildConfig.VERSION_NAME)
-        } catch (e: ApiException) {
-            if (e.status != 404) return
-            Default
+        } catch (_: ApiException) {
+            now = now.copy(features = now.features.copy(payments = false, digitalSales = false, apple = false, push = false))
+            browser = Auth.browserProviders()
+            return
         }
-        askedAt = System.currentTimeMillis()
-        now = next
-        saved = next
+        now = next.copy(features = next.features.copy(digitalSales = next.features.payments && next.features.digitalSales))
+        saved = now
         Store.webOrigin = next.webOrigin
-        Store.authOrigin = next.authOrigin
+        Store.authOrigin = next.authOrigin.ifBlank { next.webOrigin }
+        browser = Auth.browserProviders()
     }
 }

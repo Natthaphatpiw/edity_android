@@ -68,7 +68,7 @@ fun CheckoutScreen(route: MarketRoute.Checkout) {
     val c = catalog.data
     when {
         isDigital(kind) && !features.digitalSales && chosen -> AboutCredits()
-        isDigital(kind) && !features.digitalSales && features.payments -> Closed(payTitle(kind), "ตอนนี้ยังซื้อรายการนี้ในแอปไม่ได้ งานที่ทำค้างไว้ยังอยู่ครบ")
+        !features.payments || (isDigital(kind) && !features.digitalSales) -> Closed(payTitle(kind), "ตอนนี้ยังซื้อรายการนี้ในแอปไม่ได้ งานที่ทำค้างไว้ยังอยู่ครบ")
         c == null -> Page(payTitle(kind)) { loaded(catalog, skeleton = { Skeleton(Modifier.fillMaxWidth().height(380.dp), Corner.card) }) {} }
         c.mode == "closed" -> Closed(payTitle(kind), "ตอนนี้ Edity ยังไม่เปิดรับชำระเงิน เปิดเมื่อไรปุ่มนี้จะใช้ได้ทันที งานที่ทำค้างไว้ยังอยู่ครบ")
         item == null -> TopUpChoice(c) { k, id -> kind = k; target = id }

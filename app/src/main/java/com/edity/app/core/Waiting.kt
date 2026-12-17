@@ -25,16 +25,18 @@ object Waiting {
     private var old = false
 
     suspend fun refresh(now: Boolean = false) {
-        if (!Session.signedIn) return clear()
+        val token = Session.apiToken ?: return clear()
         val t = System.currentTimeMillis()
         if (!now && t - askedAt < 60_000) return
         askedAt = t
         try {
-            counts = if (old) fromOverviews() else Api.get("/v1/me/waiting")
+            val current = if (old) fromOverviews() else Api.get<WaitingCounts>("/v1/me/waiting")
+            if (token == Session.apiToken) counts = current
         } catch (e: ApiException) {
+            if (token != Session.apiToken) return
             if (e.status != 404) { askedAt = 0; return }
             old = true
-            runCatching { counts = fromOverviews() }
+            runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) counts = it }
         }
     }
 

@@ -62,7 +62,7 @@ fun SignInScreen(route: StartRoute.SignIn) {
         (send.error ?: mail.error)?.let { Notice(it.message, tone = NoticeTone.Bad) }
         PillButton(if (send.busy) "กำลังเข้าสู่ระบบ" else "เข้าสู่ระบบ", ::signIn, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = send.busy)
         PillButton(
-            "เข้าสู่ระบบด้วยรหัสทางอีเมล",
+            "รับรหัสทางอีเมลแทน",
             { if (email.check()) mail.run { Auth.sendCode(email.text.trim(), Auth.Purpose.SignIn); codeTo(Auth.Purpose.SignIn) } },
             Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = mail.busy,
         )

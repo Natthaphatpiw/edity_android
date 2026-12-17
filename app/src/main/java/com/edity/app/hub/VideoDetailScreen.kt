@@ -201,6 +201,10 @@ private suspend fun editable(v: CreatorVideo, step: (Float) -> Unit): String {
         if (Editor.project(p.id) != null) return p.id
         if (p.assets.all { it.url.isNotEmpty() || Editor.file(it.id) != null }) return Editor.adopt(p, onProgress = step).id
     }
+    if (v.hasProject == true) {
+        if (p == null || p.clips.isEmpty()) throw com.edity.app.core.net.ApiException(409, "เปิดไทม์ไลน์ไม่ได้ เก็บร่างต้นฉบับไว้แล้วลองอีกครั้ง")
+        Toasts.show("เครื่องนี้ไม่มีสื่อต้นฉบับ เปิดวิดีโอเป็นคลิปเดียว")
+    }
     return Editor.fromVideo(v.url, v.title, step).id
 }
 

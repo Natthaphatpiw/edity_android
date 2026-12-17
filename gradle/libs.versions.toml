@@ -17,7 +17,10 @@ exif = "1.4.1"
 junit = "4.13.2"
 testRunner = "1.6.2"
 
+firebaseMessaging = "26.0.3"
+
 [libraries]
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
 exif = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
 junit = { module = "junit:junit", version.ref = "junit" }
 test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }

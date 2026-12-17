@@ -49,7 +49,10 @@ internal object ProjectShelf {
     private fun put(text: String, to: File) {
         val part = File(dir, to.name + ".part")
         part.writeText(text)
-        part.renameTo(to)
+        if (!part.renameTo(to)) {
+            part.delete()
+            throw com.edity.app.core.net.ApiException(507, "บันทึกร่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่")
+        }
     }
 
     suspend fun read(id: String): Project? = withContext(Dispatchers.IO) {

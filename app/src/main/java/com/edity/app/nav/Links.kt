@@ -34,7 +34,7 @@ fun routeOf(link: Uri): Route? {
         "editor" -> EditorRoute.Projects
         "hub" -> when (id) {
             "planner" -> link.getQueryParameter("item")?.let { HubRoute.PlannerItem(it) } ?: HubRoute.Planner()
-            "videos" -> HubRoute.Videos
+            "videos" -> link.getQueryParameter("clip")?.takeIf { it.isNotBlank() }?.let(HubRoute::VideoDetail) ?: HubRoute.Videos
             "portfolio" -> HubRoute.Portfolio()
             "profile" -> HubRoute.HubProfile
             "services" -> HubRoute.Services
@@ -56,7 +56,12 @@ fun routeOf(link: Uri): Route? {
             "profile" -> EmployerRoute.EmployerProfile
             else -> EmployerRoute.EmployerHome
         }
-        "account" -> if (id == "settings") AccountRoute.Settings else AccountRoute.Me
+        "account" -> when {
+            id == "settings" -> AccountRoute.Settings
+            link.fragment == "memory" -> AccountRoute.Memory
+            link.fragment == "templates" -> AccountRoute.MyTemplates
+            else -> AccountRoute.Credits
+        }
         "auth" -> if (id == "sign-up") StartRoute.SignUp() else if (id == "sign-in") StartRoute.SignIn() else null
         "gallery" -> GalleryRoute.takeIf { BuildConfig.DEBUG }
         "terms" -> AccountRoute.Terms

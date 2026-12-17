@@ -30,8 +30,8 @@ import com.edity.app.nav.Nav
 fun AuthForm(title: String, below: @Composable ColumnScope.() -> Unit = {}, card: @Composable ColumnScope.() -> Unit) = FormPage(title) {
     Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.TopCenter) {
-            Star(size = 150.dp)
-            EdityCard(Modifier.padding(top = 112.dp)) { Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = card) }
+            Star(size = 108.dp)
+            EdityCard(Modifier.padding(top = 84.dp)) { Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = card) }
         }
         Column(Modifier.padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, content = below)
     }

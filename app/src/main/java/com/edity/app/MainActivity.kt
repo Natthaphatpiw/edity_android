@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import com.edity.app.core.session.Session
+import com.edity.app.core.session.GoogleSignIn
 import com.edity.app.core.store.Store
 import com.edity.app.nav.Nav
 import com.edity.app.nav.StartRoute
@@ -47,13 +48,19 @@ class MainActivity : ComponentActivity() {
         holder.nav?.let { open(intent, it) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        GoogleSignIn.returnedToApp()
+    }
+
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         holder.nav?.let { out.putString(NAV, it.save()) }
     }
 
     private fun open(intent: Intent?, nav: Nav) {
-        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let(nav::openLink)
+        if (intent != null && !com.edity.app.core.push.RemoteAlerts.canOpen(intent)) return
+        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let { if (!GoogleSignIn.callback(it)) nav.openLink(it) }
     }
 
     private companion object { const val NAV = "nav" }

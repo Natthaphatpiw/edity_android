@@ -18,6 +18,16 @@ object Auth {
     /** what a code from an email is for */
     enum class Purpose(val key: String) { SignIn("sign-in"), Verify("email-verification"), Reset("forget-password") }
 
+    suspend fun browserProviders(): Set<String> = try {
+        val response = call("GET", "/phone/providers").first as? JsonObject
+        setOf("google", "apple").filterTo(mutableSetOf()) {
+            (response?.get(it) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull == "true"
+        }
+    } catch (_: ApiException) { emptySet() }
+
+    suspend fun exchange(code: String, verifier: String) =
+        signed(call("POST", "/phone/exchange", json("code" to code, "verifier" to verifier)))
+
     suspend fun signIn(email: String, password: String) = signed(call("POST", "/sign-in/email", json("email" to email, "password" to password)))
 
     /** an address that already has an account gets the same answer, on purpose. The code goes out by mail */

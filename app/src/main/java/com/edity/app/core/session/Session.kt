@@ -59,6 +59,7 @@ object Session {
 
     /** takes the two strings of a sign-in and loads the account */
     suspend fun begin(api: String, auth: String?) {
+        if (apiToken != null && api != apiToken) forget()
         hold(api, auth)
         Store.sessionDay = today()
         ended = false
@@ -81,9 +82,11 @@ object Session {
 
     /** reads the account again. Keeps the old copy when there is no network */
     suspend fun refresh() {
-        if (!signedIn) return
+        val requested = apiToken ?: return
         val me: Me = Api.get("/v1/auth/me")
+        if (apiToken != requested) return
         keep(me.user, me.creator)
+        com.edity.app.core.push.RemoteAlerts.refresh()
         me.welcomeCredits?.let { welcomeCredits = it.toInt() }
     }
 
@@ -91,7 +94,8 @@ object Session {
     suspend fun refreshCredits() {
         val before = user ?: return
         val c: CreditSummary = Api.get("/v1/credits")
-        keep(before.copy(credits = c.credits, status = c.status), creator)
+        val current = user?.takeIf { it.id == before.id } ?: return
+        keep(current.copy(credits = c.credits, status = c.status), creator)
     }
 
     /** after a screen changed the account or the creator profile and got the new one back */
@@ -130,6 +134,7 @@ object Session {
     }
 
     private fun forget() {
+        com.edity.app.core.push.RemoteAlerts.clear(apiToken)
         vault.write("api", null)
         vault.write("auth", null)
         apiToken = null

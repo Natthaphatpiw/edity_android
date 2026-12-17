@@ -6,6 +6,7 @@ local.properties
 
 # signing: never in the repository
 keystore.properties
+google-services.json
 *.jks
 *.keystore
 

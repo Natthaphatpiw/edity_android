@@ -35,5 +35,5 @@ object Hosts {
         else -> url
     }
 
-    private fun moved(origin: String) = origin.trimEnd('/').takeIf { it.startsWith("https://") }
+    private fun moved(origin: String) = origin.trimEnd('/').takeIf { it == "https://edityaicreate.com" || it == "https://www.edityaicreate.com" }
 }

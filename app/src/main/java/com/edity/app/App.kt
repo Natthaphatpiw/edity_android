@@ -100,6 +100,9 @@ private fun KeepFresh(nav: Nav) {
             }
         }
     }
+    LaunchedEffect(Online.now, Session.signedIn) {
+        if (Online.now) com.edity.app.core.push.RemoteAlerts.retryRetirements()
+    }
     LaunchedEffect(Session.signedIn, nav.top.id, Online.now) { Waiting.refresh() }
     LaunchedEffect(Session.ended) { if (Session.ended) nav.askAgain() }
 }

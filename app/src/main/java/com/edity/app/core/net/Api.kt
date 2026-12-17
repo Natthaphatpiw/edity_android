@@ -51,7 +51,7 @@ object Api {
             query.forEach { (k, v) -> if (v != null) addQueryParameter(k, v.toString()) }
         }.build()
         val token = Session.apiToken
-        val request = Request.Builder().url(url).method(method, body?.toString()?.toRequestBody(Http.Json))
+        val request = Request.Builder().url(url).header("X-Edity-Platform", "android").method(method, body?.toString()?.toRequestBody(Http.Json))
         if (token != null) request.header("Authorization", "Bearer $token")
         headers.forEach { (k, v) -> request.header(k, v) }
         val answer = Http.text(request.build(), timeout)

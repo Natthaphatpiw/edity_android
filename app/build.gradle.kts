@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     alias(libs.plugins.android.application)
@@ -12,6 +13,7 @@ val keystore = rootProject.file("keystore.properties").takeIf { it.exists() }?.l
 }
 
 // -Pedity.local: a release build that talks to the local servers, to try the shrunk app without touching production
+fun Map<*, *>.getValueForPush(key: String) = requireNotNull(this[key]).toString()
 val local = providers.gradleProperty("edity.local").isPresent
 
 android {
@@ -20,6 +22,21 @@ android {
 
     defaultConfig {
         applicationId = "com.edity.app"
+        // FirebaseInitProvider reads Android string resources. Keep the offline build usable without a Firebase project.
+        val config = rootProject.file("app/google-services.json")
+        if (config.isFile) {
+            val settings = JsonSlurper().parse(config) as Map<*, *>
+            val projectInfo = settings["project_info"] as Map<*, *>
+            val client = (settings["client"] as List<*>).filterIsInstance<Map<*, *>>().first {
+                val info = it["client_info"] as Map<*, *>
+                (info["android_client_info"] as Map<*, *>)["package_name"] == applicationId
+            }
+            val apiKey = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"]
+            resValue("string", "google_api_key", requireNotNull(apiKey).toString())
+            resValue("string", "google_app_id", (client["client_info"] as Map<*, *>).getValueForPush("mobilesdk_app_id"))
+            resValue("string", "gcm_defaultSenderId", projectInfo.getValueForPush("project_number"))
+            resValue("string", "project_id", projectInfo.getValueForPush("project_id"))
+        }
         minSdk = 26
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -109,4 +126,5 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play)
     implementation(libs.googleid)
+    implementation(libs.firebase.messaging)
 }

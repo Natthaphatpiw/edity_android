@@ -47,6 +47,7 @@ fun PillButton(
     busy: Boolean = false,
     icon: DuoIcon? = null,
     glyph: Glyph? = null,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val dark = kind == ButtonKind.Ink || kind == ButtonKind.Delete
     val off = !enabled && kind == ButtonKind.Ink
@@ -73,6 +74,7 @@ fun PillButton(
         CompositionLocalProvider(LocalTint provides tint) {
             when {
                 busy -> Spinner(size = 18.dp, color = tint)
+                leading != null -> leading()
                 icon != null -> Duo(icon, size = if (size == ButtonSize.Small) 18.dp else 22.dp, invert = dark)
                 glyph != null -> Icon(glyph, size = if (size == ButtonSize.Small) 18.dp else 20.dp)
             }

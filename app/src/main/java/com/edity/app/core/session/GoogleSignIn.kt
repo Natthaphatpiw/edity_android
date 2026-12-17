@@ -1,6 +1,13 @@
 package com.edity.app.core.session
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.net.toUri
+import com.edity.app.core.Hosts
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 import android.util.Base64
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -23,6 +30,42 @@ import java.security.SecureRandom
  */
 object GoogleSignIn {
     val available: Boolean get() = clientId != null
+    private data class Pending(val provider: String, val state: String, val answer: CompletableDeferred<String?>)
+    private var pending: Pending? = null
+
+    private fun encode(data: ByteArray) = Base64.encodeToString(data, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    private fun random() = encode(ByteArray(32).also { SecureRandom().nextBytes(it) })
+
+    fun callback(uri: Uri): Boolean {
+        if (uri.scheme != "edity" || uri.host != "oauth" || uri.path !in setOf("/google", "/apple")) return false
+        val attempt = pending ?: return true
+        if (uri.path == "/" + attempt.provider && uri.getQueryParameter("state") == attempt.state) {
+            attempt.answer.complete(uri.getQueryParameter("code")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{43}")) })
+        }
+        return true
+    }
+
+    fun returnedToApp() { pending?.answer?.complete(null) }
+
+    suspend fun browser(context: Context, provider: String = "google"): Boolean {
+        if (provider !in setOf("google", "apple") || pending != null) return false
+        val verifier = random()
+        val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+        val attempt = Pending(provider, random(), CompletableDeferred())
+        val uri = (Hosts.auth + "/api/auth/phone/" + provider).toUri().buildUpon()
+            .appendQueryParameter("state", attempt.state).appendQueryParameter("challenge", challenge).build()
+        pending = attempt
+        try {
+            // Use the system browser, never a WebView. Android's verified links exclude this path.
+            context.activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+            val code = withTimeoutOrNull(300_000) { attempt.answer.await() } ?: return false
+            Auth.exchange(code, verifier)
+            return true
+        } catch (_: android.content.ActivityNotFoundException) {
+            throw ApiException(400, "เปิดเบราว์เซอร์ไม่ได้ ลองเข้าสู่ระบบด้วยอีเมล")
+        } finally { if (pending === attempt) pending = null }
+    }
+
     private val clientId: String? get() = AppConfig.now.google.webClientId?.takeIf { it.isNotBlank() }
 
     /** false when the person closed the sheet */
