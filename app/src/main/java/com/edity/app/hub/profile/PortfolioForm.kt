@@ -34,6 +34,7 @@ import com.edity.app.design.PillButton
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.shared.CallError
+import com.edity.app.shared.Checks
 import com.edity.app.shared.ChipPick
 import com.edity.app.shared.ClipCover
 import com.edity.app.shared.ClipPicker
@@ -82,7 +83,7 @@ internal fun PortfolioForm(open: Boolean, draft: PortfolioDraft, onChange: (Port
             EdityTextField(draft.title, { onChange(draft.copy(title = it)) }, label = "ชื่อผลงาน", help = "สินค้าและแนวคลิป เช่น รีวิวเซรั่ม 7 วัน", maxLength = 80, ime = ImeAction.Next)
             EdityTextField(draft.brand, { onChange(draft.copy(brand = it)) }, label = "แบรนด์ที่ทำให้", placeholder = "ไม่บังคับ", maxLength = 60)
             Labelled("ลงที่ช่องไหน") { ChipPick(Labels.platforms, draft.platform, { onChange(draft.copy(platform = it)) }) }
-            EdityTextField(draft.url, { onChange(draft.copy(url = it)) }, label = "ลิงก์โพสต์จริง", placeholder = "https://", help = "นายจ้างกดไปดูคลิปและยอดจริงได้", keyboard = KeyboardType.Uri, maxLength = 300, ime = ImeAction.Next)
+            EdityTextField(draft.url, { onChange(draft.copy(url = it)) }, label = "ลิงก์โพสต์จริง", placeholder = "https://", help = "นายจ้างกดไปดูคลิปและยอดจริงได้", check = Checks.site, keyboard = KeyboardType.Uri, maxLength = 300, ime = ImeAction.Next)
             NumberField("ยอดดู", draft.views, { onChange(draft.copy(views = it)) }, suffix = "ครั้ง", ime = ImeAction.Done)
         }
     }

@@ -63,6 +63,7 @@ import com.edity.app.employer.campaign.CampaignDraft
 import com.edity.app.employer.campaign.CampaignMoneyStep
 import com.edity.app.employer.campaign.CampaignNews
 import com.edity.app.employer.campaign.CampaignProductStep
+import com.edity.app.employer.campaign.CampaignSays
 import com.edity.app.employer.campaign.CampaignSummary
 import com.edity.app.employer.campaign.Part
 import com.edity.app.employer.campaign.name
@@ -75,10 +76,10 @@ import com.edity.app.shared.CallError
 import com.edity.app.shared.askBeforeLeaving
 import com.edity.app.shared.jsonSaver
 import com.edity.app.shared.showField
-import kotlin.math.max
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
+import kotlin.math.max
 
 /** what the form has to know before it can open */
 private class FormStart(val plan: EmployerPlanState, val campaign: Campaign? = null, val pack: UgcPackDef? = null, val order: UgcPackOrder? = null, val category: String? = null)
@@ -144,7 +145,7 @@ private fun CampaignForm(s: FormStart, title: String) {
     val planNow = employerPlan().data ?: s.plan
     val plan = planNow.now
     val most = max(plan.maxCreatorsPerCampaign, s.campaign?.creatorsWanted ?: 0.0)
-    val wrong = d.problems(most, packed).filterKeys { it.step in checked }
+    val says = CampaignSays(d.problems(most, packed), step in checked)
     val density = LocalDensity.current
     val spots = remember { Part.entries.associateWith { BringIntoViewRequester() } }
     var goTo by remember { mutableStateOf<Part?>(null) }
@@ -197,11 +198,11 @@ private fun CampaignForm(s: FormStart, title: String) {
                         else "บรีฟเดียว จ้างครีเอเตอร์ได้หลายคน แล้วตามงานทุกคนในหน้าเดียว",
                         Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.N700,
                     )
-                    CampaignProductStep(d, { d = it }, wrong, spots, packed, agency = planNow.plan == EmployerPlanIds.AGENCY)
+                    CampaignProductStep(d, { d = it }, says, spots, packed, agency = planNow.plan == EmployerPlanIds.AGENCY)
                 }
-                1 -> CampaignBriefStep(d, { d = it }, wrong, spots, warnings, { warnings = it }, fixedPrice = packed)
+                1 -> CampaignBriefStep(d, { d = it }, says, spots, warnings, { warnings = it }, fixedPrice = packed)
                 else -> {
-                    CampaignMoneyStep(d, { d = it }, wrong, spots, plan, packed, isNew = !editing)
+                    CampaignMoneyStep(d, { d = it }, says, spots, plan, most.toInt(), packed, isNew = !editing)
                     CampaignSummary(d, plan, s.pack, s.order?.clipsTotal)
                 }
             }

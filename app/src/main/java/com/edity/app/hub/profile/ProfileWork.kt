@@ -47,6 +47,7 @@ import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.semibold
 import com.edity.app.market.FormCard
+import com.edity.app.shared.Checks
 import com.edity.app.shared.ChipPick
 import com.edity.app.shared.ChipPicks
 import com.edity.app.shared.NumberField
@@ -156,7 +157,7 @@ private fun RateHelp(f: ProfileDraft, take: (Double) -> Unit) {
 internal fun ProfileContact(f: ProfileDraft, onChange: (ProfileDraft) -> Unit) {
     FormCard("ช่องทางติดต่อ", sub = "ไม่แสดงในโปรไฟล์ นายจ้างจะเห็นก็ต่อเมื่อสั่งงานและชำระเงินเข้า Safe Pay แล้วเท่านั้น") {
         EdityTextField(f.line, { onChange(f.copy(line = it)) }, label = "LINE ID", maxLength = 60, ime = ImeAction.Next)
-        EdityTextField(f.phone, { t -> onChange(f.copy(phone = t.filter { it.isDigit() || it in "+- " })) }, label = "เบอร์โทร", keyboard = KeyboardType.Phone, maxLength = 20, autofill = ContentType.PhoneNumber, ime = ImeAction.Next)
-        EdityTextField(f.email, { onChange(f.copy(email = it)) }, label = "อีเมลรับงาน", keyboard = KeyboardType.Email, maxLength = 120, autofill = ContentType.EmailAddress)
+        EdityTextField(f.phone, { t -> onChange(f.copy(phone = t.filter { it.isDigit() || it in "+- " })) }, label = "เบอร์โทร", check = Checks.phone, keyboard = KeyboardType.Phone, maxLength = 20, autofill = ContentType.PhoneNumber, ime = ImeAction.Next)
+        EdityTextField(f.email, { onChange(f.copy(email = it)) }, label = "อีเมลรับงาน", check = Checks.email, keyboard = KeyboardType.Email, maxLength = 120, autofill = ContentType.EmailAddress)
     }
 }

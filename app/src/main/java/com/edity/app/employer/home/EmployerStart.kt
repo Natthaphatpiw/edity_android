@@ -35,6 +35,7 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.employer.MyEmployer
 import com.edity.app.employer.ProductCategories
+import com.edity.app.employer.ShopName
 import com.edity.app.hub.planner.open
 import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
@@ -50,7 +51,7 @@ internal fun EmployerStart(onDone: (EmployerProfile) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf(EmployerKinds.SHOP) }
     var categories by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var bad by rememberSaveable { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }
     val save = action("start hiring")
     val leave = askBeforeLeaving(name.isNotBlank() && !save.busy)
     FormPage(
@@ -58,7 +59,8 @@ internal fun EmployerStart(onDone: (EmployerProfile) -> Unit) {
         bottom = {
             CallError(save.error)
             PillButton(if (save.busy) "กำลังบันทึก" else "เริ่มใช้งาน", {
-                if (name.trim().length < 2) bad = true else save.run {
+                asked = true
+                if (ShopName(name) == null) save.run {
                     val made = Api.put<MyEmployer>("/v1/employer/profile", json("name" to name.trim(), "kind" to kind, "categories" to categories)).employer ?: return@run
                     onDone(made)
                     Changes.tell("employer")
@@ -72,7 +74,7 @@ internal fun EmployerStart(onDone: (EmployerProfile) -> Unit) {
         }
         EdityCard {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                EdityTextField(name, { name = it; bad = false }, label = "ชื่อร้านหรือแบรนด์", placeholder = "เช่น สบู่บ้านสวน", error = if (bad) "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" else null, maxLength = 60, ime = ImeAction.Done)
+                EdityTextField(name, { name = it }, label = "ชื่อร้านหรือแบรนด์", placeholder = "เช่น สบู่บ้านสวน", check = ShopName, asked = asked, maxLength = 60, ime = ImeAction.Done)
                 Labelled("ประเภท") { ChipPick(Labels.employerKinds, kind, { kind = it }) }
                 Labelled("หมวดสินค้า (ไม่บังคับ)", help = "เลือกได้ไม่เกิน 4") { ChipPicks(ProductCategories, categories, { categories = it }, most = 4) }
             }

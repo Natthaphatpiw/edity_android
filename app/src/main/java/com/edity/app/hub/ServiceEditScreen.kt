@@ -75,6 +75,7 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.safety.removed
 import com.edity.app.shared.CallError
+import com.edity.app.shared.Checks
 import com.edity.app.shared.ChipPick
 import com.edity.app.shared.ChipPicks
 import com.edity.app.shared.OfferBox
@@ -170,12 +171,12 @@ fun ServiceEditScreen(route: HubRoute.ServiceEdit) {
 
 @Composable
 private fun ServiceAbout(f: ServiceDraft, tried: Boolean, onChange: (ServiceDraft) -> Unit) = FormCard("บริการนี้คืออะไร") {
-    EdityTextField(f.title, { onChange(f.copy(title = it)) }, label = "ชื่อบริการ", help = "บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า", error = if (tried && !f.titleOk) "อย่างน้อย 8 ตัวอักษร" else null, maxLength = 100)
+    EdityTextField(f.title, { onChange(f.copy(title = it)) }, label = "ชื่อบริการ", help = "บอกสิ่งที่ลูกค้าได้ เช่น รีวิวสกินแคร์ลง TikTok 1 คลิป พร้อมปักตะกร้า", check = Checks.atLeast(8), asked = tried, maxLength = 100)
     Labelled("หมวด") { ChipPick(Labels.marketCategories, f.category, { onChange(f.copy(category = it)) }) }
     Labelled("ลงงานที่ช่องไหน", error = if (tried && f.platforms.isEmpty()) "เลือกอย่างน้อยหนึ่งที่" else null) { ChipPicks(Labels.platforms, f.platforms, { onChange(f.copy(platforms = it)) }, most = 4) }
     TextArea(
         f.description, { onChange(f.copy(description = it)) }, label = "รายละเอียด", help = "ทำอะไรให้บ้าง ขั้นตอนเป็นอย่างไร ต้องการอะไรจากลูกค้า (สินค้า บรีฟ ข้อห้าม)",
-        error = if (tried && !f.textOk) "อย่างน้อย 30 ตัวอักษร" else null, minLines = 5, maxLines = 16, maxLength = 3000,
+        check = Checks.atLeast(30), asked = tried, minLines = 5, maxLines = 16, maxLength = 3000,
     )
     Labelled("รูปปก", help = "ไม่บังคับ ภาพจากคลิปที่เคยทำ ช่วยให้นายจ้างเห็นงานก่อนกดเข้ามา") { PictureField("ใส่รูปปก", f.cover, { onChange(f.copy(cover = it)) }, "cover") }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -50,6 +49,7 @@ import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
 import com.edity.app.design.SkyCard
 import com.edity.app.design.Space
+import com.edity.app.design.StepperRow
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.TextArea
@@ -70,9 +70,9 @@ import com.edity.app.shared.askBeforeLeaving
 import com.edity.app.shared.copyText
 import com.edity.app.shared.jsonSaver
 import com.edity.app.shared.showField
-import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToLong
 
 @Serializable
 private data class DealMade(val deal: DealInvite)
@@ -110,7 +110,7 @@ fun DealNewScreen() {
             made = Api.post<DealMade>(
                 "/v1/market/deals",
                 json(
-                    "clientName" to f.client.trim(), "title" to f.title.trim(), "price" to f.price, "days" to (f.days.takeIf { it > 0 } ?: 7.0), "revisions" to f.revisions, "deliverables" to f.lines,
+                    "clientName" to f.client.trim(), "title" to f.title.trim(), "price" to f.price, "days" to f.days, "revisions" to f.revisions, "deliverables" to f.lines,
                     "note" to f.note.trim(), "termsText" to f.terms.trim(), "sparkAdsDays" to f.ads, "editableHandoff" to f.handoff, "sendsProduct" to f.sendsProduct,
                 ),
             ).deal
@@ -127,17 +127,15 @@ fun DealNewScreen() {
         Text("คุยงานกันที่อื่นแล้ว ให้ลูกค้าอ่านข้อตกลง กดรับ และจ่ายผ่าน Safe Pay ในลิงก์เดียว", Modifier.padding(horizontal = Space.text).bringIntoViewRequester(top), style = Type.Sm, color = Palette.N700)
         FormCard("งานและราคา") {
             EdityTextField(f.client, { f = f.copy(client = it) }, label = "ชื่อแบรนด์หรือลูกค้า (ไม่บังคับ)", maxLength = 80, ime = ImeAction.Next)
-            EdityTextField(f.title, { f = f.copy(title = it) }, label = "งานอะไร", placeholder = "เช่น รีวิวครีมกันแดดลง TikTok", error = if (tried) f.badTitle else null, maxLength = 100, ime = ImeAction.Next)
-            NumberField("ราคา", f.price, { f = f.copy(price = it) }, suffix = "บาท", error = if (tried) f.badPrice else null)
+            EdityTextField(f.title, { f = f.copy(title = it) }, label = "งานอะไร", placeholder = "เช่น รีวิวครีมกันแดดลง TikTok", check = { f.badTitle }, asked = tried, maxLength = 100, ime = ImeAction.Next)
+            NumberField("ราคา", f.price, { f = f.copy(price = it) }, suffix = "บาท", check = { f.badPrice }, asked = tried)
             if (f.price >= 300) Fill {
                 PairRow("ลูกค้าจ่าย", baht(f.price + if (f.handoff) fees.editableHandoffThb else 0.0))
                 PairRow("คุณได้รับ", baht(f.price - (f.price * fees.byocPct / 100).roundToLong() + if (f.handoff) fees.editableHandoffCreatorThb else 0.0), strong = true)
                 Text("หักค่าบริการ ${pct(fees.byocPct)} เพราะเป็นลูกค้าที่คุณพามาเอง ถ้าเคยจ้างกันบน Edity มาก่อน จะคิดค่าบริการปกติ ${pct(fees.creatorPct)} หรือ ${pct(fees.creatorProPct)} สำหรับ Pro", Modifier.padding(top = 6.dp), style = Type.Sm, color = Palette.Ink2)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumberField("ส่งร่างแรกใน", f.days, { f = f.copy(days = it) }, Modifier.weight(1f), suffix = "วัน", placeholder = "7", max = 90.0)
-                NumberField("แก้ได้", f.revisions, { f = f.copy(revisions = it) }, Modifier.weight(1f), suffix = "ครั้ง", max = 10.0)
-            }
+            StepperRow("ส่งร่างแรกใน", f.days.toInt(), { f = f.copy(days = it.toDouble()) }, 1..90, "วัน")
+            StepperRow("แก้ได้", f.revisions.toInt(), { f = f.copy(revisions = it.toDouble()) }, 0..10, "ครั้ง")
             LinesField("สิ่งที่จะส่ง", f.items, { f = f.copy(items = it) }, placeholder = "เช่น คลิปแนวตั้ง 1 คลิป", help = "ไม่เกิน 8 ข้อ", error = if (tried) f.badItems else null)
         }
         FormCard("เงื่อนไข") {

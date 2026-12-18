@@ -50,6 +50,8 @@ import com.edity.app.market.FormCard
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.CallError
+import com.edity.app.shared.Check
+import com.edity.app.shared.Checks
 import com.edity.app.shared.ChipPick
 import com.edity.app.shared.ChipPicks
 import com.edity.app.shared.Facts
@@ -74,7 +76,7 @@ private fun ShopForm(now: EmployerProfile?, onSaved: (EmployerProfile) -> Unit) 
     var saved by rememberSaveable(stateSaver = jsonSaver<EmployerProfile?>()) { mutableStateOf(now) }
     var f by rememberSaveable(stateSaver = jsonSaver<EmployerProfile>()) { mutableStateOf(now?.let { if (it.kind.isEmpty()) it.copy(kind = EmployerKinds.SHOP) else it } ?: blank) }
     var kept by rememberSaveable(stateSaver = jsonSaver<EmployerProfile>()) { mutableStateOf(f) }
-    var badName by rememberSaveable { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }
     var badShop by rememberSaveable { mutableStateOf(false) }
     var badSite by rememberSaveable { mutableStateOf(false) }
     val save = action("save shop")
@@ -98,15 +100,15 @@ private fun ShopForm(now: EmployerProfile?, onSaved: (EmployerProfile) -> Unit) 
         saved = out
         onSaved(out)
         Changes.tell("employer")
-        Toasts.show(if (badShop || badSite) "บันทึกส่วนอื่นแล้ว แต่มีลิงก์ที่ใช้ไม่ได้ ดูที่ช่องลิงก์" else "บันทึกแล้ว")
+        if (badShop || badSite) Toasts.show("บันทึกส่วนอื่นแล้ว แต่มีลิงก์ที่ใช้ไม่ได้ ดูที่ช่องลิงก์")
     }
     FormPage(
         "ข้อมูลนายจ้าง", onBack = leave,
         bottom = {
             CallError(save.error)
             PillButton(
-                if (save.busy) "กำลังบันทึก" else if (saved == null) "บันทึกและเริ่มใช้งาน" else "บันทึกข้อมูล", { if (f.name.trim().length < 2) { badName = true; Toasts.show("ยังบันทึกไม่ได้ ใส่ชื่อร้านหรือแบรนด์ก่อน") } else save.run { send() } },
-                Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = saved == null || f != kept, busy = save.busy,
+                if (save.busy) "กำลังบันทึก" else if (saved == null) "บันทึกและเริ่มใช้งาน" else "บันทึกข้อมูล", { asked = true; if (ShopName(f.name) != null) Toasts.show("ยังบันทึกไม่ได้ ใส่ชื่อร้านหรือแบรนด์ก่อน") else save.run { send() } },
+                Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = saved == null || f != kept, busy = save.busy, done = save.done && !badShop && !badSite,
             )
         },
     ) {
@@ -114,24 +116,27 @@ private fun ShopForm(now: EmployerProfile?, onSaved: (EmployerProfile) -> Unit) 
         SeenByCreators(f, saved)
         FormCard("ร้านหรือแบรนด์", sub = "ส่วนนี้ครีเอเตอร์เห็นบนประกาศงานของคุณ") {
             PictureField("โลโก้หรือรูปร้าน", f.logo.orEmpty(), { f = f.copy(logo = it.ifEmpty { null }) }, "logo", round = true)
-            EdityTextField(f.name, { f = f.copy(name = it); badName = false }, label = "ชื่อร้านหรือแบรนด์", error = if (badName) "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" else null, maxLength = 60, ime = ImeAction.Next)
+            EdityTextField(f.name, { f = f.copy(name = it) }, label = "ชื่อร้านหรือแบรนด์", check = ShopName, asked = asked, maxLength = 60, ime = ImeAction.Next)
             Labelled("ประเภท") { ChipPick(Labels.employerKinds, f.kind, { f = f.copy(kind = it) }) }
             TextArea(f.about, { f = f.copy(about = it) }, label = "เกี่ยวกับร้าน (ไม่บังคับ)", help = "ขายอะไร ขายมานานแค่ไหน ลูกค้าเป็นใคร เขียนสั้น ๆ พอ", minLines = 3, maxLines = 9, maxLength = 600)
             Labelled("หมวดสินค้า (ไม่บังคับ)", help = "เลือกได้ไม่เกิน 4") { ChipPicks(ProductCategories, f.categories, { f = f.copy(categories = it) }, most = 4) }
             EdityTextField(f.city, { f = f.copy(city = it) }, label = "จังหวัด (ไม่บังคับ)", placeholder = "เช่น เชียงใหม่", maxLength = 60, ime = ImeAction.Next)
         }
         FormCard("ช่องทางขาย", sub = "ให้ครีเอเตอร์เปิดดูสินค้าจริงก่อนตัดสินใจรับงาน") {
-            EdityTextField(f.shopUrl, { f = f.copy(shopUrl = it); badShop = false }, label = "ลิงก์ร้าน (ไม่บังคับ)", placeholder = "shopee.co.th/ชื่อร้าน", help = "ร้านใน TikTok Shop, Shopee, Lazada หรือ LINE OA", error = if (badShop) "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น shopee.co.th/ชื่อร้าน" else null, keyboard = KeyboardType.Uri, maxLength = 200, ime = ImeAction.Next)
-            EdityTextField(f.website, { f = f.copy(website = it); badSite = false }, label = "เว็บไซต์ (ไม่บังคับ)", placeholder = "www.ชื่อร้าน.com", error = if (badSite) "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น www.ชื่อร้าน.com" else null, keyboard = KeyboardType.Uri, maxLength = 200, ime = ImeAction.Next)
+            EdityTextField(f.shopUrl, { f = f.copy(shopUrl = it); badShop = false }, label = "ลิงก์ร้าน (ไม่บังคับ)", placeholder = "shopee.co.th/ชื่อร้าน", help = "ร้านใน TikTok Shop, Shopee, Lazada หรือ LINE OA", error = if (badShop) "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น shopee.co.th/ชื่อร้าน" else null, check = Checks.site, keyboard = KeyboardType.Uri, maxLength = 200, ime = ImeAction.Next)
+            EdityTextField(f.website, { f = f.copy(website = it); badSite = false }, label = "เว็บไซต์ (ไม่บังคับ)", placeholder = "www.ชื่อร้าน.com", error = if (badSite) "ลิงก์นี้ใช้ไม่ได้ จึงยังไม่ได้บันทึก ตรวจว่าพิมพ์ครบ เช่น www.ชื่อร้าน.com" else null, check = Checks.site, keyboard = KeyboardType.Uri, maxLength = 200, ime = ImeAction.Next)
         }
         FormCard("ผู้ติดต่อ", sub = "ไม่แสดงต่อสาธารณะ ครีเอเตอร์จะได้ข้อมูลนี้เฉพาะในออเดอร์ที่ตกลงจ้างกันแล้วเท่านั้น") {
             EdityTextField(f.contactName, { f = f.copy(contactName = it) }, label = "ชื่อผู้ติดต่อ (ไม่บังคับ)", maxLength = 60, autofill = ContentType.PersonFullName, ime = ImeAction.Next)
             EdityTextField(f.contactLine, { f = f.copy(contactLine = it) }, label = "LINE ID (ไม่บังคับ)", maxLength = 60, ime = ImeAction.Next)
-            EdityTextField(f.contactPhone, { v -> f = f.copy(contactPhone = v.filter { it in '0'..'9' || it in "+- " }) }, label = "เบอร์โทร (ไม่บังคับ)", keyboard = KeyboardType.Phone, maxLength = 20, autofill = ContentType.PhoneNumber)
+            EdityTextField(f.contactPhone, { v -> f = f.copy(contactPhone = v.filter { it in '0'..'9' || it in "+- " }) }, label = "เบอร์โทร (ไม่บังคับ)", check = Checks.phone, keyboard = KeyboardType.Phone, maxLength = 20, autofill = ContentType.PhoneNumber)
         }
         if (saved != null && f == kept) LinkButton("ลงประกาศงาน", { nav.open(MarketRoute.JobNew()) })
     }
 }
+
+/** the one thing Edity must know about who is hiring */
+internal val ShopName: Check = { if (it.trim().length < 2) "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร" else null }
 
 /** what a creator reads beside a job post, as it is typed */
 @Composable

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -48,6 +47,7 @@ import com.edity.app.design.PairRow
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
 import com.edity.app.design.Space
+import com.edity.app.design.StepperRow
 import com.edity.app.design.Text
 import com.edity.app.design.TextArea
 import com.edity.app.design.Toasts
@@ -68,8 +68,8 @@ import com.edity.app.shared.CallError
 import com.edity.app.shared.Facts
 import com.edity.app.shared.NumberField
 import com.edity.app.shared.askBeforeLeaving
-import kotlin.math.round
 import kotlinx.serialization.Serializable
+import kotlin.math.round
 
 private const val MinMessage = 30
 private const val MinPrice = 100.0
@@ -198,10 +198,10 @@ private fun OfferPriceCard(job: JobPost, draft: OfferDraft, priceOk: Boolean) {
     val w = draft.words
     val price = w.price.coerceAtLeast(0.0)
     EdityCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (job.fixedPrice != null) Labelled("ค่าจ้าง", modifier = Modifier.weight(1f)) { NumberText(baht(job.fixedPrice), Modifier.heightIn(min = 52.dp).padding(top = 10.dp), style = Type.Xl.semibold) }
-            else NumberField("ราคาที่เสนอ", price, { draft.words = w.copy(price = it) }, Modifier.weight(1f), suffix = "บาท")
-            NumberField("ส่งร่างใน", w.days, { draft.words = w.copy(days = it) }, Modifier.weight(1f), suffix = "วัน", max = 90.0, ime = ImeAction.Done)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (job.fixedPrice != null) Labelled("ค่าจ้าง") { NumberText(baht(job.fixedPrice), Modifier.heightIn(min = 52.dp).padding(top = 10.dp), style = Type.Xl.semibold) }
+            else NumberField("ราคาที่เสนอ", price, { draft.words = w.copy(price = it) }, suffix = "บาท", ime = ImeAction.Done)
+            StepperRow("ส่งร่างใน", w.days.toInt(), { draft.words = w.copy(days = it.toDouble()) }, 1..90, "วัน")
         }
         val ai = draft.advice?.suggestedPrice?.let { round(it) }
         if (job.fixedPrice == null && ai != null && ai >= MinPrice && ai != price) LinkButton("ใช้ราคาที่ AI แนะนำ ${baht(ai)}", { draft.words = w.copy(price = ai) }, Modifier.offset(x = (-8).dp))

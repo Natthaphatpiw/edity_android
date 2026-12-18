@@ -40,11 +40,11 @@ internal fun LinkGateFields(gate: LinkGate, onChange: (LinkGate) -> Unit, until:
         Labelled("ใครเปิดดูได้") { ChipFlow(LinkAccess, { it == gate.access }, { onChange(gate.copy(access = it)) }, enabled = { enabled }) }
         if (gate.access == ReviewAccessModes.PASSWORD) EdityTextField(
             gate.password, { onChange(gate.copy(password = it)) }, label = "รหัสผ่าน", placeholder = if (keeps) "เว้นว่างไว้ถ้าใช้รหัสเดิม" else "", help = "ส่งรหัสให้ลูกค้าแยกจากลิงก์",
-            error = gate.badPassword(keeps).takeIf { gate.asked }, enabled = enabled, keyboard = KeyboardType.Ascii, maxLength = 64,
+            check = { gate.badPassword(keeps) }, asked = gate.asked, enabled = enabled, keyboard = KeyboardType.Ascii, maxLength = 64,
         )
         if (gate.access == ReviewAccessModes.EMAILS) TextArea(
             gate.emails, { onChange(gate.copy(emails = it)) }, label = "อีเมลที่เปิดได้", help = "คั่นด้วยเว้นวรรคหรือจุลภาค คนที่เปิดต้องเข้าสู่ระบบ Edity ด้วยอีเมลนี้",
-            error = gate.badEmails.takeIf { gate.asked }, enabled = enabled, minLines = 2, maxLines = 5,
+            check = { gate.badEmails }, asked = gate.asked, enabled = enabled, minLines = 2, maxLines = 5,
         )
         Labelled("เปิดได้นานแค่ไหน", help = until?.let { if (it.isEmpty()) "ตอนนี้ไม่หมดอายุ" else "ตอนนี้เปิดได้ถึง ${thDate(it)} เลือกใหม่จะนับจากวันนี้" }) {
             ChipFlow(Spans, { it == gate.days }, { onChange(gate.copy(days = if (until != null && gate.days == it) null else it)) }, enabled = { enabled })

@@ -10,10 +10,18 @@ import com.edity.app.core.net.json
 import com.edity.app.hub.kit.clips
 import com.edity.app.market.Points
 import com.edity.app.market.WrittenBrief
+import com.edity.app.shared.Check
 import kotlinx.serialization.Serializable
 
 /** the fields that can be wrong, and the step of the form each is on */
 internal enum class Part(val step: Int) { Product(0), Title(0), Platforms(0), Points(1), Budget(2), Wanted(2), Days(2) }
+
+/** What is wrong in the step in front. A field that was left says so by itself; after the button ([asked]) all of them do */
+internal class CampaignSays(private val all: Map<Part, String>, val asked: Boolean) {
+    fun check(p: Part): Check = { all[p] }
+    /** for what is not a text field */
+    fun error(p: Part) = all[p].takeIf { asked }
+}
 
 /** What the form holds. A number of 0 is an empty field; [points] and [banned] hold one thing per line */
 @Serializable

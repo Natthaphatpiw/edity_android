@@ -21,11 +21,12 @@ import com.edity.app.market.safeLink
 import com.edity.app.market.top
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Nav
-import java.time.LocalDate
-import kotlin.math.round
+import com.edity.app.shared.Check
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import kotlin.math.round
 
 /** what the person typed into the job form; `…Lines` hold one point per line */
 @Serializable
@@ -72,11 +73,14 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
     @Serializable private class Posted(val job: JobPost = JobPost())
 
     private var form by mutableStateOf(start)
-    /** setting it takes the message away from the fields that changed */
     var f: JobForm
         get() = form
-        set(new) { val old = form; form = new; if (wrong.isNotEmpty()) wrong = wrong.filterKeys { it.of(old) == it.of(new) } }
-    var wrong by mutableStateOf(emptyMap<JobSpot, String>())
+        set(new) { if (new.product != form.product) needsName = false; form = new }
+    /** the button was pressed: from then on every field says what is wrong with it, not only those that were left */
+    var asked by mutableStateOf(false)
+        private set
+    /** the AI was asked to write before it knows about what */
+    var needsName by mutableStateOf(false)
         private set
     var ai by mutableStateOf<SmartBriefDraft?>(null)
         private set
@@ -109,13 +113,12 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
     fun pick(goal: String) {
         // a product swap always means sending the product; a clip made for ads is no use without the right to run it
         f = f.copy(goal = goal, sendsProduct = f.sendsProduct || goal == "barter", adDays = if (goal == "ugc_ads" && f.adDays == 0) 30 else f.adDays)
-        wrong = wrong - JobSpot.Budget
     }
 
     /** the AI's first draft. False when the product's name is missing */
     suspend fun write(): Boolean {
         if (f.product.trim().length < 2) {
-            wrong = wrong + (JobSpot.Product to "ใส่ชื่อสินค้าก่อน AI จะได้เขียนถูก")
+            needsName = true
             return false
         }
         val answer = Api.post<Written>(
@@ -128,7 +131,7 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
         ).draft
         before = f
         ai = answer
-        wrong = emptyMap()
+        asked = false
         f = f.copy(title = answer.title.take(100), body = answer.body.take(1500), deliverableLines = answer.deliverables.joinToString("\n").ifEmpty { f.deliverableLines })
         Session.refreshCredits()
         return true
@@ -142,8 +145,19 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
 
     /** null when the post can go out, else the first field to look at */
     fun check(): JobSpot? {
+        asked = true
+        val wrong = wrong
+        return JobSpot.entries.firstOrNull { it in wrong }
+    }
+
+    fun rule(s: JobSpot): Check = { wrong[s] }
+    /** for what is not a text field */
+    fun said(s: JobSpot) = wrong[s].takeIf { asked }
+
+    /** everything that is still wrong, whether it is said yet or not */
+    val wrong: Map<JobSpot, String> get() {
         val f = f
-        wrong = buildMap {
+        return buildMap {
             if (employer == null && f.brandName.trim().length < 2) put(JobSpot.BrandName, "ใส่ชื่อร้านหรือแบรนด์ อย่างน้อย 2 ตัวอักษร")
             if (f.product.trim().length < 2) put(JobSpot.Product, "ใส่ชื่อสินค้าหรือบริการ")
             if (f.title.trim().length < 8) put(JobSpot.Title, "หัวข้อสั้นไป เขียนอย่างน้อย 8 ตัวอักษร ให้รู้ว่าหาครีเอเตอร์ทำอะไร")
@@ -155,7 +169,6 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
             else if (f.budgetMax > 0 && f.budgetMin > f.budgetMax) put(JobSpot.Budget, "งบต่ำสุดมากกว่างบสูงสุด สลับตัวเลขให้ถูก")
             if (f.due == null) put(JobSpot.Due, "เลือกวันที่ต้องการให้ส่งงาน") else if (f.due < dayFromNow(0)) put(JobSpot.Due, "วันส่งงานผ่านมาแล้ว เลือกวันใหม่")
         }
-        return JobSpot.entries.firstOrNull { it in wrong }
     }
 
     suspend fun post(): JobPost {
@@ -174,18 +187,6 @@ internal class JobDraft(scope: CoroutineScope, start: JobForm) {
                 "referenceUrl" to f.reference.ifEmpty { null },
             ),
         ).job
-    }
-
-    private fun JobSpot.of(f: JobForm): Any? = when (this) {
-        JobSpot.BrandName -> f.brandName
-        JobSpot.Product -> f.product
-        JobSpot.Title -> f.title
-        JobSpot.Body -> f.body
-        JobSpot.Deliverables -> f.deliverableLines
-        JobSpot.Platforms -> f.platforms
-        JobSpot.Reference -> f.referenceUrl
-        JobSpot.Budget -> f.budgetMin to f.budgetMax
-        JobSpot.Due -> f.due
     }
 
     private companion object { val WebAddress = Regex("(?i)https?://[^\\s<>\"']+\\.[^\\s<>\"']+") }

@@ -71,7 +71,7 @@ internal fun ScriptPage(
         bottom = {
             CallError(keep.error ?: toStudio.error)
             PillButton("เปิดบทให้อ่านตอนถ่าย", read, Modifier.fillMaxWidth(), size = ButtonSize.Large)
-            if (saveLabel != null) PillButton(saveLabel, { keep.run { save(); Toasts.show("เก็บบทแล้ว") } }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = keep.busy)
+            if (saveLabel != null || keep.done) PillButton(saveLabel.orEmpty(), { keep.run { save() } }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = keep.busy, done = keep.done, doneText = "เก็บบทแล้ว")
             else PillButton("ถ่ายแล้ว ส่งไปตัด", { toStudio.run(cut) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = toStudio.busy)
         },
     ) {

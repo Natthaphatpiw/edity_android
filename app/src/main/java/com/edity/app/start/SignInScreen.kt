@@ -20,12 +20,14 @@ import com.edity.app.design.NoticeTone
 import com.edity.app.design.PillButton
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.StartRoute
+import com.edity.app.shared.Checks
+import com.edity.app.shared.needed
 
 @Composable
 fun SignInScreen(route: StartRoute.SignIn) {
     val nav = LocalNav.current
-    val email = field(route.email, Rules.email)
-    val password = secret(Rules.filled)
+    val email = field(route.email, Checks.email.needed())
+    val password = secret(Checks.filled)
     val send = action("sign in")
     val mail = action("mail")
 
@@ -51,10 +53,10 @@ fun SignInScreen(route: StartRoute.SignIn) {
         },
     ) {
         GoogleFirst()
-        EdityTextField(email.text, email::type, label = "อีเมล", placeholder = "you@example.com", error = email.error, keyboard = KeyboardType.Email, autofill = ContentType.Username + ContentType.EmailAddress, enabled = !send.busy)
+        EdityTextField(email.text, email::type, label = "อีเมล", placeholder = "you@example.com", error = email.error, check = email.rule, asked = email.asked, keyboard = KeyboardType.Email, autofill = ContentType.Username + ContentType.EmailAddress, enabled = !send.busy)
         Column(horizontalAlignment = Alignment.End) {
             EdityTextField(
-                password.text, password::type, label = "รหัสผ่าน", placeholder = "รหัสผ่านของคุณ", error = password.error,
+                password.text, password::type, label = "รหัสผ่าน", placeholder = "รหัสผ่านของคุณ", error = password.error, check = password.rule, asked = password.asked,
                 keyboard = KeyboardType.Password, ime = ImeAction.Go, onIme = ::signIn, autofill = ContentType.Password, enabled = !send.busy,
             )
             LinkButton("ลืมรหัสผ่าน?", { nav.open(StartRoute.Forgot(email.text.trim())) })

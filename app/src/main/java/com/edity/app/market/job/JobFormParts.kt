@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.error
@@ -35,10 +39,12 @@ import com.edity.app.design.PairRow
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
 import com.edity.app.design.Segmented
+import com.edity.app.design.StepperRow
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.TextArea
 import com.edity.app.design.Type
+import com.edity.app.design.leaves
 import com.edity.app.design.medium
 import com.edity.app.market.AdRightsDays
 import com.edity.app.market.Fees
@@ -79,9 +85,9 @@ internal fun JobProductPart(d: JobDraft, spots: Spots) {
         }
         else EdityTextField(
             f.brandName, { d.f = f.copy(brandName = it) }, Modifier.spot(spots, JobSpot.BrandName), label = "ชื่อร้านหรือแบรนด์", help = "ครีเอเตอร์เห็นชื่อนี้บนประกาศ ครั้งต่อไปจะใช้ชื่อเดียวกัน",
-            error = d.wrong[JobSpot.BrandName], maxLength = 60,
+            check = d.rule(JobSpot.BrandName), asked = d.asked, maxLength = 60,
         )
-        EdityTextField(f.product, { d.f = f.copy(product = it) }, Modifier.spot(spots, JobSpot.Product), label = "ชื่อสินค้าหรือบริการ", placeholder = "เช่น เซรั่มวิตามินซี 30 มล.", error = d.wrong[JobSpot.Product], maxLength = 120)
+        EdityTextField(f.product, { d.f = f.copy(product = it) }, Modifier.spot(spots, JobSpot.Product), label = "ชื่อสินค้าหรือบริการ", placeholder = "เช่น เซรั่มวิตามินซี 30 มล.", error = if (d.needsName) "ใส่ชื่อสินค้าก่อน AI จะได้เขียนถูก" else null, check = d.rule(JobSpot.Product), asked = d.asked, maxLength = 120)
         PickField("หมวดสินค้า", ProductCategories, f.category, { d.f = f.copy(category = it) })
         TextArea(f.sellingLines, { d.f = f.copy(sellingLines = it) }, label = "จุดขายที่อยากให้พูด (ไม่บังคับ)", placeholder = "ซึมไว ไม่เหนียว\nผิวแพ้ง่ายใช้ได้", help = "บรรทัดละ 1 ข้อ เรียงจากสำคัญที่สุด")
         ComplianceHints("${f.product}\n${f.sellingLines}")
@@ -104,14 +110,14 @@ internal fun JobProductPart(d: JobDraft, spots: Spots) {
 internal fun JobWordsPart(d: JobDraft, spots: Spots) {
     val f = d.f
     FormCard("ประกาศ") {
-        TextArea(f.title, { d.f = f.copy(title = it) }, Modifier.spot(spots, JobSpot.Title), label = "หัวข้องาน", placeholder = "เช่น หาครีเอเตอร์รีวิวเซรั่มวิตามินซี สายผิวแพ้ง่าย", error = d.wrong[JobSpot.Title], minLines = 1, maxLines = 3, maxLength = 100)
-        TextArea(f.body, { d.f = f.copy(body = it) }, Modifier.spot(spots, JobSpot.Body), label = "รายละเอียด", placeholder = "อยากให้ใครดู อยากได้คลิปแนวไหน โทนแบบไหน", error = d.wrong[JobSpot.Body], minLines = 5, maxLines = 14, maxLength = 1500)
+        TextArea(f.title, { d.f = f.copy(title = it) }, Modifier.spot(spots, JobSpot.Title), label = "หัวข้องาน", placeholder = "เช่น หาครีเอเตอร์รีวิวเซรั่มวิตามินซี สายผิวแพ้ง่าย", check = d.rule(JobSpot.Title), asked = d.asked, minLines = 1, maxLines = 3, maxLength = 100)
+        TextArea(f.body, { d.f = f.copy(body = it) }, Modifier.spot(spots, JobSpot.Body), label = "รายละเอียด", placeholder = "อยากให้ใครดู อยากได้คลิปแนวไหน โทนแบบไหน", check = d.rule(JobSpot.Body), asked = d.asked, minLines = 5, maxLines = 14, maxLength = 1500)
         ComplianceHints("${f.title}\n${f.body}")
         TextArea(
             f.deliverableLines, { d.f = f.copy(deliverableLines = it) }, Modifier.spot(spots, JobSpot.Deliverables), label = "สิ่งที่ต้องส่ง",
-            help = "บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ ใช้เป็นข้อตกลงและรายการตรวจตอนส่งร่าง", error = d.wrong[JobSpot.Deliverables], minLines = 2, maxLines = 8,
+            help = "บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ ใช้เป็นข้อตกลงและรายการตรวจตอนส่งร่าง", check = d.rule(JobSpot.Deliverables), asked = d.asked, minLines = 2, maxLines = 8,
         )
-        Labelled(if (f.goal == "ugc_ads") "จะเอาคลิปไปใช้ที่ไหน" else "ให้ลงช่องทางไหน", error = d.wrong[JobSpot.Platforms], modifier = Modifier.spot(spots, JobSpot.Platforms)) {
+        Labelled(if (f.goal == "ugc_ads") "จะเอาคลิปไปใช้ที่ไหน" else "ให้ลงช่องทางไหน", error = d.said(JobSpot.Platforms), modifier = Modifier.spot(spots, JobSpot.Platforms)) {
             ChipFlow(
                 Labels.platforms.toList(), { it in f.platforms }, { d.f = f.copy(platforms = if (it in f.platforms) f.platforms - it else f.platforms + it) },
                 enabled = { f.platforms.size < 4 },
@@ -119,7 +125,7 @@ internal fun JobWordsPart(d: JobDraft, spots: Spots) {
         }
         EdityTextField(
             f.referenceUrl, { d.f = f.copy(referenceUrl = it) }, Modifier.spot(spots, JobSpot.Reference), label = "ลิงก์คลิปตัวอย่าง (ไม่บังคับ)", placeholder = "วางลิงก์จาก TikTok, Instagram หรือ YouTube",
-            help = "คลิปแนวที่อยากได้ ช่วยให้เข้าใจตรงกันเร็วขึ้น", error = d.wrong[JobSpot.Reference], keyboard = KeyboardType.Uri, maxLength = 300,
+            help = "คลิปแนวที่อยากได้ ช่วยให้เข้าใจตรงกันเร็วขึ้น", check = d.rule(JobSpot.Reference), asked = d.asked, keyboard = KeyboardType.Uri, maxLength = 300,
         )
     }
 }
@@ -162,28 +168,28 @@ internal fun JobBudgetPart(d: JobDraft, spots: Spots) {
     val f = d.f
     FormCard("งบและกำหนดส่ง") {
         if (f.goal == "organic" || f.goal == "ugc_ads") Segmented(listOf(false to "จ่ายต่อคลิป", true to Labels.dealTypes["retainer"].orEmpty()), f.monthly, { d.f = f.copy(monthly = it) })
-        Column(Modifier.spot(spots, JobSpot.Budget), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        // the two belong together: their one line speaks up once both were left
+        var left by rememberSaveable { mutableStateOf(false) }
+        val upsideDown = f.budgetMax > 0 && f.budgetMin > f.budgetMax
+        val bad = d.wrong[JobSpot.Budget].takeIf { d.asked || left && upsideDown }
+        Labelled(
+            null, Modifier.spot(spots, JobSpot.Budget).leaves { left = true }, error = bad,
+            help = when (f.dealType) {
+                "affiliate" -> "ถ้าจ่ายเฉพาะค่าคอม ใส่ 0 ได้ แล้วบอกอัตราค่าคอมในรายละเอียด"
+                "barter" -> "ถ้าให้เฉพาะสินค้า ใส่ 0 ได้"
+                "retainer" -> "ค่าจ้างต่อเดือน ต่อครีเอเตอร์ 1 คน"
+                else -> "ค่าจ้างต่อครีเอเตอร์ 1 คน ครีเอเตอร์จะเสนอราคาในช่วงนี้"
+            },
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NumberField("งบต่ำสุด", f.budgetMin, { d.f = f.copy(budgetMin = it) }, Modifier.weight(1f), suffix = "บาท")
                 NumberField("งบสูงสุด", f.budgetMax, { d.f = f.copy(budgetMax = it) }, Modifier.weight(1f), suffix = "บาท")
             }
-            val bad = d.wrong[JobSpot.Budget]
-            Text(
-                bad ?: when (f.dealType) {
-                    "affiliate" -> "ถ้าจ่ายเฉพาะค่าคอม ใส่ 0 ได้ แล้วบอกอัตราค่าคอมในรายละเอียด"
-                    "barter" -> "ถ้าให้เฉพาะสินค้า ใส่ 0 ได้"
-                    "retainer" -> "ค่าจ้างต่อเดือน ต่อครีเอเตอร์ 1 คน"
-                    else -> "ค่าจ้างต่อครีเอเตอร์ 1 คน ครีเอเตอร์จะเสนอราคาในช่วงนี้"
-                },
-                style = Type.Sm, color = if (bad != null) Palette.Bad else Palette.Ink2,
-            )
         }
         BudgetCoach(d)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NumberField("รับกี่คน", f.creatorsWanted, { d.f = f.copy(creatorsWanted = it) }, Modifier.weight(1f), suffix = "คน", max = 50.0)
-            NumberField("ผู้ติดตามขั้นต่ำ", f.followerMin, { d.f = f.copy(followerMin = it) }, Modifier.weight(1f), help = if (f.followerMin == 0.0) "ไม่กำหนด" else null)
-        }
-        DayField("ส่งงานภายใน", f.due, { d.f = f.copy(due = it) }, Modifier.spot(spots, JobSpot.Due), from = LocalDate.now(), clears = false, error = d.wrong[JobSpot.Due])
+        StepperRow("รับกี่คน", f.people.toInt(), { d.f = f.copy(creatorsWanted = it.toDouble()) }, 1..50, "คน")
+        NumberField("ผู้ติดตามขั้นต่ำ", f.followerMin, { d.f = f.copy(followerMin = it) }, suffix = "คน", help = if (f.followerMin == 0.0) "ไม่กำหนด" else null)
+        DayField("ส่งงานภายใน", f.due, { d.f = f.copy(due = it) }, Modifier.spot(spots, JobSpot.Due), from = LocalDate.now(), clears = false, error = d.said(JobSpot.Due))
         Column {
             SwitchRow(
                 "งานด่วน ส่งภายใน 48 ชั่วโมง", f.due != null && f.due <= dayFromNow(2), { d.f = f.copy(due = dayFromNow(if (it) 2 else 14)) },

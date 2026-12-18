@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.net.ApiException
@@ -43,9 +42,10 @@ import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
 import com.edity.app.nav.LocalNav
+import com.edity.app.shared.Checks
 import com.edity.app.start.FieldText
+import com.edity.app.start.NewPasswordField
 import com.edity.app.start.Resend
-import com.edity.app.start.Rules
 import com.edity.app.start.secret
 
 /** A new password. An account made with Google or an emailed code has none yet: the code from the email sets the first one */
@@ -66,8 +66,8 @@ fun ChangePasswordScreen() {
 @Composable
 private fun KnownPassword(onForgot: () -> Unit) {
     val nav = LocalNav.current
-    val old = retain("old password") { FieldText("", Rules.filled) }
-    val new = secret(Rules.newPassword)
+    val old = retain("old password") { FieldText("", Checks.filled) }
+    val new = secret(Checks.newPassword)
     val save = action("save password")
     fun send() {
         if (!old.check() or !new.check()) return
@@ -85,8 +85,8 @@ private fun KnownPassword(onForgot: () -> Unit) {
     }
     EdityCard {
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            EdityTextField(old.text, old::type, label = "รหัสผ่านปัจจุบัน", placeholder = "รหัสผ่านที่ใช้อยู่ตอนนี้", error = old.error, keyboard = KeyboardType.Password, autofill = ContentType.Password, enabled = !save.busy)
-            NewPasswordField(new, enabled = !save.busy, onGo = ::send)
+            EdityTextField(old.text, old::type, label = "รหัสผ่านปัจจุบัน", placeholder = "รหัสผ่านที่ใช้อยู่ตอนนี้", error = old.error, check = old.rule, asked = old.asked, keyboard = KeyboardType.Password, autofill = ContentType.Password, enabled = !save.busy)
+            NewPasswordField(new, "รหัสผ่านใหม่", enabled = !save.busy, onGo = ::send)
             Text("เครื่องอื่นที่เข้าสู่ระบบอยู่จะถูกออกจากระบบ", style = Type.Sm, color = Palette.Ink2)
             save.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
             PillButton("เปลี่ยนรหัสผ่าน", ::send, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = save.busy)
@@ -96,18 +96,12 @@ private fun KnownPassword(onForgot: () -> Unit) {
 }
 
 @Composable
-private fun NewPasswordField(new: FieldText, enabled: Boolean, onGo: () -> Unit) = EdityTextField(
-    new.text, new::type, label = "รหัสผ่านใหม่", placeholder = "อย่างน้อย 8 ตัวอักษร", error = new.error,
-    keyboard = KeyboardType.Password, ime = ImeAction.Go, onIme = onGo, autofill = ContentType.NewPassword, enabled = enabled,
-)
-
-@Composable
 private fun PasswordByEmail(first: Boolean) {
     val nav = LocalNav.current
     val email = Session.user?.email.orEmpty()
     var sent by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
-    val new = secret(Rules.newPassword)
+    val new = secret(Checks.newPassword)
     val send = action("reset")
     fun save() {
         if (!new.check() || code.length < 6) return
@@ -125,7 +119,7 @@ private fun PasswordByEmail(first: Boolean) {
             if (sent) {
                 Text("ส่งรหัสไปที่ $email แล้ว", style = Type.Sm, color = Palette.Ink2)
                 CodeField(code, { code = it; send.error = null }, label = "รหัส 6 หลักจากอีเมล", enabled = !send.busy)
-                NewPasswordField(new, enabled = !send.busy, onGo = ::save)
+                NewPasswordField(new, "รหัสผ่านใหม่", enabled = !send.busy, onGo = ::save)
             }
             send.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
             if (sent) {

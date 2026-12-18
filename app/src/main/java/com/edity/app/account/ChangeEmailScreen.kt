@@ -42,8 +42,9 @@ import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
 import com.edity.app.nav.LocalNav
+import com.edity.app.shared.Checks
+import com.edity.app.shared.needed
 import com.edity.app.start.FieldText
-import com.edity.app.start.Rules
 import com.edity.app.start.field
 import kotlinx.coroutines.delay
 
@@ -51,7 +52,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun ChangeEmailScreen() {
     val now = Session.user?.email.orEmpty()
-    val email = field("", Rules.email)
+    val email = field("", Checks.email.needed())
     var sentTo by rememberSaveable { mutableStateOf<String?>(null) }
     val send = action("send")
     fun ask() {
@@ -64,7 +65,7 @@ fun ChangeEmailScreen() {
             Text("อีเมลตอนนี้", style = Type.Sm, color = Palette.Ink2)
             Text(now, Modifier.padding(bottom = 18.dp))
             EdityTextField(
-                email.text, { email.type(it); send.error = null }, label = "อีเมลใหม่", placeholder = "you@example.com", error = email.error ?: send.error?.message,
+                email.text, { email.type(it); send.error = null }, label = "อีเมลใหม่", placeholder = "you@example.com", error = email.error ?: send.error?.message, check = email.rule, asked = email.asked,
                 keyboard = KeyboardType.Email, ime = ImeAction.Go, onIme = ::ask, autofill = ContentType.EmailAddress, enabled = !send.busy,
             )
             PillButton("ส่งรหัสไปที่อีเมลใหม่", ::ask, Modifier.padding(top = 18.dp).fillMaxWidth(), size = ButtonSize.Large, enabled = email.text.isNotBlank() && email.address != now, busy = send.busy)
