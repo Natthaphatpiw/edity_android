@@ -8,6 +8,7 @@ import com.edity.app.core.generated.PayStatuss
 import com.edity.app.core.generated.PlannerData
 import com.edity.app.core.generated.PlannerItem
 import com.edity.app.core.generated.PlannerKinds
+import com.edity.app.core.generated.PlannerOrder
 import com.edity.app.core.generated.PlannerStatuss
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
@@ -17,6 +18,9 @@ import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.Resource
+import com.edity.app.core.state.everyRow
+import com.edity.app.core.state.firstOf
+import com.edity.app.core.state.page
 import com.edity.app.design.Toasts
 import com.edity.app.hub.deals.message
 import com.edity.app.nav.Nav
@@ -29,6 +33,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 import java.util.UUID
+
+/** the calendar and the sums need every order, so the pages after the first are read too */
+suspend fun readPlanner(): PlannerData {
+    val d = Api.get<PlannerData>("/v1/hub/planner")
+    val rest = d.ordersPage?.takeIf { it.nextCursor != null } ?: return d
+    return d.copy(orders = everyRow(firstOf(d.orders, rest), PlannerOrder::id) { page(it, "/v1/hub/planner/orders") })
+}
 
 /**
  * The planner's data, shared by every screen that shows it. A change shows at once and is sent behind it;
@@ -55,7 +66,7 @@ object PlannerStore {
         owner = me
         inFlight.clear()
         leaving.clear()
-        return Resource(Core.scope) { merged(Api.get("/v1/hub/planner")) }.also { held = it }
+        return Resource(Core.scope) { merged(readPlanner()) }.also { held = it }
     }
 
     internal val version get() = Changes["planner"] - told

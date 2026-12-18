@@ -46,6 +46,22 @@ class PagerTest {
     /** starts right away and runs until it has to wait, as a tap on the main thread does */
     private fun CoroutineScope.begin(what: suspend () -> Unit) = launch(start = CoroutineStart.UNDISPATCHED) { what() }
 
+    @Test fun aSumReadsEveryPageOnce() = runBlocking {
+        val server = Server(rows(1..250))
+        val first = server.page(Ask(limit = 50))
+        // one that moved down while the list was read comes twice
+        val all = everyRow(first, Row::id) { ask -> server.page(ask).let { r -> r.copy(items = listOf(Row(50)) + r.items) } }
+        assertEquals((1..250).toList(), all.map { it.id })
+        assertEquals(listOf(null, "after 50", "after 150"), server.asked.map { it.cursor })
+        assertEquals(listOf(50, 100, 100), server.asked.map { it.limit })
+    }
+
+    @Test fun aShortListIsAskedForOnce() = runBlocking {
+        val server = Server(rows(1..3))
+        assertEquals(3, everyRow(server.page(Ask()), Row::id, server::page).size)
+        assertEquals(1, server.asked.size)
+    }
+
     @Test fun firstPage() = runBlocking {
         val list = pager(Server(rows(1..7)))
         assertTrue(list.load())

@@ -73,7 +73,8 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
     var said by mutableIntStateOf(0)
         private set
 
-    @Serializable private class Payments(val payments: List<PaymentOrder> = emptyList())
+    /** the same rows as `items`, under the name every server has */
+    @Serializable private class Payments(val payments: List<PaymentOrder> = emptyList(), val nextCursor: String? = null)
 
     fun open(what: OrderSheet) {
         press.error = null
@@ -103,8 +104,14 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
     suspend fun lookAtSlip() {
         val d = d
         if (d == null || !d.isBuyer || d.freePay || d.order.status != "awaiting_payment") { checking = null; return }
-        val all = try { Api.get<Payments>("/v1/payments").payments } catch (_: ApiException) { return }
-        checking = all.firstOrNull { it.kind == "order" && it.itemId == id && it.status == "review" }
+        var cursor: String? = null
+        do {
+            val page = try { Api.get<Payments>("/v1/payments", "cursor" to cursor) } catch (_: ApiException) { return }
+            page.payments.firstOrNull { it.kind == "order" && it.itemId == id && it.status == "review" }?.let { checking = it; return }
+            // the newest stand first, and nobody pays for an order before there is one
+            cursor = page.nextCursor.takeIf { page.payments.lastOrNull().let { last -> last != null && last.createdAt >= d.order.createdAt } }
+        } while (cursor != null)
+        checking = null
     }
 
     suspend fun act(action: String, vararg more: Pair<String, Any?>) {

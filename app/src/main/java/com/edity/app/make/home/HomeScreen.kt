@@ -8,7 +8,6 @@ import com.edity.app.core.AppConfig
 import com.edity.app.core.Waiting
 import com.edity.app.core.generated.ClipTemplate
 import com.edity.app.core.generated.JobPost
-import com.edity.app.core.generated.PlannerData
 import com.edity.app.core.generated.ServiceCard
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
@@ -18,6 +17,7 @@ import com.edity.app.core.state.resource
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Page
 import com.edity.app.design.Sky
+import com.edity.app.hub.planner.readPlanner
 import com.edity.app.nav.ToTopOnTap
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -28,7 +28,7 @@ fun HomeScreen() {
     val services = resource("services") { Api.get<Paged<ServiceCard>>("/v1/market/services", "sort" to "recommended", "limit" to 3) }
     // enough to find one of every kind
     val templates = resource("templates") { Api.get<Paged<ClipTemplate>>("/v1/templates", "sort" to "popular", "limit" to 60) }
-    val planner = if (Session.signedIn) resource("planner", on = "planner") { Api.get<PlannerData>("/v1/hub/planner") } else null
+    val planner = if (Session.signedIn) resource("planner", on = "planner") { readPlanner() } else null
 
     val list = rememberLazyListState()
     ToTopOnTap(list)

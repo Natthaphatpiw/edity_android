@@ -99,3 +99,13 @@ val <T> Paged<T>.rows get() = Rows(items, maxOf(total.toInt(), items.size), next
 
 /** the first page of a list as another answer carries it: its rows, and beside them where they go on */
 fun <T> firstOf(items: List<T>, page: PageInfo) = Rows(items, maxOf(page.total.toInt(), items.size), page.nextCursor, Unit)
+
+/** Every row of a list that comes in pages, for a calendar or a sum that has to have them all. [first] is the page that came inside another answer */
+suspend fun <T, X> everyRow(first: Rows<T, X>, key: (T) -> Any, ask: suspend (Ask) -> Rows<T, X>): List<T> {
+    var all = first
+    while (all.next != null) all = all.then(ask(Ask(all.next, limit = MostRows)), key)
+    return all.items
+}
+
+/** the most the server sends on one page */
+private const val MostRows = 100
