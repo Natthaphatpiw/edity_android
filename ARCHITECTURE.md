@@ -48,9 +48,9 @@ fun VideosScreen() {
 }
 ```
 
-- `Page` is a lazy list of cards, `FormPage` the same for forms. Both know whether they are a tab's root (large title, room for the tab bar) or pushed (back button, bottom action), and keep clear of bars and keyboard.
+- `Page` is a lazy list of cards, `FormPage` the same for forms. Both know whether they are a tab's root (large title, room for the tabs) or pushed (back button, bottom action), and keep clear of bars and keyboard.
 - A route marked `NeedsAccount` opens only after signing in. A tab's root never is: show guests an `EmptyState` with the button "เข้าสู่ระบบ".
-- Go places with `nav.open(route)`, `replace`, `back()`, `backTo { it is … }`, `openLink(uri)`. A tab's root calls `ToTopOnTap(list)`; `HideTabBar()` takes the bar away.
+- Go places with `nav.open(route)`, `replace`, `back()`, `backTo { it is … }`, `openLink(uri)`. A tab's root calls `ToTopOnTap(list)`; `HideTabBar()` takes the tabs away.
 - A flow that must ask before leaving uses `BackHandler(dirty) { ask = true }` from `design`.
 
 ## State
@@ -109,8 +109,22 @@ One piece each, so the whole app reacts alike. With "Remove animations" on they 
 | `Page(onRefresh = …)`, `BottomSheet(onRefresh = …)` | pull down to load again; a screen reader has it as an action |
 | `Figure` | น้อง Edity, drawn as vectors, walking along a card (`make/home/Stroll.kt`) |
 | `feelSwitch`, `feelHeld`, `feelReady` | the three moments the phone taps back |
+| `WhiteBarMarks()` | the clock and the battery in white while something black fills the screen |
 
 What is drawn frame by frame, and not by an animation of Compose, has to ask `standsStill()`.
+
+## A wide window
+
+One line decides, `WIDE` in `design/WindowSize.kt`: a window of 840dp or more, whatever the device is and however it is held. Below it nothing of this shows. A window is pulled over the line while the app is open (split screen, a fold), so whatever is different on the two sides keeps its state in `rememberSaveable`, `retain` or above the branch.
+
+- **Tabs.** `TabRail` at the left edge takes the place of the floating bar. `PageFrame` tells every page how much room which of them takes; a page that places things at the edge itself asks it too.
+- **Cards side by side.** `Page("…", wide = true)` may be 1120dp wide. Its items stay in the reading column; only what goes through `whole` uses the width: `cards(items, cardsAcross(), …)` for cards (at least 300dp each, three at most), `coversAcross(…)` for upright covers (at least 180dp). Both leave more room for larger text. `HoldPlace` keeps what was at the top of the list there when the number in a row changes. A card beside another one has no `SwipeRow`: its commands are in its menu.
+- **Reading stays readable.** Job posts, forms, settings and legal pages are plain `Page`s and need nothing.
+- **Home** is `HomeDesk` with the box for the clips, and the next jobs beside it (`HomePair`).
+- **Chats.** The list and the open chat are one page. The stack is the same as on a phone (`Chats`, then `OrderRoom`); `nav.front` is what fills the window, `nav.room` the chat beside the list, and `TwoPanes` in `NavHost` lays them out. A page moves between the two places as it is, without starting again. Inside the pane `fitsTwoColumns` measures the pane, and `LocalPageFrame.current.onBack` is null because there is nowhere to go back to.
+- **Words in a line** that may need two use `Wrap`, not `FlowRow`: `FlowRow` tells a row of equal cards the wrong height.
+
+Look at a new screen at 1280, 841 and 839dp and with the largest text: `adb shell wm size 1682x1800` at a density of 320 is 841dp.
 
 ## Sheets, dialogs, the sign-in gate
 
