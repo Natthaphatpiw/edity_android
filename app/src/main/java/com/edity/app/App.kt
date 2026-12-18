@@ -30,6 +30,7 @@ import com.edity.app.editor.EditorScreens
 import com.edity.app.employer.EmployerScreens
 import com.edity.app.hub.HubScreens
 import com.edity.app.make.MakeScreens
+import com.edity.app.make.cut.Cut
 import com.edity.app.market.MarketScreens
 import com.edity.app.nav.AccountRoute
 import com.edity.app.nav.EditorRoute
@@ -90,6 +91,8 @@ private fun Screen(entry: Entry, nav: Nav) {
 @Composable
 private fun KeepFresh(nav: Nav) {
     val lifecycle = LocalLifecycleOwner.current
+    // a clip that was being cut when the app was closed
+    LaunchedEffect(Session.user?.id) { Cut.goOn() }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             AppConfig.refresh()

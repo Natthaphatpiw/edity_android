@@ -1,7 +1,7 @@
 package com.edity.app.core.net
 
 /** A call that did not work. [message] is Thai and may be shown as it is; [code] is the server's reason when it gave one (MOBILE_API 1.4) */
-class ApiException(val status: Int, override val message: String, val code: String? = null) : Exception(message) {
+class ApiException(val status: Int, override val message: String, val code: String? = null, /** the job that does this already, when the server names it */ val id: String? = null) : Exception(message) {
     /** no network, or the server did not answer */
     val offline get() = status == 0
     val needsSignIn get() = status == 401
@@ -13,4 +13,6 @@ class ApiException(val status: Int, override val message: String, val code: Stri
     val needsProfile get() = code == "profile"
     /** the AI is switched off for this account */
     val suspended get() = code == "suspended"
+    /** The server no longer has an answer that was paid for. Doing the step again costs credits again, so the person decides */
+    val expired get() = code == "expired"
 }

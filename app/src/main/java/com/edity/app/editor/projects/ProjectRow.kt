@@ -37,11 +37,12 @@ import com.edity.app.design.press
 import com.edity.app.design.tabular
 import com.edity.app.editor.ProjectCard
 import com.edity.app.editor.engine.TimeScale
+import com.edity.app.make.cut.HeldState
 import java.time.Instant
 
 /** One project: how it looks, how long it is and when it was last touched */
 @Composable
-internal fun ProjectRow(c: ProjectCard, modifier: Modifier, onOpen: () -> Unit, onRename: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
+internal fun ProjectRow(c: ProjectCard, held: HeldState?, modifier: Modifier, onOpen: () -> Unit, onRename: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth().cardShadow(Corner.card).background(Palette.Card, Corner.card).press(Corner.card, label = "เปิดโปรเจกต์", onClick = onOpen).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
@@ -52,6 +53,7 @@ internal fun ProjectRow(c: ProjectCard, modifier: Modifier, onOpen: () -> Unit, 
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(c.name, style = Type.Base.medium, maxLines = 2)
+            if (held != null) Text(held.inList, style = Type.Sm.medium, color = if (held.bad) Palette.Bad else Palette.SkyInk)
             Text("ยาว ${TimeScale.clock(c.seconds)}", style = Type.Sm.tabular, color = Palette.Ink2)
             Text("แก้ล่าสุด ${thDateNear(Instant.ofEpochMilli(c.changed).toString())}", style = Type.Sm, color = Palette.Ink2)
         }

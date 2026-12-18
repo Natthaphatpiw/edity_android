@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import com.edity.app.core.Core
 import com.edity.app.core.format.number
 import com.edity.app.core.format.whole
 import com.edity.app.core.media.pickMedia
@@ -27,6 +28,7 @@ import com.edity.app.design.Segmented
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
+import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.editor.openEditor
 import com.edity.app.make.cut.Ai
 import com.edity.app.make.cut.Cut
@@ -34,6 +36,8 @@ import com.edity.app.make.cut.CutCost
 import com.edity.app.make.cut.CutDesk
 import com.edity.app.make.cut.CutOrder
 import com.edity.app.make.cut.credits
+import com.edity.app.make.cut.HeldCuts
+import com.edity.app.make.cut.HeldState
 import com.edity.app.make.cut.freeAi
 import com.edity.app.make.studio.ClipsPart
 import com.edity.app.make.studio.CutBanner
@@ -42,6 +46,7 @@ import com.edity.app.make.studio.CutSentence
 import com.edity.app.make.studio.EditySays
 import com.edity.app.make.studio.ExtrasPart
 import com.edity.app.make.studio.HandedNote
+import com.edity.app.make.studio.HeldBanner
 import com.edity.app.make.studio.MemoryPart
 import com.edity.app.make.studio.NotePart
 import com.edity.app.make.studio.ReferencePart
@@ -59,6 +64,10 @@ fun StudioScreen(route: MakeRoute.Studio) {
     val scroll = rememberScrollState()
     val order = CutDesk.order
     var replacing by rememberSaveable { mutableStateOf(false) }
+    var dropping by rememberSaveable { mutableStateOf(false) }
+    val shelf = ProjectShelf.current.held
+    /** the clip that waits for another try */
+    val held = shelf.states[HeldCuts.STUDIO].takeIf { !Cut.open }
     val handed = retain("handed") { mutableStateOf(route == MakeRoute.Studio()) }
     val pickClips = pickMedia(PickVisualMedia.VideoOnly, CutOrder.CLIPS) { CutDesk.addClips(it) }
     val pickReference = pickMedia(PickVisualMedia.VideoOnly) { CutDesk.follow(it.first()) }
@@ -80,7 +89,7 @@ fun StudioScreen(route: MakeRoute.Studio) {
         }
     }
     fun go() {
-        if (CutDesk.ready()) { if (Cut.busy) replacing = true else begin(); return }
+        if (CutDesk.ready()) { if (Cut.busy || held != null && held != HeldState.Lost) replacing = true else begin(); return }
         if (CutDesk.nudge == CutOrder.Missing.Reference) pickReference() else pickClips()
     }
 
@@ -100,6 +109,7 @@ fun StudioScreen(route: MakeRoute.Studio) {
         },
     ) {
         if (Cut.open) CutBanner { nav.open(MakeRoute.StudioCut) }
+        else if (held != null) HeldBanner(held, onGo = { scope.launch { Cut.goOn(asked = true); if (Cut.open) nav.open(MakeRoute.StudioCut) } }, onDrop = { dropping = true })
         if (CutDesk.from.isNotEmpty()) HandedNote(CutDesk.from, CutDesk::dropNote)
         Segmented(listOf(false to "ให้ Edity คิดให้", true to "ตัดตามต้นแบบ"), order.follows, { CutDesk.change { copy(follows = it) } })
         CutSentence()
@@ -113,8 +123,12 @@ fun StudioScreen(route: MakeRoute.Studio) {
     }
 
     AskDialog(
-        replacing, { replacing = false }, "มีอีกคลิปกำลังตัดอยู่", "หยุดแล้วเริ่มคลิปนี้", { replacing = false; begin() },
-        text = "หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม", cancel = "ไม่หยุด",
+        replacing, { replacing = false }, if (Cut.busy) "มีอีกคลิปกำลังตัดอยู่" else "มีคลิปที่ AI ทำค้างไว้", if (Cut.busy) "หยุดแล้วเริ่มคลิปนี้" else "ลบแล้วเริ่มคลิปนี้", { replacing = false; begin() },
+        text = if (Cut.busy) "หยุดคลิปนั้นแล้วเริ่มคลิปนี้ไหม" else "ลบคลิปนั้นแล้วเริ่มคลิปนี้ไหม", cancel = if (Cut.busy) "ไม่หยุด" else "เก็บไว้ก่อน",
+    )
+    AskDialog(
+        dropping, { dropping = false }, "ลบคลิปที่ AI ทำค้างไว้ไหม", "ลบคลิปนี้", { dropping = false; Core.scope.launch { shelf.discard(HeldCuts.STUDIO) } },
+        text = "ไฟล์ต้นฉบับในเครื่องยังอยู่ แต่ขั้นที่ AI ทำไว้แล้วเอากลับมาไม่ได้", cancel = "เก็บไว้",
     )
 }
 

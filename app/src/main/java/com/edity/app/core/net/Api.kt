@@ -63,8 +63,8 @@ object Api {
 
     private fun Http.Answer.toError(): ApiException {
         val j = runCatching { AppJson.parseToJsonElement(body) as? JsonObject }.getOrNull()
-        val said = j?.get("error")?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
-        val code = j?.get("code")?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+        fun text(key: String) = j?.get(key)?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+        val said = text("error")
         return ApiException(
             status,
             said ?: when {
@@ -73,7 +73,8 @@ object Api {
                 status >= 500 -> "เซิร์ฟเวอร์ขัดข้อง ลองใหม่อีกครั้ง"
                 else -> "ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง"
             },
-            code,
+            text("code"),
+            text("id"),
         )
     }
 }

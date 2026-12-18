@@ -83,6 +83,8 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
         told = true
         if (!words.isNullOrBlank()) { chat.draft = words; model.panel = EditorPanel.Chat }
     }
+    // what น้อง Edity was doing on this project goes on
+    LaunchedEffect(chat) { chat.goOn() }
     SoundBreaks(model)
     KeepScreenOn(model.playing || chat.busy)
     WholeScreen(full)

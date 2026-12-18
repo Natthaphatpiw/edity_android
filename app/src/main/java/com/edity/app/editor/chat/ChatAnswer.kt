@@ -49,8 +49,15 @@ internal fun ChatWords(words: String, about: String?) = Column(Modifier.fillMaxW
 internal fun ChatAnswer(model: EditorModel, chat: EditorChat, r: ChatResult) = Column(
     Modifier.fillMaxWidth().padding(end = 20.dp).background(Palette.N100, RoundedCornerShape(6.dp, 18.dp, 18.dp, 18.dp)).padding(14.dp), Arrangement.spacedBy(10.dp),
 ) {
-    if (!r.done) Working(chat)
+    if (!r.done) Working(chat, r.resumed)
     r.trouble?.let { Notice(it, tone = NoticeTone.Bad) }
+    r.held?.let { h ->
+        Text(h.line, style = Type.Sm, color = Palette.Ink2)
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            h.action?.let { PillButton(it, chat::again, kind = ButtonKind.Line, size = ButtonSize.Small, enabled = !chat.busy) }
+            PillButton("ไม่ทำต่อ", chat::giveUp, kind = ButtonKind.Quiet, size = ButtonSize.Small, enabled = !chat.busy)
+        }
+    }
     if (r.reply.isNotEmpty()) Text(r.reply)
     if (r.again != null) Column(Modifier.fillMaxWidth().background(Palette.NoteSky, Corner.field).padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
         Text("ตอนนี้คนใช้เยอะ น้อง Edity เลยตัดแบบด่วนให้ก่อน", style = Type.Sm.medium, color = Palette.SkyInk)
@@ -64,20 +71,22 @@ internal fun ChatAnswer(model: EditorModel, chat: EditorChat, r: ChatResult) = C
 }
 
 @Composable
-private fun Working(chat: EditorChat) {
+private fun Working(chat: EditorChat, resumed: Boolean) {
+    val doing = if (resumed) "กำลังทำต่อจากที่ค้างไว้" else "กำลังทำตามที่ขอ"
     val asks = chat.questions != null
     val part = min(99, (chat.shown * 100).roundToInt())
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = if (asks) "น้อง Edity มีคำถาม" else "กำลังทำตามที่ขอ"; if (!asks) stateDescription = "$part%" },
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = if (asks) "น้อง Edity มีคำถาม" else doing; if (!asks) stateDescription = "$part%" },
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Star(size = 44.dp, bob = !asks)
         Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                Text(if (asks) "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" else "กำลังทำตามที่ขอ", Modifier.weight(1f), style = Type.Sm.medium)
+                Text(if (asks) "ขอถามก่อนสักนิด ตอบด้านล่างได้เลย" else doing, Modifier.weight(1f), style = Type.Sm.medium)
                 if (!asks) Text("$part%", style = Type.Sm.tabular, color = Palette.Ink2)
             }
             if (!asks) ProgressBar(chat.shown.coerceAtLeast(0.03f))
+            if (!asks && chat.keeping) Text("ปิดแอปไปก่อนได้ กลับมาแล้วทำต่อให้", style = Type.Xs, color = Palette.Ink2)
         }
     }
 }

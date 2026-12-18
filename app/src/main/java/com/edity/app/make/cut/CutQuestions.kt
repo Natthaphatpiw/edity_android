@@ -19,6 +19,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.round
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,6 +34,7 @@ internal val Answer?.picks get() = (this as? Answer.Picks)?.ids.orEmpty()
 private val Answer?.first get() = picks.firstOrNull()
 
 /** what goes back to the AI */
+@Serializable
 class CutReply(val answers: JsonObject, val custom: Map<String, String> = emptyMap(), val note: String = "", val products: List<ConfirmProduct> = emptyList())
 
 /** What the AI asks before it cuts, and the answers so far. Every question starts on the recommended answer */

@@ -3,6 +3,7 @@ package com.edity.app.make.cut
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
+import java.time.Instant
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
  */
 internal object AiStage {
     @Serializable private class Queued(val id: String = "")
-    @Serializable private class Job(val status: String = "", val result: JsonElement? = null, val error: String? = null, val errorStatus: Double? = null)
+    @Serializable private class Job(val status: String = "", val createdAt: String? = null, val result: JsonElement? = null, val error: String? = null, val errorStatus: Double? = null)
 
     /** the queue took the job and nobody ever started it */
     private class NotPickedUp : Exception()
@@ -27,13 +28,53 @@ internal object AiStage {
     private const val PAUSE = 5 * 60_000L
     private var pausedUntil = 0L
 
-    suspend fun run(kind: String, body: JsonObject, run: String): JsonElement {
+    suspend fun run(kind: String, body: JsonObject, run: String): JsonElement = go(kind, body, run, kind, null)
+
+    /** One step of a request that can go on after the app was closed. [step] is its name within the request (MOBILE_API 5.5) */
+    suspend fun run(kind: String, body: JsonObject, log: AiRun, step: String = kind): JsonElement {
+        Ai.load()
+        log.check()
+        // an API that cannot resume does not know the names
+        if (Ai.status?.resume != true) return go(kind, body, log.id, kind, null)
+        return earlier(step, log, free = kind == "upload")?.result ?: go(kind, body, log.id, step, log)
+    }
+
+    class Earlier(val result: JsonElement, val at: Long)
+
+    /**
+     * The answer of a step that was started before the app was closed: waits for it while it is still being worked on. Null when there is
+     * none to be had and the step has to be done again; one that failed cost nothing. [free]: doing it again costs nothing either
+     */
+    suspend fun earlier(step: String, log: AiRun, free: Boolean, within: Long = Long.MAX_VALUE): Earlier? {
+        val id = log.job(step) ?: return null
+        val job = try {
+            Api.get<Job>("/v1/ai/jobs/$id")
+        } catch (e: ApiException) {
+            if (e.status != 404 && e.status < 500) throw e
+            if (e.status == 404 && !free) throw ApiException(410, "ผลงานนี้เก็บไว้ครบ 7 วันแล้ว", "expired")
+            return null
+        }
+        val at = job.createdAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: System.currentTimeMillis()
+        if (job.status == "failed" || System.currentTimeMillis() - at > within) return null
+        if (job.status == "done") return Earlier(job.result ?: JsonNull, at)
+        return try {
+            Earlier(answer(id, log), at)
+        } catch (_: NotPickedUp) {
+            pausedUntil = System.currentTimeMillis() + PAUSE
+            null
+        } catch (e: ApiException) {
+            if (e.status < 500) throw e
+            null
+        }
+    }
+
+    private suspend fun go(kind: String, body: JsonObject, run: String, step: String, log: AiRun?): JsonElement {
         val headers = mapOf("X-Edity-Run" to run)
         Ai.load()
         val s = Ai.status
         if (s != null && s.queue && System.currentTimeMillis() > pausedUntil && body.toString().toByteArray().size < s.queueMaxBytes - 1024) {
             val id = try {
-                Api.post<Queued>("/v1/ai/jobs", json("kind" to kind, "body" to body), headers = headers).id
+                Api.post<Queued>("/v1/ai/jobs", json("kind" to kind, "body" to body, "step" to log?.let { step }, "projectId" to log?.kept?.projectId), headers = headers).id
             } catch (e: ApiException) {
                 // 503: the queue is off; 413: too big for it. Both run directly
                 if (e.status != 503 && e.status != 413) throw e
@@ -41,15 +82,25 @@ internal object AiStage {
                 null
             }
             if (id != null) try {
-                return answer(id)
+                log?.started(step, id)
+                return answer(id, log)
             } catch (_: NotPickedUp) {
                 pausedUntil = System.currentTimeMillis() + PAUSE
             }
         }
-        return Api.post("/v1/ai/$kind", body, headers = headers, timeout = 300)
+        if (log == null) return Api.post("/v1/ai/$kind", body, headers = headers, timeout = 300)
+        log.started(step)
+        while (true) try {
+            return Api.post("/v1/ai/$kind", body, headers = headers + mapOf("X-Edity-Step" to step, "X-Edity-Project" to log.kept.projectId), timeout = 300)
+        } catch (e: ApiException) {
+            // asked for before the app was closed, and still being worked on
+            val other = e.id?.takeIf { e.code == "running" && it != log.job(step) } ?: throw e
+            log.started(step, other)
+            earlier(step, log, free = true)?.let { return it.result }
+        }
     }
 
-    private suspend fun answer(id: String): JsonElement {
+    private suspend fun answer(id: String, log: AiRun?): JsonElement {
         val started = System.currentTimeMillis()
         var wait = 800L
         var misses = 0
@@ -73,7 +124,7 @@ internal object AiStage {
                 if (waited > LIMIT) throw ApiException(504, "งาน AI ใช้เวลานานผิดปกติ ลองใหม่อีกครั้ง")
             }
         } catch (e: CancellationException) {
-            stop(id) // nobody waits for it any more
+            if (log?.dropped != false) stop(id) // nobody waits for it any more
             throw e
         }
     }
@@ -82,4 +133,4 @@ internal object AiStage {
 }
 
 /** ends the whole cut instead of going on with the plain one: a worse clip would hide the reason */
-internal val ApiException.stopsCut get() = needsSignIn || needsCredits || suspended || offline
+internal val ApiException.stopsCut get() = needsSignIn || needsCredits || suspended || offline || expired

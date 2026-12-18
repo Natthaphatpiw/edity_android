@@ -8,15 +8,30 @@ import kotlinx.serialization.json.JsonElement
 
 /** what every stage of one cut needs: the order, the project as it is now, and the way to the server */
 internal class CutContext(val order: CutOrder, val clips: List<MediaAsset>, preview: Boolean, var project: Project) {
-    /** one id for all AI calls of this clip: one line in the credit history */
-    val run = Ai.newRun()
+    /** the request being done, as the server knows it */
+    var run = AiRun(project.id)
+        private set
     val tier = if (preview) "balanced" else order.tier
     val ids = clips.map { it.id }
     var say: (CutStep) -> Unit = {}
 
-    fun step(stage: Stage, state: StepState, part: Float? = null) = say(CutStep(stage, state, part))
+    fun step(stage: Stage, state: StepState, part: Float? = null) {
+        say(CutStep(stage, state, part))
+        if (state == StepState.Done) run.changed()
+    }
 
-    suspend fun ai(stage: String, vararg body: Pair<String, Any?>): JsonElement = AiStage.run(stage, json(*body, "tier" to tier), run)
+    /** the next request starts: the steps of one are never taken for those of another */
+    fun begin(r: AiRun = AiRun(project.id)) {
+        if (r === run) return
+        r.changed = run.changed
+        run.changed = {}
+        run = r
+    }
+
+    suspend fun ai(stage: String, vararg body: Pair<String, Any?>, step: String = stage): JsonElement = AiStage.run(stage, json(*body, "tier" to tier), run, step)
+    suspend fun file(clip: MediaAsset) = AiFile.of(clip, run.id, run)
+    /** the answer of a step that was asked for before the app was closed: the clip it is about need not be sent again */
+    suspend fun before(step: String): JsonElement? = AiStage.earlier(step, run, free = false)?.result
 
     /** a project on its way out: numbers and names only, no pictures of the footage */
     val slim get() = project.copy(assets = project.assets.map { it.copy(thumbnail = null, gemini = null, url = if (it.source == "upload") "" else it.url) }).wire()

@@ -11,6 +11,7 @@ import com.edity.app.core.net.AppJson
 import com.edity.app.editor.ProjectCard
 import com.edity.app.editor.engine.ProjectJson
 import com.edity.app.editor.engine.length
+import com.edity.app.make.cut.HeldCuts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +39,8 @@ internal object ProjectShelf {
 
 internal class AccountProjects(val key: String) {
     val media = AccountMedia(key)
+    /** what น้อง Edity has not finished, kept beside the projects */
+    val held by lazy { HeldCuts(File(Core.context.filesDir, "drafts/$key/held")) }
     @Serializable private class Line(val id: String = "", val name: String = "", val changed: Long = 0, val seconds: Double = 0.0, val shape: String = "9:16", val cover: Long = 0)
 
     private val dir by lazy { File(Core.context.filesDir, "drafts/$key/projects").apply { mkdirs() } }
@@ -48,8 +51,8 @@ internal class AccountProjects(val key: String) {
 
     private var lines by mutableStateOf<List<Line>?>(null)
 
-    private fun held(): List<Line> = lines ?: readIndex().also { lines = it }
-    val cards: List<ProjectCard> get() = held().map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
+    private fun listed(): List<Line> = lines ?: readIndex().also { lines = it }
+    val cards: List<ProjectCard> get() = listed().map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
 
     private fun path(id: String, ext: String): File {
         require(id.isNotBlank() && id != "index" && !id.contains('/') && !id.contains('\\') && !id.contains('\u0000'))
@@ -89,7 +92,7 @@ internal class AccountProjects(val key: String) {
 
     suspend fun write(p: Project, cover: Bitmap? = null): String {
         // the list and the cover follow at once, the disk when it can
-        val old = held().find { it.id == p.id }
+        val old = listed().find { it.id == p.id }
         val now = System.currentTimeMillis()
         val line = Line(p.id, p.name, now, p.length, p.aspectRatio, if (cover != null) now else old?.cover ?: 0)
         withContext(Dispatchers.IO) {
@@ -98,7 +101,7 @@ internal class AccountProjects(val key: String) {
                 if (cover != null) coverFile(p.id).outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 82, it) }
             }
         }
-        setLines(listOf(line) + held().filter { it.id != p.id })
+        setLines(listOf(line) + listed().filter { it.id != p.id })
         return p.id
     }
 
@@ -110,15 +113,16 @@ internal class AccountProjects(val key: String) {
     /** a new picture for the list; the project itself stays as it is */
     suspend fun cover(id: String, picture: Bitmap) {
         withContext(Dispatchers.IO) { coverFile(id).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 82, it) } }
-        setLines(held().map { if (it.id == id) Line(it.id, it.name, it.changed, it.seconds, it.shape, System.currentTimeMillis()) else it })
+        setLines(listed().map { if (it.id == id) Line(it.id, it.name, it.changed, it.seconds, it.shape, System.currentTimeMillis()) else it })
     }
 
-    fun hasCover(id: String) = held().any { it.id == id && it.cover != 0L }
+    fun hasCover(id: String) = listed().any { it.id == id && it.cover != 0L }
 
     suspend fun copyCover(from: String, to: String): Bitmap? = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(coverFile(from).path) }
 
     suspend fun delete(id: String) {
-        setLines(held().filter { it.id != id })
+        setLines(listed().filter { it.id != id })
+        held.discard(id)
         withContext(Dispatchers.IO) {
             val mine = runCatching { ProjectJson.read(file(id).readText()).project.assets.map { it.id } }.getOrDefault(emptyList())
             file(id).delete()
@@ -128,10 +132,10 @@ internal class AccountProjects(val key: String) {
         }
     }
 
-    /** files of [ids] that no project uses */
+    /** files of [ids] that no project and no unfinished request uses */
     suspend fun dropUnused(ids: Collection<String>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
-        val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() }
+        val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() } + held.texts()
         ids.filter { id -> used.none { "\"$id\"" in it } }.forEach(media::delete)
     }
 }
