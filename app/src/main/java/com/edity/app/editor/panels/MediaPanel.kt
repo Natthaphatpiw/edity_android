@@ -67,7 +67,6 @@ internal fun MediaPanel(model: EditorModel, layer: Boolean) {
     var told by remember { mutableStateOf(false) }
     val files = model.project.assets.filter { it.source == "upload" && !(layer && it.isAudio) }
     val onMain = model.project.clipsOn(model.project.main.id).mapNotNullTo(HashSet()) { if (it.isVideo) it.assetId else null }
-    val findAgain = findAgain(model)
 
     ToolPanel(if (layer) "ซ้อนคลิป" else "คลิปของฉัน", model) {
         PanelHint(if (layer) "เลือกรูปหรือวิดีโอมาวางทับคลิปหลักตรงหัวอ่าน" else "วิดีโอ เสียง หรือรูป แนะนำแนวตั้ง 9:16 ไฟล์อยู่ในเครื่องคุณ")
@@ -79,7 +78,7 @@ internal fun MediaPanel(model: EditorModel, layer: Boolean) {
         if (told) Notice("บันทึกคำสั่งแล้ว พิมพ์บอกน้อง Edity ว่า “วางรูปที่สั่งไว้ให้หน่อย” แล้ว AI จะวางให้ตามที่บอก")
         PanelGrid(files, 104.dp, gap = 10.dp, rowGap = 14.dp) { a, mod ->
             val gone = a.id in model.missing
-            AssetTile(model, a, gone, canAsk = a.isImage || a.isVideo && a.id !in onMain, mod, onAsk = { asking = a.id }) { if (gone) findAgain(a) else { model.buzz(); if (layer) model.addLayer(a) else model.add(a) } }
+            AssetTile(model, a, gone, canAsk = a.isImage || a.isVideo && a.id !in onMain, mod, onAsk = { asking = a.id }) { if (gone) model.filling = true else { model.buzz(); if (layer) model.addLayer(a) else model.add(a) } }
         }
     }
     PlacingNote(files.find { it.id == asking }, { asking = null }) { id, words ->
@@ -92,7 +91,7 @@ internal fun MediaPanel(model: EditorModel, layer: Boolean) {
 @Composable
 private fun AssetTile(model: EditorModel, a: MediaAsset, gone: Boolean, canAsk: Boolean, modifier: Modifier, onAsk: () -> Unit, onAdd: () -> Unit) = Column(modifier) {
     Box(Modifier.fillMaxWidth().aspectRatio(1.2f)) {
-        Box(Modifier.fillMaxSize().clip(Corner.field).press(Corner.field, onClick = onAdd).clearAndSetSemantics { contentDescription = if (gone) "ไม่พบไฟล์ ${a.name} กดเพื่อเลือกไฟล์นี้อีกครั้ง" else "เพิ่ม ${a.name} ลงไทม์ไลน์" }) {
+        Box(Modifier.fillMaxSize().clip(Corner.field).press(Corner.field, onClick = onAdd).clearAndSetSemantics { contentDescription = if (gone) "ไม่พบไฟล์ ${a.name} กดเพื่อใส่ไฟล์นี้" else "เพิ่ม ${a.name} ลงไทม์ไลน์" }) {
             AssetFace(a, gone, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(30.dp).background(Palette.Ink, Corner.pill), contentAlignment = Alignment.Center) { Icon(if (gone) Glyph.Search else Glyph.Plus, size = 16.dp, tint = Color.White) }
         }

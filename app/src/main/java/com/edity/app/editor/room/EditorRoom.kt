@@ -72,6 +72,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
     val timeline = remember(model) { TimelineState() }
     val chat = retain("editor-chat", model) { EditorChat(it, model) }
     val maker = retain("editor-pictures", model) { PictureMaker(it, model) }
+    val filler = retain("editor-gaps", model) { GapFiller(it, model) }
     val dock = rememberScrollState()
     var full by rememberSaveable { mutableStateOf(false) }
     var told by rememberSaveable { mutableStateOf(false) }
@@ -90,6 +91,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
     LaunchedEffect(chat) { chat.goOn() }
     LaunchedEffect(maker, Session.user?.id) { maker.goOn() }
     SoundBreaks(model)
+    GapSheet(model, filler)
     KeepScreenOn(model.playing || chat.busy)
     WholeScreen(full)
     BackHandler(model.panel != EditorPanel.Timeline) { model.endGesture(); model.panel = EditorPanel.Timeline }
@@ -117,8 +119,8 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
                 Column(mod) {
                     Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (full) 0.dp else 12.dp, vertical = if (full) 0.dp else 4.dp)) {
                         Stage(model, stage, full, Modifier.fillMaxSize())
-                        if (!full) LostFiles(model, Modifier.align(Alignment.TopCenter))
                         if (!full && !tight) ChatCall(model, chat, exported, quiet = !stage.fits)
+                        if (!full) GapNote(model, Modifier.align(Alignment.TopCenter))
                     }
                     if (!tight) PlayerBar(model, full, { full = it })
                 }

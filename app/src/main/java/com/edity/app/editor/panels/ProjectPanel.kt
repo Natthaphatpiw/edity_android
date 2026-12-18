@@ -20,6 +20,11 @@ import com.edity.app.design.PairRow
 import com.edity.app.design.PillButton
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.RoundIconButton
+import com.edity.app.core.state.action
+import com.edity.app.editor.cloud.GuestNote
+import com.edity.app.editor.cloud.KeepingPart
+import com.edity.app.editor.cloud.ProjectSync
+import com.edity.app.editor.cloud.items
 import com.edity.app.editor.engine.TimeScale
 import com.edity.app.editor.engine.TimelineOps
 import com.edity.app.editor.engine.frameOf
@@ -32,6 +37,13 @@ import com.edity.app.editor.room.addMarker
 internal fun ProjectPanel(model: EditorModel) = ToolPanel("รายละเอียดโปรเจกต์", model) {
     val p = model.project
     var naming by rememberSaveable { mutableStateOf(false) }
+    model.shelf.items().find { it.id == p.id }?.let { c ->
+        val work = action("keep files")
+        PanelPart("การเก็บงาน") {
+            KeepingPart(model.shelf, c, work)
+            if (model.shelf.sync.state == ProjectSync.State.Off) GuestNote()
+        }
+    }
     PanelPart("ภาพรวม", action = "เปลี่ยนชื่อ", onAction = { naming = true }) {
         val (w, h) = frameOf(p.aspectRatio)
         PairRow("ชื่อ", p.name)
