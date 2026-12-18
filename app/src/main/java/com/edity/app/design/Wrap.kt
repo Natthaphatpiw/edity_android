@@ -1,6 +1,7 @@
 package com.edity.app.design
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -43,7 +44,7 @@ private data class WrapPolicy(val gap: Dp, val lineGap: Dp, val middle: Boolean)
             var y = 0
             lines.forEachIndexed { i, l ->
                 var x = 0
-                l.forEach { it.placeRelative(x, y + if (middle) (tall[i] - it.height) / 2 else 0); x += it.width + between }
+                l.forEach { it.placeRelative(x, y + if (middle) Alignment.CenterVertically.align(it.height, tall[i]) else 0); x += it.width + between }
                 y += tall[i] + lineGap.roundToPx()
             }
         }
