@@ -84,7 +84,7 @@ private fun PlanNow(s: EmployerPlanState) {
             if (until != null) Text(until, style = Type.Sm, color = Palette.N700)
         }
         Column(Modifier.padding(top = 8.dp)) {
-            Figure("AI Match เดือนนี้", if (endless) "${s.matchesThisMonth.toInt()} ครั้ง" else "${s.matchesThisMonth.toInt()} จาก ${now.aiMatchesPerMonth.toInt()} ครั้ง", if (endless) "ไม่จำกัดจำนวนครั้ง" else null)
+            Figure("AI Match เดือนนี้", if (endless) "${s.matchesThisMonth.toInt()} ครั้ง" else "${s.matchesThisMonth.coerceAtMost(now.aiMatchesPerMonth).toInt()} จาก ${now.aiMatchesPerMonth.toInt()} ครั้ง", if (endless) "ไม่จำกัดจำนวนครั้ง" else null)
             Hairline()
             Figure("ค่าจ้างที่จ่ายใน 30 วัน", baht(s.monthlySpendThb), if (free && s.proSavingsThb > 0 && pro != null) "${pro.name} จะลดค่าบริการได้ ${baht(s.proSavingsThb)}" else null)
         }

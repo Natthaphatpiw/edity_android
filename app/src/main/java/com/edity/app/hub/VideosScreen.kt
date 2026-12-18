@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -143,7 +144,7 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
         if (orderId != null) item("order") {
             EdityCard {
                 CardHead("กำลังส่งร่างให้งานที่รับไว้", sub = "เลือกคลิปที่จะส่งให้ผู้จ้างตรวจ")
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PillButton("ดูรายละเอียดงาน", { nav.open(MarketRoute.OrderRoom(orderId)) }, Modifier.weight(1f), kind = ButtonKind.Line)
                     PillButton("ยกเลิก", { nav.replace(HubRoute.Videos) }, Modifier.weight(1f), kind = ButtonKind.Line)
                 }
