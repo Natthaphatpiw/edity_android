@@ -51,9 +51,9 @@ class SafetyTest {
     }
 
     @Test fun everyKindAndReasonHasItsWords() {
-        assertEquals(listOf("user", "message", "job", "service", "review"), Labels.reportTargets.keys.toList())
+        assertEquals(listOf("user", "message", "job", "service", "review", "template", "style_pack"), Labels.reportTargets.keys.toList())
         assertEquals(listOf("scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other"), Labels.reportReasons.keys.toList())
-        assertEquals(listOf("รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว"), Labels.reportTargets.keys.map { Reportable(it, "x", "x").title })
+        assertEquals(listOf("รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว", "รายงานเทมเพลต", "รายงาน Style Pack"), Labels.reportTargets.keys.map { Reportable(it, "x", "x").title })
     }
 
     @Test fun theOtherSideIsTheOneToBlock() {

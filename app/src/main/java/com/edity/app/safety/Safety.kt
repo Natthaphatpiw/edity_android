@@ -30,6 +30,8 @@ data class Reportable(
             "job" -> "รายงานประกาศงาน"
             "service" -> "รายงานบริการ"
             "review" -> "รายงานรีวิว"
+            "template" -> "รายงานเทมเพลต"
+            "style_pack" -> "รายงาน Style Pack"
             else -> "รายงานผู้ใช้"
         }
 
