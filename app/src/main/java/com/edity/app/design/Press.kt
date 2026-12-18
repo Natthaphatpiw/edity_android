@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -21,8 +24,8 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlinx.coroutines.launch
 
 /**
  * What a touch looks like: ink spreads from the finger and fades, kept inside the control's shape.
@@ -99,5 +102,11 @@ fun Modifier.pressRow(enabled: Boolean = true, label: String? = null, role: Role
         val p = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
         layout(constraints.maxWidth, p.height) { p.place(-out, 0) }
     }.press(Corner.field, enabled, label, role, onClick = onClick).padding(horizontal = RowInk)
+
+/** the row of a list whose page stands beside the list: white under it, as far as the ink of a [pressRow] goes */
+internal fun Modifier.chosenRow(): Modifier = drawBehind {
+    val out = RowInk.toPx()
+    drawRoundRect(Palette.Card, Offset(-out, 0f), Size(size.width + 2 * out, size.height), CornerRadius(16.dp.toPx()))
+}
 
 internal val RowInk = 10.dp

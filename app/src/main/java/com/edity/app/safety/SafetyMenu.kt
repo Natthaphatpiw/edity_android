@@ -52,7 +52,7 @@ fun SafetyMenu(what: Reportable, label: String, person: OtherPerson?, modifier: 
 /** the dots end where the words of the card end: their room to press reaches past the edge */
 internal fun Modifier.pastEdge() = layout { m, c ->
     val p = m.measure(c)
-    layout(p.width - 12.dp.roundToPx(), p.height) { p.place(0, 0) }
+    layout((p.width - 12.dp.roundToPx()).coerceAtLeast(0), p.height) { p.place(0, 0) }
 }
 
 @Composable

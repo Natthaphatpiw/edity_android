@@ -75,7 +75,7 @@ internal fun TabBar(nav: Nav, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     AnimatedVisibility(
-        nav.top.depth == 0 && nav.barHides == 0 && !typing,
+        nav.front.depth == 0 && nav.barHides == 0 && !typing,
         modifier,
         enter = fadeIn(Motion.normal()) + slideInVertically(Motion.normal()) { it / 2 },
         exit = fadeOut(Motion.quick()) + slideOutVertically(Motion.normal()) { it / 2 },

@@ -61,9 +61,9 @@ internal val RailSpace = 104.dp
 
 /** The same five tabs as [TabBar], down the left edge of a wide window. It covers nothing, so it stays while somebody types */
 @Composable
-internal fun TabRail(nav: Nav, wide: Boolean, modifier: Modifier = Modifier) {
-    if (wide) AnimatedVisibility(
-        nav.top.depth == 0 && nav.barHides == 0,
+internal fun TabRail(nav: Nav, modifier: Modifier = Modifier) {
+    if (nav.wide) AnimatedVisibility(
+        nav.front.depth == 0 && nav.barHides == 0,
         // read before the page it belongs to
         modifier.semantics { isTraversalGroup = true; traversalIndex = -2f },
         enter = fadeIn(Motion.normal()) + slideInHorizontally(Motion.normal()) { -it / 2 },

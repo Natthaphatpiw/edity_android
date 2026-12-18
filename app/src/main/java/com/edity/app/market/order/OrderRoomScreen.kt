@@ -42,6 +42,7 @@ import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.Glyph
 import com.edity.app.design.Heading
+import com.edity.app.design.LocalPageFrame
 import com.edity.app.design.Motion
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
@@ -81,7 +82,9 @@ import kotlinx.coroutines.delay
 fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
     val desk = retain("order room", Session.user?.id) { OrderDesk(route.id, it) }
     val d = desk.d
-    if (d == null) return Page("ออเดอร์", onRefresh = desk.room::refresh) { loaded(desk.room, skeleton = { ChatBones() }) {} }
+    // beside the list of chats there is nowhere to go back to
+    val back = LocalPageFrame.current.onBack
+    if (d == null) return Page(if (back == null) "" else "ออเดอร์", onRefresh = desk.room::refresh) { loaded(desk.room, skeleton = { ChatBones() }) {} }
 
     fees()
     val version = Changes["orders"]
@@ -120,7 +123,7 @@ private fun OrderHead(d: OrderView, details: Boolean, both: Boolean, onDetails: 
     val nav = LocalNav.current
     val o = d.order
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton("กลับ", { nav.back() }, glyph = Glyph.Back)
+        LocalPageFrame.current.onBack?.let { RoundIconButton("กลับ", it, glyph = Glyph.Back) }
         val who = d.creator.takeIf { d.isBuyer }
         Column(
             Modifier.weight(1f).then(if (who == null) Modifier else Modifier.press(Corner.field, label = "เปิดโปรไฟล์ครีเอเตอร์") { nav.open(MarketRoute.CreatorDetail(who.handle)) }).heightIn(min = 48.dp).padding(horizontal = 4.dp),

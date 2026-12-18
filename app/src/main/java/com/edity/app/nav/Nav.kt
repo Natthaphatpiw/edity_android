@@ -22,6 +22,13 @@ data class Entry(val id: Long, val route: Route, val tab: Tab, val depth: Int)
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("no Nav here") }
 
+/** the chat a stack has beside its list of chats, in a [wide] window */
+internal fun roomOf(stack: List<Entry>, wide: Boolean) = stack.getOrNull(1)?.takeIf { wide && stack[0].route == MarketRoute.Chats && it.route is MarketRoute.OrderRoom }
+
+/** the screen of [stack] that fills the window, and what lies under it */
+internal fun frontOf(stack: List<Entry>, wide: Boolean) = if (stack.size == 2 && roomOf(stack, wide) != null) stack[0] else stack.last()
+internal fun behindOf(stack: List<Entry>, wide: Boolean) = if (frontOf(stack, wide) === stack[0]) null else frontOf(stack.dropLast(1), wide)
+
 /**
  * Where the person is: one stack of screens per tab, and the tab in front. Screens get it from [LocalNav]:
  *
@@ -52,18 +59,25 @@ class Nav(saved: String? = null) {
         private set
     internal var barHides by mutableIntStateOf(0)
 
+    /** The window has room for the list of chats and a chat beside it. The shell sets it before anything is drawn */
+    var wide by mutableStateOf(false)
+        internal set
+
     val tab get() = state.tab
-    val top get() = state.stacks.getValue(state.tab).last()
+    private val stack get() = state.stacks.getValue(state.tab)
+    /** the screen that was opened last */
+    val top get() = stack.last()
+    /** the screen that fills the window: [top], or the list of chats it stands beside */
+    val front get() = frontOf(stack, wide)
+    /** the chat beside the list of chats; null where there is no room for both, and while none is chosen */
+    val room get() = roomOf(state.stacks.getValue(Tab.Chat), wide)
     /** what the back gesture uncovers; null when it leaves the app */
-    val behind: Entry? get() {
-        val stack = state.stacks.getValue(state.tab)
-        return if (stack.size > 1) stack[stack.size - 2] else if (tab != Tab.Home) state.stacks.getValue(Tab.Home).last() else null
-    }
+    val behind: Entry? get() = behindOf(stack, wide) ?: if (tab != Tab.Home) state.stacks.getValue(Tab.Home).last() else null
 
     /** Opens a screen on top of this one. The first screen of a tab opens in its tab. One that needs an account asks for it first */
     fun open(route: Route) {
         if (route is NeedsAccount && !Session.signedIn) return withAccount(null) { open(route) }
-        val place = Tab.of(route) ?: return push(tab, route)
+        val place = Tab.of(route) ?: return push(route)
         val stack = state.stacks.getValue(place)
         // a plain address goes back to the tab as it was left; one with settings starts it anew
         val root = if (route == place.root || stack.first().route == route) stack.first() else Entry(state.next, route, place, 0)
@@ -88,6 +102,9 @@ class Nav(saved: String? = null) {
         return true
     }
 
+    /** The back gesture. The list of chats and the chat beside it are one page: both are left, and both are there on return */
+    internal fun leave() { if (front.depth == 0 && tab != Tab.Home) state = state.copy(tab = Tab.Home) else back() }
+
     /** back to the last open screen that fits, e.g. `nav.backTo { it is HubRoute.Videos }`; to the tab's first one if none does */
     fun backTo(fits: (Route) -> Boolean) {
         val stack = state.stacks.getValue(tab)
@@ -98,7 +115,7 @@ class Nav(saved: String? = null) {
     /** a tap on the bar: goes to the tab as it was left; the tab that is open goes to its first screen */
     fun openTab(next: Tab) {
         if (next != tab) { state = state.copy(tab = next); return }
-        if (top.depth == 0) homeTaps++ else backTo { false }
+        if (front.depth == 0) homeTaps++ else backTo { false }
     }
 
     /** false when the address is not one of ours */
@@ -196,10 +213,12 @@ class Nav(saved: String? = null) {
 
     internal fun close() = stores.values.forEach(ScreenStore::close)
 
-    private fun push(on: Tab, route: Route) {
-        val stack = state.stacks.getValue(on)
-        if (stack.last().route == route) return // a double tap
-        state = state.copy(stacks = state.stacks + (on to stack + Entry(state.next, route, on, stack.size)), next = state.next + 1)
+    internal fun push(route: Route) {
+        val open = state.stacks.getValue(tab)
+        if (open.last().route == route) return // a double tap
+        // another chat takes the place of the one beside the list
+        val stack = if (route is MarketRoute.OrderRoom && open.size == 2 && roomOf(open, wide) != null) open.take(1) else open
+        state = state.copy(stacks = state.stacks + (tab to stack + Entry(state.next, route, tab, stack.size)), next = state.next + 1)
     }
 
     private fun fresh(next: Long) = State(Tab.Home, Tab.entries.associateWith { listOf(Entry(next + it.ordinal, it.root, it, 0)) }, next + Tab.entries.size)

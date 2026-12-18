@@ -66,10 +66,11 @@ fun App(nav: Nav, back: OnBackPressedDispatcher) = EdityTheme {
         KeepFresh(nav)
         if (AppConfig.now.update == "required") return@CompositionLocalProvider UpdateScreen()
         val wide = windowWidthDp >= WIDE
+        remember(wide) { nav.wide = wide }
         OverlayHost {
             Box(Modifier.fillMaxSize()) {
-                TabRail(nav, wide, Modifier.align(Alignment.CenterStart).zIndex(1f))
-                NavHost(nav) { Screen(it, nav, wide) }
+                TabRail(nav, Modifier.align(Alignment.CenterStart).zIndex(1f))
+                NavHost(nav) { Screen(it, nav) }
                 if (nav.top.route !is StartRoute) OfflineNotice(Modifier.align(Alignment.BottomCenter))
                 if (!wide) TabBar(nav, Modifier.align(Alignment.BottomCenter))
             }
@@ -80,9 +81,12 @@ fun App(nav: Nav, back: OnBackPressedDispatcher) = EdityTheme {
 }
 
 @Composable
-private fun Screen(entry: Entry, nav: Nav, wide: Boolean) {
-    val frame = remember(entry.id, wide) {
+private fun Screen(entry: Entry, nav: Nav) {
+    val wide = nav.wide
+    val beside = entry == nav.room
+    val frame = remember(entry.id, wide, beside) {
         when {
+            beside -> PageFrame()
             entry.depth > 0 -> PageFrame(onBack = { nav.back() })
             wide -> PageFrame(beside = RailSpace)
             else -> PageFrame(below = TabBarSpace)

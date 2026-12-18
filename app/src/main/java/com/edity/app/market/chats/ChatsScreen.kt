@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ import com.edity.app.design.Space
 import com.edity.app.design.Tag
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.chosenRow
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.moreRows
@@ -74,9 +76,9 @@ import com.edity.app.nav.Nav
 import com.edity.app.nav.ToTopOnTap
 import com.edity.app.safety.chats
 import com.edity.app.safety.withoutChat
-import kotlinx.coroutines.CoroutineScope
 import java.util.Locale
 import kotlin.math.max
+import kotlinx.coroutines.CoroutineScope
 
 private enum class Side(val state: String? = null, val side: String? = null) { All, Waiting(state = "waiting"), Take(side = "creator"), Hire(side = "buyer") }
 
@@ -121,13 +123,16 @@ fun ChatsScreen() {
     KeepFresh(orders, "orders")
     // back from an order or from another tab: somebody may have written
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!orders.loading) orders.reload() }
+    // the chat that is open beside the list
+    val open = (nav.room?.route as? MarketRoute.OrderRoom)?.id
+    LaunchedEffect(open) { if (open != null && !orders.loading) orders.reload() }
     Page("แชท", state = list, gap = 0.dp, onRefresh = { Waiting.refresh(now = true); orders.refresh() }) {
         if (Session.creator != null) item(key = "invites") { Invites { nav.open(HubRoute.Deals) } }
-        loaded(orders, skeleton = { SkeletonRows(5, Modifier.padding(top = 12.dp), height = 84.dp) }) { chatRows(chats, side, { side = it }, nav) }
+        loaded(orders, skeleton = { SkeletonRows(5, Modifier.padding(top = 12.dp), height = 84.dp) }) { chatRows(chats, open, side, { side = it }, nav) }
     }
 }
 
-private fun LazyListScope.chatRows(chats: ChatList, side: Side, onSide: (Side) -> Unit, nav: Nav) {
+private fun LazyListScope.chatRows(chats: ChatList, open: String?, side: Side, onSide: (Side) -> Unit, nav: Nav) {
     val c = chats.counts
     if (c.buying + c.selling == 0.0) {
         item {
@@ -154,11 +159,11 @@ private fun LazyListScope.chatRows(chats: ChatList, side: Side, onSide: (Side) -
     if (shown.isEmpty() && silent.isEmpty()) item(key = "none") { EmptyState(if (side == Side.Waiting) "ไม่มีงานที่รอคุณ" else "ยังไม่มีงานในส่วนนี้", icon = DuoIcon.Chat, action = "ดูทั้งหมด", onAction = { onSide(Side.All) }) }
     // the server sends what is over after the rest, and closed chats after that
     val (over, live) = shown.partition { it.next.done }
-    itemsIndexed(live, key = { _, it -> it.order.id }) { i, l -> ChatRow(l, first = i == 0) { nav.open(MarketRoute.OrderRoom(l.order.id)) } }
+    itemsIndexed(live, key = { _, it -> it.order.id }) { i, l -> ChatRow(l, first = i == 0, l.order.id == open) { nav.open(MarketRoute.OrderRoom(l.order.id)) } }
     if (over.isNotEmpty()) item(key = "over") { SectionHead("จบแล้ว", Modifier.padding(top = if (live.isEmpty()) 0.dp else 10.dp)) }
-    itemsIndexed(over, key = { _, it -> it.order.id }) { i, l -> ChatRow(l, first = i == 0) { nav.open(MarketRoute.OrderRoom(l.order.id)) } }
+    itemsIndexed(over, key = { _, it -> it.order.id }) { i, l -> ChatRow(l, first = i == 0, l.order.id == open) { nav.open(MarketRoute.OrderRoom(l.order.id)) } }
     if (silent.isNotEmpty()) item(key = "silent") { SectionHead("งานที่แชตปิดอยู่", Modifier.padding(top = if (shown.isEmpty()) 0.dp else 10.dp)) }
-    itemsIndexed(silent, key = { _, it -> it.id }) { i, o -> ChatRow(ChatLine(o), first = i == 0) { nav.open(MarketRoute.OrderRoom(o.id)) } }
+    itemsIndexed(silent, key = { _, it -> it.id }) { i, o -> ChatRow(ChatLine(o), first = i == 0, o.id == open) { nav.open(MarketRoute.OrderRoom(o.id)) } }
     moreRows(chats.rows)
 }
 
@@ -184,15 +189,15 @@ private val Order.lastAt get() = listOfNotNull(events.lastOrNull()?.at, messages
 
 /** who, about what, whose move it is, and how long ago something happened */
 @Composable
-private fun ChatRow(l: ChatLine, first: Boolean, onClick: () -> Unit) {
+private fun ChatRow(l: ChatLine, first: Boolean, open: Boolean, onClick: () -> Unit) {
     val o = l.order
     val unread = l.unread
     val more = unread >= ChatReads.InList
     val loud = l.next.mine || unread > 0
     if (!first) Hairline(Modifier.padding(start = 70.dp))
     Row(
-        Modifier.fillMaxWidth().pressRow(onClick = onClick)
-            .semantics(mergeDescendants = true) { stateDescription = listOfNotNull(if (unread > 0) "ข้อความใหม่ $unread${if (more) " ขึ้นไป" else ""}" else null, if (l.next.mine) "รอคุณ" else null).joinToString(", ") }
+        Modifier.fillMaxWidth().then(if (open) Modifier.chosenRow() else Modifier).pressRow(onClick = onClick)
+            .semantics(mergeDescendants = true) { if (open) selected = true; stateDescription = listOfNotNull(if (unread > 0) "ข้อความใหม่ $unread${if (more) " ขึ้นไป" else ""}" else null, if (l.next.mine) "รอคุณ" else null).joinToString(", ") }
             .padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
