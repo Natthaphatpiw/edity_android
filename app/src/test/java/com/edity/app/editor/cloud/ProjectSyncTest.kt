@@ -571,14 +571,14 @@ class ProjectSyncTest {
         a.shelf.write(project("สอง"))
         a.round()
         a.shelf.lines.forEach { l -> a.edit(l.id) { it.copy(name = it.name + " แก้แล้ว") } }
-        val before = a.shelf.lines
+        val before = a.shelf.lines.toSet() // both may be changed in the same millisecond, and then either comes first
         server.calls.clear()
         a.line.meanwhile = { a.line.meanwhile = { throw com.edity.app.core.net.ApiException(409, "มีอีกบัญชีเข้าสู่ระบบแล้ว", "account") } }
         a.round()
         // the list, the save that was refused, and nothing after it
         assertEquals(2, server.calls.size)
         assertEquals(setOf("หนึ่ง", "สอง"), server.names().toSet())
-        assertEquals(before, a.shelf.lines.map { it.copy(saveId = null) })
+        assertEquals(before, a.shelf.lines.map { it.copy(saveId = null) }.toSet())
         assertEquals(ProjectSync.State.Offline, a.shelf.sync.state)
     }
 
