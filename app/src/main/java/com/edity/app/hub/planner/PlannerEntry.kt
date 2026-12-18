@@ -90,6 +90,11 @@ val PlannerItem.workLate get() = kind != PlannerKinds.INCOME && status != Planne
 val PlannerItem.payLate get() = hasMoney && pay == PayStatuss.WAITING && day.let { it != null && it < Day.today }
 val PlannerItem.done get() = (kind == PlannerKinds.INCOME || status == PlannerStatuss.POSTED) && pay != PayStatuss.WAITING
 
+/** the clip is not out yet. Income has no work in it */
+internal val PlannerItem.workLeft get() = kind != PlannerKinds.INCOME && status != PlannerStatuss.POSTED
+/** what finishing the next thing is called: the work comes first, then its money. Nothing when all is done */
+internal val PlannerItem.finishing get() = if (done) null else if (workLeft) "เสร็จ" else "ได้รับเงิน"
+
 /** where a deal stands; one that was never placed is read from its work and its money */
 val PlannerItem.stage: CrmStage
     get() = crmStage ?: when {

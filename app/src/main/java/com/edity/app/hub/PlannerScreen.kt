@@ -148,7 +148,7 @@ fun PlannerScreen(route: HubRoute.Planner) = WithEntries {
             if (samples.isNotEmpty()) item("samples") {
                 Column(Modifier.padding(horizontal = 4.dp)) {
                     Text("มีรายการตัวอย่าง ${samples.size} รายการ และตัวเลขด้านบนนับรวมอยู่ด้วย", style = Type.Sm, color = Palette.Ink2)
-                    LinkButton("ลบตัวอย่างออก", { samples.forEach { PlannerStore.remove(it.id) } }, Modifier.offset(x = (-8).dp))
+                    LinkButton("ลบตัวอย่างออก", { PlannerStore.remove(nav, samples.map { it.id }) }, Modifier.offset(x = (-8).dp))
                 }
             }
             item("upcoming") { PlannerUpcoming(d) }

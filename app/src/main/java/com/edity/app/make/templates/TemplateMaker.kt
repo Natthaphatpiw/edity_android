@@ -19,11 +19,12 @@ import com.edity.app.make.cut.read
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.cut.wire
 import com.edity.app.make.cut.words
-import java.io.File
+import com.edity.app.nav.Nav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import java.io.File
 
 /** A template being made from a sentence. One for the app: what the AI drew up stays when the screen is left or the app is closed */
 internal object TemplateMaker {
@@ -84,15 +85,7 @@ internal object TemplateMaker {
             if (home != null && home != ToolShelf.folder("guest")) empty()
             home = now
             val m = ToolShelf.read(MADE, Made.serializer(), now)
-            if (m != null && home == now && spec == null && !tool.busy) {
-                idea = m.idea
-                aspect = m.aspect
-                seconds = m.seconds
-                show(m.spec)
-                title = m.title
-                about = m.about
-                premium = m.premium
-            }
+            if (m != null && home == now && spec == null && !tool.busy) put(m)
         }
         if (tool.open()) tool.ask?.let { a ->
             if (a.base != null) { if (tweak.isEmpty()) tweak = a.words } else if (idea.isEmpty()) {
@@ -105,7 +98,19 @@ internal object TemplateMaker {
     }
 
     /** the layout as it is now stays on this phone */
-    fun keep() { ToolShelf.write(MADE, Made.serializer(), Made(spec ?: return, idea, aspect, seconds, title, about, premium), home ?: return) }
+    fun keep() { ToolShelf.write(MADE, Made.serializer(), made() ?: return, home ?: return) }
+
+    private fun made() = spec?.let { Made(it, idea, aspect, seconds, title, about, premium) }
+
+    private fun put(m: Made) {
+        idea = m.idea
+        aspect = m.aspect
+        seconds = m.seconds
+        show(m.spec)
+        title = m.title
+        about = m.about
+        premium = m.premium
+    }
 
     /** from the idea, or the layout that is here with a wish */
     fun make(again: Boolean = false) {
@@ -149,7 +154,16 @@ internal object TemplateMaker {
         return try { work(s) } catch (e: ApiException) { error = e; null } finally { doing = null }
     }
 
-    fun clear() {
+    /** takes the layout away. It can come back for a moment; only then its file goes too */
+    fun clear(nav: Nav) {
+        val was = made() ?: return
+        val place = home
+        val wish = tweak
+        empty()
+        nav.offerUndo("ล้างเทมเพลตแล้ว", { if (spec == null) { put(was); tweak = wish } }) { if (spec == null && place != null) ToolShelf.drop(MADE, place) }
+    }
+
+    private fun clear() {
         home?.let { ToolShelf.drop(MADE, it) }
         empty()
     }

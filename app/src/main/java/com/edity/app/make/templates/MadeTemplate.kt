@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -22,7 +20,6 @@ import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.TemplateSlot
 import com.edity.app.core.generated.TemplateSpec
 import com.edity.app.core.session.Session
-import com.edity.app.design.AskDialog
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
@@ -52,15 +49,14 @@ import kotlin.math.roundToInt
 @Composable
 internal fun MadeTemplate(spec: TemplateSpec, onChange: () -> Unit) = EdityCard {
     val maker = TemplateMaker
-    var clearing by rememberSaveable { mutableStateOf(false) }
-    AskDialog(clearing, { clearing = false }, "ล้างเทมเพลตนี้ไหม", "ล้างเทมเพลตนี้", { clearing = false; maker.clear() }, kind = ButtonKind.Danger, cancel = "เก็บไว้")
+    val nav = LocalNav.current
     Column(Modifier.alpha(if (maker.busy == TemplateMaker.Busy.Making) 0.5f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Heading("${spec.slots.size} ช่อง ${spec.seconds.roundToInt()} วินาที")
                 Facts("หมวด${Labels.templateCategories[spec.category].orEmpty()}", spec.song, "โทน${spec.look}", modifier = Modifier.padding(top = 4.dp))
             }
-            LinkButton("ล้าง", { clearing = true }, enabled = maker.busy == null)
+            LinkButton("ล้าง", { maker.clear(nav) }, enabled = maker.busy == null)
         }
         SideScroll {
             itemsIndexed(spec.slots) { i, s ->

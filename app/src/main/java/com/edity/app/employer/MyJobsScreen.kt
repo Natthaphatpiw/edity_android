@@ -45,6 +45,8 @@ import com.edity.app.design.PillButton
 import com.edity.app.design.RoundIconButton
 import com.edity.app.design.SkeletonRows
 import com.edity.app.design.Space
+import com.edity.app.design.SwipeAction
+import com.edity.app.design.SwipeRow
 import com.edity.app.design.Tag
 import com.edity.app.design.TagTone
 import com.edity.app.design.Text
@@ -134,7 +136,7 @@ private fun OpenPost(job: JobPost, boost: PaymentCatalogAddon?) {
     val close = action("close ${job.id}")
     var closing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.fillMaxWidth().pressRow { nav.open(MarketRoute.JobDetail(job.id)) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SwipeRow(listOf(SwipeAction("ปิดรับ", Glyph.Close, label = "ปิดรับข้อเสนอ") { closing = true })) { offers -> Column(offers.fillMaxWidth().pressRow { nav.open(MarketRoute.JobDetail(job.id)) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(job.title, style = Type.Base.medium)
             Facts(Labels.marketCategories[job.category], Labels.jobGoal[job.goal], "งบ ${job.pay}", if (job.due.isEmpty()) null else "ส่งงานภายใน ${thDate(job.due)}")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,7 +144,7 @@ private fun OpenPost(job: JobPost, boost: PaymentCatalogAddon?) {
                 if (promoted) Tag("โปรโมต")
                 if (job.isRush) Tag("งานด่วน", tone = TagTone.Warn)
             }
-        }
+        } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton(if (n > 0) "ดูข้อเสนอ" else "ดูประกาศ", { nav.open(MarketRoute.JobDetail(job.id)) }, kind = ButtonKind.Line)
             PillButton("ปิดรับ", { closing = true }, kind = ButtonKind.Line)

@@ -9,7 +9,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import com.edity.app.core.state.LocalScreenStore
 import com.edity.app.core.state.action
 import com.edity.app.core.state.retain
 import com.edity.app.core.upload.text
-import com.edity.app.design.AskDialog
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.DuoIcon
@@ -64,7 +62,6 @@ fun PlannerItemScreen(route: HubRoute.PlannerItem) {
 @Composable
 private fun KeptItem(id: String, item: PlannerItem?) {
     val nav = LocalNav.current
-    var deleting by rememberSaveable { mutableStateOf(false) }
     val box = retain("draft") { DraftBox() }
     if (item != null && box.draft == null) box.draft = PlannerDraft(retainedScope(), item)
     val draft = box.draft
@@ -81,9 +78,8 @@ private fun KeptItem(id: String, item: PlannerItem?) {
         if (draft.saving == PlannerDraft.Saving.Failed) Notice("ที่แก้ล่าสุดยังไม่ได้บันทึก (${draft.trouble})", tone = NoticeTone.Bad, action = "ลองอีกครั้ง", onAction = draft::retry)
         if (draft.isWork) ScriptCard(item) { draft.flush(); nav.open(HubRoute.PlannerScript(id)) }
         PlannerFields(draft, item)
-        PillButton("ลบรายการนี้", { deleting = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
+        PillButton("ลบรายการนี้", { draft.forget(); nav.back(); PlannerStore.remove(nav, listOf(id)) }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
     }
-    AskDialog(deleting, { deleting = false }, "ลบ “${item.title}” เลยไหม", "ลบเลย", { draft.forget(); nav.back(); PlannerStore.remove(id) }, text = "ลบแล้วกู้คืนไม่ได้", kind = ButtonKind.Delete, cancel = "ไม่ลบ")
     // the script page moves an idea one step on
     LaunchedEffect(item.status) { if (draft.saving != PlannerDraft.Saving.Busy && draft.f.status != item.status) draft.moved(item.status) }
 }

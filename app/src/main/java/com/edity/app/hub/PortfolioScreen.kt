@@ -54,6 +54,7 @@ import com.edity.app.design.SkeletonRows
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
+import com.edity.app.design.Undo
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.hub.deals.message
@@ -79,7 +80,9 @@ private data class ClipOnly(val video: CreatorVideo)
 fun PortfolioScreen(route: HubRoute.Portfolio) {
     val nav = LocalNav.current
     val profile = resource("profile", on = "profile") { Api.get<HubProfile>("/v1/hub/profile") }
-    val items = profile.data?.creator?.portfolio.orEmpty()
+    /** off the list, and not yet at the server: it may still come back */
+    var leaving by remember { mutableStateOf<PortfolioItem?>(null) }
+    val items = profile.data?.creator?.portfolio.orEmpty() - setOfNotNull(leaving)
     var draft by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(PortfolioDraft()) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var given by rememberSaveable { mutableStateOf(false) }
@@ -94,7 +97,21 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
     fun put(next: List<PortfolioItem>) {
         val old = profile.data ?: return
         profile.data = old.copy(creator = old.creator?.copy(portfolio = next))
+        // the new list goes without the piece that was taken off, so that cannot come back any more
+        Undo.settle()
         keep.run { try { save(next) } catch (e: ApiException) { profile.data = old; throw e } }
+    }
+    fun drop(piece: PortfolioItem) {
+        // the one before it goes first
+        Undo.settle()
+        leaving = piece
+        nav.offerUndo("เอาออกจากโปรไฟล์แล้ว", { leaving = null }) {
+            val old = profile.data ?: return@offerUndo
+            val rest = old.creator?.portfolio.orEmpty() - piece
+            profile.data = old.copy(creator = old.creator?.copy(portfolio = rest))
+            leaving = null
+            try { save(rest) } catch (e: ApiException) { profile.data = old; Toasts.show("เอาออกไม่สำเร็จ จึงใส่กลับให้แล้ว (${e.message})") }
+        }
     }
     fun move(i: Int, to: Int) = put(items.toMutableList().apply { add(to, removeAt(i)) })
 
@@ -128,7 +145,7 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
                             PieceRow(it, buildList {
                                 if (i > 0) { add(MenuItem("ย้ายไปบนสุด", glyph = Glyph.Up) { move(i, 0) }); add(MenuItem("เลื่อนขึ้น", glyph = Glyph.Up) { move(i, i - 1) }) }
                                 if (i < items.lastIndex) add(MenuItem("เลื่อนลง", glyph = Glyph.Down) { move(i, i + 1) })
-                                add(MenuItem("เอาออกจากโปรไฟล์", glyph = Glyph.Trash, danger = true) { put(items - it) })
+                                add(MenuItem("เอาออกจากโปรไฟล์", glyph = Glyph.Trash, danger = true) { drop(it) })
                             }, enabled = !keep.busy)
                         }
                     }

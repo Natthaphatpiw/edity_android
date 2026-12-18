@@ -43,6 +43,8 @@ import com.edity.app.design.Icon
 import com.edity.app.design.InkPress
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
+import com.edity.app.design.SwipeAction
+import com.edity.app.design.SwipeRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
@@ -67,8 +69,8 @@ fun EntryTile(entry: PlannerEntry, modifier: Modifier = Modifier) {
 fun EntryRow(entry: PlannerEntry, modifier: Modifier = Modifier, showDate: Boolean = false, explainLate: Boolean = false) {
     val open = LocalEntryOpener.current
     val new = entry.item?.isNew == true
-    Row(
-        modifier.fillMaxWidth().alpha(if (new) 0.6f else 1f).pressEntry(entry, open, enabled = !new).heightIn(min = 60.dp).padding(vertical = 10.dp),
+    SwipeRow(open.swipes(entry), modifier) { offers -> Row(
+        offers.fillMaxWidth().alpha(if (new) 0.6f else 1f).pressEntry(entry, open, enabled = !new).heightIn(min = 60.dp).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         EntryTile(entry)
@@ -90,11 +92,14 @@ fun EntryRow(entry: PlannerEntry, modifier: Modifier = Modifier, showDate: Boole
             NumberText(baht(entry.amount))
             Text(Labels.payStatus.getValue(if (entry.paid) "paid" else "waiting"), style = Type.Sm, color = if (entry.paid) Palette.Good else if (entry.late) Palette.Bad else Palette.Ink2)
         } else PlatformMarks(entry.item?.platforms.orEmpty(), Modifier.padding(top = 4.dp))
-    }
+    } }
 }
 
-/** opens an entry, the item's form or the order's room, and shows what a long press offers */
-class EntryOpener(val open: (PlannerEntry) -> Unit, val more: (PlannerItem) -> Unit)
+/** Opens an entry, the item's form or the order's room, and shows what a long press offers. [behind]: what stands behind its row */
+class EntryOpener(val open: (PlannerEntry) -> Unit, val more: (PlannerItem) -> Unit, private val behind: (PlannerItem) -> List<SwipeAction> = { emptyList() }) {
+    /** nothing behind an order, which has its own room, nor behind what is still being added */
+    fun swipes(e: PlannerEntry) = e.item?.takeIf { !it.isNew }?.let(behind).orEmpty()
+}
 
 val LocalEntryOpener = staticCompositionLocalOf<EntryOpener> { error("no EntryOpener here") }
 
@@ -121,7 +126,12 @@ fun WithEntries(content: @Composable () -> Unit) {
     val nav = LocalNav.current
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     val opener = remember(nav) {
-        EntryOpener({ e -> if (e.order != null) nav.open(MarketRoute.OrderRoom(e.order.id)) else nav.open(HubRoute.PlannerItem(e.id)) }, { more = it.id })
+        EntryOpener({ e -> if (e.order != null) nav.open(MarketRoute.OrderRoom(e.order.id)) else nav.open(HubRoute.PlannerItem(e.id)) }, { more = it.id }) { i ->
+            listOfNotNull(
+                i.finishing?.let { SwipeAction("${it}แล้ว", Glyph.Check) { PlannerStore.finish(nav, i) } },
+                SwipeAction("ลบ", Glyph.Trash, label = "ลบรายการนี้", danger = true) { PlannerStore.remove(nav, listOf(i.id)) },
+            )
+        }
     }
     CompositionLocalProvider(LocalEntryOpener provides opener, content = content)
     EntrySheet(more) { more = null }

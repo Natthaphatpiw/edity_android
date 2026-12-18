@@ -35,6 +35,7 @@ import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
 import com.edity.app.design.Segmented
+import com.edity.app.design.SwipeRow
 import com.edity.app.design.Tag
 import com.edity.app.design.TagTone
 import com.edity.app.design.Text
@@ -75,7 +76,7 @@ private fun TableRow(e: PlannerEntry) {
     val i = e.item
     val new = i?.isNew == true
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Column(Modifier.fillMaxWidth().pressRowLong(!new, "เปิด", i?.takeIf { !new }?.let { { opener.more(it) } }) { opener.open(e) }.padding(vertical = 6.dp)) {
+        SwipeRow(opener.swipes(e)) { offers -> Column(offers.fillMaxWidth().pressRowLong(!new, "เปิด", i?.takeIf { !new }?.let { { opener.more(it) } }) { opener.open(e) }.padding(vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(e.title, Modifier.weight(1f), style = Type.Base.medium)
                 if (e.order != null || e.hasMoney) NumberText(baht(e.amount))
@@ -86,7 +87,7 @@ private fun TableRow(e: PlannerEntry) {
                 append(listOf(e.kind.label, e.brand).filter { it.isNotBlank() }.joinToString("   ") + "   ")
                 if (late) withStyle(SpanStyle(color = Palette.Bad)) { append(day) } else append(day)
             }, style = Type.Sm, color = Palette.Ink2)
-        }
+        } }
         FlowRow(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             when {
                 new -> Text("กำลังเพิ่ม", style = Type.Sm, color = Palette.Ink2)

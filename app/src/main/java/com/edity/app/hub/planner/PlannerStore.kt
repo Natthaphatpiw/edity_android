@@ -19,8 +19,7 @@ import com.edity.app.core.state.Changes
 import com.edity.app.core.state.Resource
 import com.edity.app.design.Toasts
 import com.edity.app.hub.deals.message
-import java.time.Instant
-import java.util.UUID
+import com.edity.app.nav.Nav
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -28,6 +27,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.Instant
+import java.util.UUID
 
 /**
  * The planner's data, shared by every screen that shows it. A change shows at once and is sent behind it;
@@ -38,6 +39,8 @@ object PlannerStore {
     private var held: Resource<PlannerData>? = null
     /** changes still on their way, per item: the server's copy is taken only when the last one lands */
     private val inFlight = HashMap<String, Int>()
+    /** taken off the list, and not yet at the server: they may still come back */
+    private val leaving = LinkedHashMap<String, PlannerItem>()
     /** how often this store itself said "planner" */
     private var told = 0
 
@@ -51,6 +54,7 @@ object PlannerStore {
         held?.let { if (owner == me) return it }
         owner = me
         inFlight.clear()
+        leaving.clear()
         return Resource(Core.scope) { merged(Api.get("/v1/hub/planner")) }.also { held = it }
     }
 
@@ -58,17 +62,20 @@ object PlannerStore {
 
     /** an answer that left the server before a change of ours keeps that change */
     private fun merged(fresh: PlannerData): PlannerData {
-        val now = data ?: return fresh.also { Reminders.sync(it.items) }
+        val now = data ?: return fresh.also { remind(it.items) }
         val mine = now.items.associateBy { it.id }
-        return fresh.copy(items = fresh.items.map { if (it.id in inFlight) mine[it.id] ?: it else it } + now.items.filter { it.isNew }).also { Reminders.sync(it.items) }
+        return fresh.copy(items = fresh.items.filter { it.id !in leaving }.map { if (it.id in inFlight) mine[it.id] ?: it else it } + now.items.filter { it.isNew }).also { remind(it.items) }
     }
 
     private fun mutate(change: (List<PlannerItem>) -> List<PlannerItem>) {
         val r = held ?: return
         val now = r.data ?: return
         r.data = now.copy(items = change(now.items))
-        Reminders.sync(items)
+        remind(items)
     }
+
+    /** an item that may still come back keeps its reminder */
+    private fun remind(items: List<PlannerItem>) = Reminders.sync(items + leaving.values)
 
     private fun put(id: String, item: PlannerItem) = mutate { l -> l.map { if (it.id == id) item else it } }
 
@@ -130,18 +137,38 @@ object PlannerStore {
 
     fun add(draft: JsonObject) = quietly("เพิ่ม “${draft["title"]?.jsonPrimitive?.content.orEmpty()}” ไม่สำเร็จ จึงเอาออกจากรายการแล้ว") { create(draft) }
 
-    fun remove(id: String) {
-        val was = item(id) ?: return
-        mutate { l -> l.filter { it.id != id } }
-        quietly("ลบ “${was.title}” ไม่สำเร็จ จึงใส่กลับให้แล้ว") {
-            try {
-                Api.delete<Unit>("/v1/hub/planner/items/$id")
-                landed()
-            } catch (e: ApiException) {
-                mutate { l -> if (l.any { it.id == id }) l else l + was }
-                throw e
-            }
+    /** Takes items off the list at once. They can come back for a moment, then the server is told. After closing a screen call this last */
+    fun remove(nav: Nav, ids: List<String>) {
+        val gone = items.filter { it.id in ids && !it.isNew }.ifEmpty { return }
+        gone.forEach { leaving[it.id] = it }
+        mutate { l -> l.filter { it.id !in leaving } }
+        nav.offerUndo(if (gone.size == 1) "ลบ “${gone[0].title.short}” แล้ว" else "ลบ ${gone.size} รายการแล้ว", { gone.forEach(::comeBack) }) {
+            gone.forEach { i -> quietly("ลบ “${i.title}” ไม่สำเร็จ จึงใส่กลับให้แล้ว") { delete(i) } }
         }
+    }
+
+    private fun comeBack(i: PlannerItem) {
+        leaving.remove(i.id)
+        mutate { l -> if (l.any { it.id == i.id }) l else l + i }
+    }
+
+    private suspend fun delete(i: PlannerItem) {
+        try {
+            Api.delete<Unit>("/v1/hub/planner/items/${i.id}")
+            leaving.remove(i.id)
+            remind(items)
+            landed()
+        } catch (e: ApiException) {
+            comeBack(i)
+            throw e
+        }
+    }
+
+    /** the work is out, or the money is in. It is saved at once, and a line at the bottom can take it back */
+    fun finish(nav: Nav, i: PlannerItem) {
+        val (field, to, was) = if (i.workLeft) Triple("status", PlannerStatuss.POSTED, i.status) else Triple("pay", PayStatuss.PAID, i.pay)
+        change(i.id, field to to)
+        nav.offerUndo("“${i.title.short}” ${i.finishing}แล้ว", { change(i.id, field to was) }) { }
     }
 
     private fun quietly(failed: String, work: suspend () -> Unit) = Core.scope.launch {
@@ -169,3 +196,6 @@ internal fun PlannerItem.with(changes: JsonObject, settle: Boolean = true): Plan
         else -> out
     }
 }
+
+/** a title inside a line of the app's own words */
+private val String.short get() = if (length > 28) take(27).trimEnd() + "…" else this

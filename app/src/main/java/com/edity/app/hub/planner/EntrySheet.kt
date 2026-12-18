@@ -15,7 +15,6 @@ import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.PayStatuss
 import com.edity.app.core.generated.PlannerItem
 import com.edity.app.core.generated.PlannerKinds
-import com.edity.app.design.AskDialog
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.DuoIcon
@@ -28,7 +27,7 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.shared.DaySheet
 import com.edity.app.shared.PickSheet
 
-private enum class Step { Menu, Move, Work, Deal, Delete }
+private enum class Step { Menu, Move, Work, Deal }
 
 /** what else can be done with an item, from anywhere it is listed: another day, another step, the money, away with it */
 @Composable
@@ -42,14 +41,15 @@ internal fun EntrySheet(itemId: String?, onClose: () -> Unit) {
     BottomSheet(open && step == Step.Menu, onClose, item?.title) {
         val i = item ?: return@BottomSheet
         ListRow("เปิด", icon = DuoIcon.Pen, onClick = { close { nav.open(HubRoute.PlannerItem(i.id)) } })
+        if (i.workLeft) ListRow("เสร็จแล้ว", icon = DuoIcon.Checklist, chevron = false, onClick = { close { PlannerStore.finish(nav, i) } })
         ListRow("ย้ายวัน", icon = DuoIcon.Calendar, value = i.day?.let { thDateNear(it) } ?: "ยังไม่ลงวัน", onClick = { step = Step.Move })
-        if (i.kind != PlannerKinds.INCOME) ListRow("ย้ายไปขั้น", icon = DuoIcon.Checklist, value = Labels.plannerStatus[i.status], onClick = { step = Step.Work })
+        if (i.kind != PlannerKinds.INCOME) ListRow("ย้ายไปขั้น", icon = DuoIcon.Layers, value = Labels.plannerStatus[i.status], onClick = { step = Step.Work })
         if (i.kind == PlannerKinds.JOB) ListRow("ดีลถึงขั้นไหน", icon = DuoIcon.Deal, value = Labels.crmStages[i.stage], onClick = { step = Step.Deal })
         if (i.hasMoney) {
             val paid = i.pay == PayStatuss.PAID
             ListRow(if (paid) "ยังไม่ได้รับเงิน" else "ได้รับเงินแล้ว", icon = DuoIcon.Coin, chevron = false, onClick = { close { PlannerStore.change(i.id, "pay" to if (paid) PayStatuss.WAITING else PayStatuss.PAID) } })
         }
-        PillButton("ลบรายการนี้", { step = Step.Delete }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Danger)
+        PillButton("ลบรายการนี้", { close { PlannerStore.remove(nav, listOf(i.id)) } }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Danger)
     }
 
     val i = item ?: return
@@ -57,7 +57,6 @@ internal fun EntrySheet(itemId: String?, onClose: () -> Unit) {
     DaySheetWithShortcuts(open && step == Step.Move, onClose, i, today)
     PickSheet(open && step == Step.Work, onClose, "ย้ายไปขั้น", Labels.plannerStatus.toList(), i.status, { PlannerStore.change(i.id, "status" to it) })
     PickSheet(open && step == Step.Deal, onClose, "ดีลถึงขั้นไหน", Labels.crmStages.toList(), i.stage, { PlannerStore.change(i.id, "crmStage" to it) })
-    AskDialog(open && step == Step.Delete, onClose, "ลบ “${i.title}” เลยไหม", "ลบเลย", { close { PlannerStore.remove(i.id) } }, text = "ลบแล้วกู้คืนไม่ได้", kind = ButtonKind.Delete, cancel = "ไม่ลบ")
 }
 
 /** the usual moves first, then the month */
