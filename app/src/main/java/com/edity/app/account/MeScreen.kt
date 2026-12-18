@@ -47,6 +47,7 @@ import com.edity.app.hub.planner.plannerData
 import com.edity.app.nav.AccountRoute
 import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.Notices
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -80,6 +81,7 @@ fun MeScreen() {
         },
     ) {
         item("head") { MeHead(user, creator) }
+        if (Waiting.notices > 0) item("notices") { Notices() }
         item("money") { MeMoney(user, sums, planner.loading, earns = creator != null) }
         loaded(facts, { EdityCard { SkeletonRows(4) } }) { f ->
             // someone who only hires is not pushed to sign up as a creator first

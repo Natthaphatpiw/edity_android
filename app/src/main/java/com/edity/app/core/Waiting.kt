@@ -21,8 +21,10 @@ object Waiting {
     /** orders where it is this person's turn, as a creator or as an employer: the chat tab */
     val orders get() = (counts.hub + counts.employerOrders).toInt().takeIf { known }
     val invites get() = counts.invites.toInt().takeIf { known }
+    /** what the Edity team told them and they have not read: the card on top of both workspaces (safety/Notices.kt) */
+    val notices get() = counts.notices.toInt()
     /** everything: the bell */
-    val total get() = (counts.hub + counts.employer + counts.invites + counts.inquiries).toInt().takeIf { known }
+    val total get() = (counts.hub + counts.employer + counts.invites + counts.inquiries + counts.notices).toInt().takeIf { known }
     private var askedAt = 0L
     /** a server from before /v1/me/waiting: the two overviews say the same */
     private var old = false
@@ -34,14 +36,19 @@ object Waiting {
         askedAt = t
         try {
             val current = if (old) fromOverviews() else Api.get<WaitingCounts>("/v1/me/waiting")
-            if (token == Session.apiToken) { counts = current; known = true }
+            if (token == Session.apiToken) take(current)
         } catch (e: ApiException) {
             if (token != Session.apiToken) return
             if (e.status != 404) { askedAt = 0; return }
             old = true
-            runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) { counts = it; known = true } }
+            runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) take(it) }
         }
     }
+
+    internal fun take(now: WaitingCounts) { counts = now; known = true }
+
+    /** some were read just now, here */
+    fun noticesLeft(n: Int) { if (known && notices != n) counts = counts.copy(notices = n.toDouble()) }
 
     internal fun clear() {
         known = false

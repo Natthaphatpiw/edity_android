@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.edity.app.core.Waiting
 import com.edity.app.core.generated.Campaign
 import com.edity.app.core.generated.EmployerOverview
 import com.edity.app.core.generated.EmployerProfile
@@ -49,8 +50,10 @@ import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Route
+import com.edity.app.safety.Notices
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** What the first screen reads. A part that could not be read leaves the others standing. [orders] are the first that wait for the employer; null: they did not load, the overview's count still says that work is waiting */
 internal class DeskFacts(val overview: EmployerOverview, val campaigns: Rows<Campaign, Int>, val orders: Rows<Order, OrderCounts>?)
@@ -93,9 +96,10 @@ internal fun EmployerDesk(employer: EmployerProfile) {
     val running = desk.data?.campaigns?.items.orEmpty()
 
     Page(
-        employer.name.ifEmpty { "สำหรับนายจ้าง" }, onRefresh = { desk.refresh() },
+        employer.name.ifEmpty { "สำหรับนายจ้าง" }, onRefresh = { coroutineScope { launch { Waiting.refresh(now = true) }; desk.refresh() } },
         actions = { RoundIconButton("หาครีเอเตอร์", { nav.open(EmployerRoute.Find) }, icon = DuoIcon.Search) },
     ) {
+        if (Waiting.notices > 0) item("notices") { Notices() }
         loaded(desk, { EdityCard { SkeletonRows(3) } }) {
             if (lines.isNotEmpty()) item("todo") {
                 EdityCard {

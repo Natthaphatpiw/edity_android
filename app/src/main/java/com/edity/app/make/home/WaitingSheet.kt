@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.Waiting
+import com.edity.app.core.session.Session
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.Hairline
@@ -25,6 +26,8 @@ internal fun WaitingSheet(open: Boolean, onClose: () -> Unit) {
     val nav = LocalNav.current
     val c = Waiting.counts
     val rows = listOf(
+        // the notice itself stands on top of both workspaces: this goes to the one they work in
+        Wait(c.notices, if (c.employer > 0 && c.hub + c.invites + c.inquiries == 0.0 && Session.creator == null) EmployerRoute.EmployerHome else HubRoute.HubHome, DuoIcon.Shield, "ข่าวจากทีม Edity ${c.notices.toInt()} เรื่อง", "ทีมงานจัดการเนื้อหาที่คุณลงไว้"),
         Wait(c.hub, HubRoute.HubHome, DuoIcon.Briefcase, "งานที่รอคุณทำต่อ ${c.hub.toInt()} งาน", "ส่งร่าง แก้ตามที่ขอ หรือลงโพสต์"),
         Wait(c.employer, EmployerRoute.EmployerHome, DuoIcon.Receipt, "ออเดอร์และข้อเสนอที่รอคุณ ${c.employer.toInt()} รายการ", "จ่ายเงิน ตรวจร่าง ยืนยันโพสต์ หรือดูคนที่เสนองาน"),
         Wait(c.invites, HubRoute.Deals, DuoIcon.Megaphone, "มีคนชวนทำงาน ${c.invites.toInt()} งาน", "ตอบรับหรือปฏิเสธในดีลและคำเชิญ"),

@@ -1,15 +1,23 @@
 package com.edity.app
 
+import com.edity.app.core.Waiting
+import com.edity.app.core.generated.ClipTemplate
 import com.edity.app.core.generated.CreatorService
 import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
+import com.edity.app.core.generated.Notice
 import com.edity.app.core.generated.Order
 import com.edity.app.core.generated.OrderMessage
 import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.ServiceCard
+import com.edity.app.core.generated.StylePack
+import com.edity.app.core.generated.TemplateAuthor
+import com.edity.app.core.generated.WaitingCounts
 import com.edity.app.core.net.AppJson
 import com.edity.app.core.net.asJson
 import com.edity.app.core.net.json
+import com.edity.app.make.templates.byEdity
+import com.edity.app.make.templates.sample
 import com.edity.app.market.isOpen
 import com.edity.app.market.order.OrderAct
 import com.edity.app.market.order.OrderSheet
@@ -24,10 +32,12 @@ import com.edity.app.safety.Safety
 import com.edity.app.safety.blockable
 import com.edity.app.safety.chats
 import com.edity.app.safety.closed
+import com.edity.app.safety.line
 import com.edity.app.safety.removed
 import com.edity.app.safety.stuck
 import com.edity.app.safety.stuckText
 import com.edity.app.safety.them
+import com.edity.app.safety.why
 import com.edity.app.safety.withoutChat
 import org.junit.Assert.*
 import org.junit.Test
@@ -54,6 +64,43 @@ class SafetyTest {
         assertEquals(listOf("user", "message", "job", "service", "review", "template", "style_pack"), Labels.reportTargets.keys.toList())
         assertEquals(listOf("scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other"), Labels.reportReasons.keys.toList())
         assertEquals(listOf("รายงานผู้ใช้", "รายงานข้อความ", "รายงานประกาศงาน", "รายงานบริการ", "รายงานรีวิว", "รายงานเทมเพลต", "รายงาน Style Pack"), Labels.reportTargets.keys.map { Reportable(it, "x", "x").title })
+    }
+
+    @Test fun aNoticeSaysWhatHappenedAndWhy() {
+        fun notice(kind: String, target: String, reason: String? = null) = Notice(id = "n", at = "2026-12-18T09:00:00.000Z", kind = kind, target = target, title = "x", reason = reason)
+        assertEquals("ทีม Edity นำประกาศงานออก", notice("takedown", "job", "spam").line)
+        assertEquals("สแปม หรือโพสต์ซ้ำ ๆ", notice("takedown", "job", "spam").why)
+        // a name in Latin letters stands apart from the Thai around it
+        assertEquals("ทีม Edity นำ Style Pack ออก", notice("takedown", "style_pack").line)
+        assertNull(notice("takedown", "style_pack").why)
+        assertEquals("ทีม Edity เอาเทมเพลตกลับมาแสดงแล้ว", notice("restore", "template", "spam").line)
+        assertNull(notice("restore", "template", "spam").why)
+    }
+
+    @Test fun theBellCountsTheNotices() {
+        Waiting.clear()
+        Waiting.noticesLeft(3)
+        assertNull(Waiting.total)
+        Waiting.take(AppJson.decodeFromString<WaitingCounts>("""{"hub":1,"employer":5,"employerOrders":2,"employerOffers":3,"invites":0,"inquiries":0,"notices":2}"""))
+        assertEquals(listOf(8, 2, 3), listOf(Waiting.total, Waiting.notices, Waiting.orders))
+        Waiting.noticesLeft(1)
+        assertEquals(7, Waiting.total)
+        Waiting.clear()
+        assertNull(Waiting.total)
+    }
+
+    @Test fun whatWasTakenDownSaysSo() {
+        assertTrue(AppJson.decodeFromString<ClipTemplate>("""{"id":"t","status":"published","removedAt":"2026-12-18T09:00:00.000Z"}""").removed)
+        assertFalse(AppJson.decodeFromString<StylePack>("""{"id":"p"}""").removed)
+        assertTrue(Labels.removedNotes["template"]!!.startsWith("ทีม Edity นำเทมเพลตนี้ออกแล้ว"))
+        assertTrue(Labels.removedNotes["style_pack"]!!.startsWith("ทีม Edity นำ Style Pack นี้ออกแล้ว"))
+    }
+
+    /** "ตัวอย่าง" stands for what Edity made under a sample name, never for what a person published */
+    @Test fun onlyTemplatesOfSampleCreatorsAreSamples() {
+        fun by(source: String, id: String, handle: String) = ClipTemplate(source = source, author = TemplateAuthor(id = id, name = "x", handle = handle))
+        assertEquals(listOf(true, false, false, false), listOf(by("community", "cr_beam", "beam.travels"), by("community", "usr_1", "mint.review"), by("ai", "usr_1", "mint.review"), by("edity", "usr_edity", "edity")).map { it.sample })
+        assertEquals(listOf(false, true), listOf(by("ai", "usr_1", "mint.review"), by("edity", "usr_edity", "edity")).map { it.byEdity })
     }
 
     @Test fun theOtherSideIsTheOneToBlock() {

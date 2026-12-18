@@ -3,6 +3,7 @@ package com.edity.app.hub
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import com.edity.app.core.Waiting
 import com.edity.app.core.generated.HubOverview
 import com.edity.app.core.generated.PlanState
 import com.edity.app.core.net.Api
@@ -32,6 +33,7 @@ import com.edity.app.hub.planner.open
 import com.edity.app.hub.planner.plannerData
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.Notices
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -48,8 +50,9 @@ fun HubHomeScreen() {
     val sums = remember(planner.data) { planner.data?.let { PlannerSums(it, Day.thisMonth) } }
     Page(
         "สวัสดี ${user.name}",
-        onRefresh = { coroutineScope { launch { planner.refresh() }; launch { plan.refresh() }; overview.refresh() } },
+        onRefresh = { coroutineScope { launch { planner.refresh() }; launch { plan.refresh() }; launch { Waiting.refresh(now = true) }; overview.refresh() } },
     ) {
+        if (Waiting.notices > 0) item("notices") { Notices() }
         loaded(overview, { EdityCard { SkeletonRows(4) } }) { o ->
             o.step()?.let { item("step") { StepCard(it) } }
             item("waiting") { WaitingCard(MeFacts(o, null, null).waiting(sums), published = o.profile.status == "published") }
