@@ -62,7 +62,7 @@ fun ProjectsScreen() {
             val c = cards[i]
             ProjectRow(
                 c, held.states[c.id], Modifier.animateItem(), onOpen = { nav.open(EditorRoute.Editor(c.id)) }, onRename = { naming = c.id },
-                onCopy = { work.run { Editor.copy(c.id) } }, onDelete = { dropping = c.id },
+                onCopy = { work.run { Editor.copy(c.id) } }, onDelete = { work.run { Editor.delete(c.id) } }, onAskDelete = { dropping = c.id },
             )
         }
     }

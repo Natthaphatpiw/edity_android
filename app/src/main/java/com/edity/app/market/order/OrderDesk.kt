@@ -114,6 +114,9 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
         Waiting.refresh(now = true)
     }
 
+    /** the button was held: the question of the sheet is answered */
+    fun cancel() = press.run { act("cancel") }
+
     fun say() = talk.run {
         val text = words.trim()
         if (text.isEmpty()) return@run

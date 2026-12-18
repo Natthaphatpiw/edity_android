@@ -42,7 +42,7 @@ import java.time.Instant
 
 /** One project: how it looks, how long it is and when it was last touched */
 @Composable
-internal fun ProjectRow(c: ProjectCard, held: HeldState?, modifier: Modifier, onOpen: () -> Unit, onRename: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
+internal fun ProjectRow(c: ProjectCard, held: HeldState?, modifier: Modifier, onOpen: () -> Unit, onRename: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit, onAskDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth().cardShadow(Corner.card).background(Palette.Card, Corner.card).press(Corner.card, label = "เปิดโปรเจกต์", onClick = onOpen).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
@@ -62,7 +62,7 @@ internal fun ProjectRow(c: ProjectCard, held: HeldState?, modifier: Modifier, on
             Menu(menu, { menu = false }, listOf(
                 MenuItem("เปลี่ยนชื่อ", glyph = Glyph.Edit, onClick = onRename),
                 MenuItem("ทำสำเนา", glyph = Glyph.Copy, onClick = onCopy),
-                MenuItem("ลบโปรเจกต์", glyph = Glyph.Trash, danger = true, onClick = onDelete),
+                MenuItem("กดค้างเพื่อลบ", glyph = Glyph.Trash, danger = true, label = "ลบโปรเจกต์", onHeld = onDelete, onClick = onAskDelete),
             ))
         }
     }

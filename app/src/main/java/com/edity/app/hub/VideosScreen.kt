@@ -43,11 +43,14 @@ import com.edity.app.design.AskDialog
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CardHead
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
+import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
+import com.edity.app.design.HoldButton
 import com.edity.app.design.LinkButton
 import com.edity.app.design.ListRow
 import com.edity.app.design.MoreRows
@@ -61,6 +64,8 @@ import com.edity.app.design.ProgressBar
 import com.edity.app.design.Segmented
 import com.edity.app.design.Skeleton
 import com.edity.app.design.SkeletonRows
+import com.edity.app.design.SwipeAction
+import com.edity.app.design.SwipeRow
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
@@ -78,7 +83,6 @@ import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.MarketRoute
-import com.edity.app.design.CardHead
 import com.edity.app.shared.CallError
 import com.edity.app.shared.ClipLibrary
 import com.edity.app.shared.ClipTile
@@ -86,12 +90,12 @@ import com.edity.app.shared.KeepScreenOn
 import com.edity.app.shared.TilesSkeleton
 import com.edity.app.shared.tiles
 import com.edity.app.shared.tilesAcross
-import java.io.File
-import kotlin.math.abs
-import kotlin.math.ln
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.ln
 
 /** every clip kept in Edity, and the links clients check drafts with */
 @Composable
@@ -107,6 +111,11 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val across = tilesAcross()
+    val gone = action("delete held clip")
+    /** the finger held it: no more questions, and the tile goes when the file has gone */
+    fun delete(v: CreatorVideo) = gone.run { try { deleteClip(v) } catch (e: ApiException) { Toasts.show("ลบ “${v.title}” ไม่สำเร็จ (${e.message})") } }
+    val sendLabel = if (orderId == null) "ส่งลิงก์ให้ลูกค้าตรวจ" else "ส่งร่างให้ผู้จ้างตรวจ"
+    fun sendLink(v: CreatorVideo) = nav.open(HubRoute.ReviewLinkNew(v.id, orderId = orderId))
 
     fun send(files: List<Picked>) = files.firstOrNull()?.let { f -> work.run("กำลังอัปโหลด ${f.name}") { step -> upload(f, plan.data, step); showLinks = false } }
     val photos = pickMedia(ActivityResultContracts.PickVisualMedia.VideoOnly) { send(it) }
@@ -137,7 +146,12 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
             if (page.items.isEmpty()) item("none") {
                 EdityCard { EmptyState("ยังไม่มีคลิปในคลัง", text = "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { nav.open(MakeRoute.Studio()) }) }
             }
-            tiles(page.items, across, { it.id }) { v, m -> ClipTile(v, m, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id, orderId)) } }
+            tiles(page.items, across, { it.id }) { v, m ->
+                SwipeRow(listOf(
+                    SwipeAction("ลิงก์ตรวจงาน", Glyph.Link, label = sendLabel) { sendLink(v) },
+                    SwipeAction("กดค้างเพื่อลบ", Glyph.Trash, label = "ลบคลิปนี้", danger = true, onHeld = { delete(v) }) { deleting = v.id },
+                ), m, stacked = true) { offers -> ClipTile(v, offers, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id, orderId)) } }
+            }
             moreRows(clips)
         } else loaded(reviews, { EdityCard { SkeletonRows(4) } }) { page ->
             item("links") {
@@ -158,10 +172,10 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     val v = kept(clips.items.firstOrNull { it.id == more })
     BottomSheet(more != null && v != null, { more = null }, v?.title) {
         if (v == null) return@BottomSheet
-        ListRow(if (orderId == null) "ส่งลิงก์ให้ลูกค้าตรวจ" else "ส่งร่างให้ผู้จ้างตรวจ", icon = DuoIcon.ChatCheck, onClick = { more = null; nav.open(HubRoute.ReviewLinkNew(v.id, orderId = orderId)) })
+        ListRow(sendLabel, icon = DuoIcon.ChatCheck, onClick = { more = null; sendLink(v) })
         Hairline()
         ListRow("โชว์ในโปรไฟล์", icon = DuoIcon.Star, onClick = { more = null; nav.open(HubRoute.Portfolio(v.id)) })
-        PillButton("ลบคลิปนี้", { more = null; deleting = v.id }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Danger)
+        HoldButton("กดค้างเพื่อลบคลิปนี้", "ลบคลิปนี้", { more = null; deleting = v.id }, Modifier.fillMaxWidth().padding(top = 12.dp)) { more = null; delete(v) }
     }
     DeleteClip(clips.items.firstOrNull { it.id == deleting }, { deleting = null })
 }
@@ -213,14 +227,20 @@ private fun StorageCard(plan: Resource<PlanState>) {
     }
 }
 
-/** asks before a clip goes for good; [then] runs once it is gone */
+/** the file goes for good */
+internal suspend fun deleteClip(v: CreatorVideo) {
+    Api.delete<JsonElement>("/v1/hub/videos/${v.id}")
+    Changes.tell("videos")
+}
+
+/** asks before a clip goes for good, for everybody who cannot hold a button; [then] runs once it is gone */
 @Composable
 internal fun DeleteClip(v: CreatorVideo?, onClose: () -> Unit, then: () -> Unit = {}) {
     val act = action("delete clip")
     val clip = kept(v) ?: return
     val close = { act.error = null; onClose() }
     AskDialog(
-        v != null, close, "ลบคลิปนี้", "ลบคลิป", { act.run { Api.delete<JsonElement>("/v1/hub/videos/${clip.id}"); close(); Changes.tell("videos"); then() } },
+        v != null, close, "ลบคลิปนี้", "ลบคลิป", { act.run { deleteClip(clip); close(); then() } },
         text = "“${clip.title}” ลบไฟล์นี้ถาวร กู้คืนไม่ได้", kind = ButtonKind.Delete, cancel = "ไม่ลบ", busy = act.busy,
     ) { act.error?.let { Notice(it.message, tone = NoticeTone.Bad) } }
 }

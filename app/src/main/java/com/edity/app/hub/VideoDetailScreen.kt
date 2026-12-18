@@ -29,6 +29,7 @@ import com.edity.app.core.generated.HubProfile
 import com.edity.app.core.generated.Project
 import com.edity.app.core.generated.ReviewLink
 import com.edity.app.core.net.Api
+import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.AppJson
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
@@ -79,13 +80,13 @@ import com.edity.app.shared.KeepScreenOn
 import com.edity.app.shared.clipFile
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
-import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlin.math.roundToInt
 
 @Serializable
 private data class OneClip(val video: CreatorVideo)
@@ -104,6 +105,8 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val v = clip.data
+    val gone = action("delete held clip")
+    val left = { nav.back(); Toasts.show("ลบคลิปแล้ว") }
     // the clip this one was made from, and everything made from the same
     val root = v?.let { it.parentVideoId ?: it.id }
     val family = if (root == null) null else pages("family", root, key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos", "family" to root) }
@@ -114,11 +117,11 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
         actions = v?.let { c ->
             {
                 Box {
-                    RoundIconButton("ตัวเลือกของคลิป", { menu = true }, glyph = Glyph.MoreVertical)
+                    RoundIconButton("ตัวเลือกของคลิป", { menu = true }, glyph = Glyph.MoreVertical, enabled = !gone.busy)
                     Menu(menu, { menu = false }, listOf(
                         MenuItem("แชร์ไฟล์คลิป", glyph = Glyph.Share) { work.run("กำลังโหลดคลิป") { step -> context.share(clipFile(c, step), "video/mp4", c.title) } },
                         MenuItem("เปลี่ยนชื่อ", glyph = Glyph.Edit) { renaming = true },
-                        MenuItem("ลบคลิปนี้", glyph = Glyph.Trash, danger = true) { deleting = true },
+                        MenuItem("กดค้างเพื่อลบคลิปนี้", glyph = Glyph.Trash, danger = true, label = "ลบคลิปนี้", onHeld = { gone.run { try { deleteClip(c); left() } catch (e: ApiException) { Toasts.show("ลบไม่สำเร็จ (${e.message})") } } }) { deleting = true },
                     ))
                 }
             }
@@ -165,7 +168,7 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
         }
     }
     if (v != null) RenameClip(renaming, v) { renaming = false }
-    DeleteClip(v.takeIf { deleting }, { deleting = false }) { nav.back(); Toasts.show("ลบคลิปแล้ว") }
+    DeleteClip(v.takeIf { deleting }, { deleting = false }, left)
 }
 
 @Composable

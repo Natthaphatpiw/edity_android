@@ -18,17 +18,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Order
 import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CheckRow
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Heading
+import com.edity.app.design.HoldButton
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.NumberText
@@ -42,7 +42,6 @@ import com.edity.app.market.WrittenBrief
 import com.edity.app.market.brief
 import com.edity.app.nav.LocalNav
 import com.edity.app.safety.RemovedNote
-import com.edity.app.shared.copyText
 import kotlinx.coroutines.delay
 
 /**
@@ -70,8 +69,14 @@ internal fun OrderStepCard(desk: OrderDesk, d: OrderView, modifier: Modifier = M
             if (o.status == "draft_submitted" && d.isBuyer) DraftChecklist(d)
             if (o.status == "completed" && d.isBuyer) OrderResults(desk, d)
             if (step.links.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                step.links.forEach { b -> PillButton(b.title, { desk.run(b.act, nav, context) }, kind = ButtonKind.Line) }
+                step.links.forEach { b ->
+                    if (b.act == OrderAct.Open(OrderSheet.Cancel)) HoldButton("กดค้างเพื่อ${b.title}", b.title, { desk.run(b.act, nav, context) }, glyph = Glyph.Close, busy = desk.press.busy && desk.sheet == null) { desk.cancel() }
+                    else PillButton(b.title, { desk.run(b.act, nav, context) }, kind = ButtonKind.Line)
+                }
             }
+            if (step.links.any { it.act == OrderAct.Open(OrderSheet.Cancel) }) Text("ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", style = Type.Sm, color = Palette.N700)
+            // with a button at the foot of the screen this stands above it
+            if (step.main == null && desk.sheet == null) desk.press.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
             desk.stale?.let { Notice("หน้านี้อาจไม่ใช่ข้อมูลล่าสุด $it", tone = NoticeTone.Bad) }
         }
     }
@@ -96,13 +101,12 @@ internal fun Slip(modifier: Modifier = Modifier, content: @Composable ColumnScop
 
 @Composable
 internal fun ParcelNumber(o: Order, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             o.carrier?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Type.Sm, color = Palette.Ink2) }
             SelectionContainer { NumberText(o.trackingNo.orEmpty()) }
         }
-        PillButton("คัดลอก", { context.copyText(o.trackingNo.orEmpty(), "คัดลอกเลขพัสดุแล้ว") }, Modifier.semantics { contentDescription = "คัดลอกเลขพัสดุ" }, kind = ButtonKind.Line, size = ButtonSize.Small, glyph = Glyph.Copy)
+        CopyButton("คัดลอก", { o.trackingNo.orEmpty() }, size = ButtonSize.Small, label = "คัดลอกเลขพัสดุ")
     }
 }
 
