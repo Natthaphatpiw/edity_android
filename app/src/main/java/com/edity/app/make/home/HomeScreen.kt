@@ -48,8 +48,8 @@ fun HomeScreen() {
         item { HomeBar() }
         if (AppConfig.now.message.isNotBlank() || AppConfig.now.update == "offer") item { TeamNotice() }
         item { Hero() }
+        item { StrolledOn { if (planner != null) NextUp(planner) else GuestCard() } }
         item { EdityCard(padding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { ToolGrid(Tools.home) } }
-        item { if (planner != null) NextUp(planner) else GuestCard() }
         item { NewJobs(jobs) }
         item { HirePeople(services) }
         item { TemplateRack(templates) }
