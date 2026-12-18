@@ -56,9 +56,10 @@ class UploadTest {
     @Test fun aLongUploadGoesOnAfterTheAppWasClosed() = runBlocking {
         val f = file(70 shl 20)
         val paper = File(dir, "note.json")
-        val third = CompletableDeferred<Unit>()
-        val first = launch(Dispatchers.IO) { Uploads.send(Picked.of(f), UploadFor.Video, UploadNote(paper)) { if (it > 0.4f) third.complete(Unit) } }
-        third.await()
+        val most = CompletableDeferred<Unit>()
+        // four parts of 8 MB go at once, so past 32 MB of the 70 at least one of them has arrived whole
+        val first = launch(Dispatchers.IO) { Uploads.send(Picked.of(f), UploadFor.Video, UploadNote(paper)) { if (it > 0.6f) most.complete(Unit) } }
+        most.await()
         first.cancelAndJoin()
         val noted = UploadNote(paper).read(f.length())!!
         assertTrue(noted.ticket.isNotEmpty())
