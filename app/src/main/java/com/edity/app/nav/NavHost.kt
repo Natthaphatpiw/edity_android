@@ -99,7 +99,7 @@ fun NavHost(nav: Nav, screen: @Composable (Entry) -> Unit) {
         stage.layers.forEachIndexed { i, entry ->
             key(entry.id) {
                 Box(with(stage) { Modifier.fillMaxSize().look(isOver = i == 1) }) {
-                    val chats = nav.wide && entry.route == MarketRoute.Chats && Session.signedIn
+                    val chats = nav.wide && entry.route == MarketRoute.Chats && Session.signedIn && (nav.chatsToChoose || nav.room != null)
                     TwoPanes(if (chats) RailSpace + ListWide else null, { page(entry)() }) {
                         val room = nav.room
                         if (room == null) NoChat() else key(room.id) { page(room)() }
@@ -131,7 +131,7 @@ private fun TwoPanes(width: Dp?, first: @Composable () -> Unit, second: @Composa
 /** beside the list before one is chosen */
 @Composable
 private fun NoChat() = SkyBackground(Sky.Short) {
-    Text("แชทที่เลือกจะเปิดตรงนี้", Modifier.align(Alignment.Center).padding(Space.text), style = Type.Sm, color = Palette.Ink2, align = TextAlign.Center)
+    Text("เลือกแชททางซ้ายเพื่ออ่านและตอบ", Modifier.align(Alignment.Center).padding(Space.text), color = Palette.Ink2, align = TextAlign.Center)
 }
 
 /** One or two screens, the second over the first, and how far the upper one has gone */

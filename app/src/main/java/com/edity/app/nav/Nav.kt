@@ -69,6 +69,8 @@ class Nav(saved: String? = null) {
     val top get() = stack.last()
     /** the screen that fills the window: [top], or the list of chats it stands beside */
     val front get() = frontOf(stack, wide)
+    /** false for somebody who has no chats: the list then says so in the whole page, without a place for one beside it */
+    var chatsToChoose by mutableStateOf(true)
     /** the chat beside the list of chats; null where there is no room for both, and while none is chosen */
     val room get() = roomOf(state.stacks.getValue(Tab.Chat), wide)
     /** what the back gesture uncovers; null when it leaves the app */

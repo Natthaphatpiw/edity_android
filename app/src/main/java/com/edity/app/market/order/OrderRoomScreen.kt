@@ -74,6 +74,9 @@ import com.edity.app.safety.pastEdge
 import com.edity.app.safety.them
 import kotlinx.coroutines.delay
 
+/** What was being written, by account and order: in a wide window another chat is one tap away, and the words wait here */
+private val unsent = HashMap<List<String?>, String>()
+
 /**
  * One order, for both sides: the conversation with everything that happened in it, the deal behind it, and the next
  * step always at the foot of the screen.
@@ -92,8 +95,9 @@ fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
     // a message half written is still there after the system closed the app behind another one
     var half by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(desk) {
-        if (desk.words.isEmpty()) desk.words = half
-        snapshotFlow { desk.words }.collect { half = it }
+        val key = listOf(Session.user?.id, route.id)
+        if (desk.words.isEmpty()) desk.words = half.ifEmpty { if (back == null) unsent[key].orEmpty() else "" }
+        snapshotFlow { desk.words }.collect { half = it; if (it.isEmpty()) unsent.remove(key) else unsent[key] = it }
     }
     LaunchedEffect(desk) { while (true) { delay(45_000); desk.look() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { desk.lookSoon() }

@@ -82,6 +82,8 @@ import kotlinx.coroutines.CoroutineScope
 
 private enum class Side(val state: String? = null, val side: String? = null) { All, Waiting(state = "waiting"), Take(side = "creator"), Hire(side = "buyer") }
 
+private val OrderCounts.none get() = buying + selling == 0.0
+
 /** The list and the part of it that is asked for; the old rows stay until the other part is there */
 @Stable
 private class ChatList(scope: CoroutineScope, private var side: Side) {
@@ -126,6 +128,8 @@ fun ChatsScreen() {
     // the chat that is open beside the list
     val open = (nav.room?.route as? MarketRoute.OrderRoom)?.id
     LaunchedEffect(open) { if (open != null && !orders.loading) orders.reload() }
+    val none = orders.data != null && chats.counts.none
+    LaunchedEffect(none) { nav.chatsToChoose = !none }
     Page("แชท", state = list, gap = 0.dp, onRefresh = { Waiting.refresh(now = true); orders.refresh() }) {
         if (Session.creator != null) item(key = "invites") { Invites { nav.open(HubRoute.Deals) } }
         loaded(orders, skeleton = { SkeletonRows(5, Modifier.padding(top = 12.dp), height = 84.dp) }) { chatRows(chats, open, side, { side = it }, nav) }
@@ -134,7 +138,7 @@ fun ChatsScreen() {
 
 private fun LazyListScope.chatRows(chats: ChatList, open: String?, side: Side, onSide: (Side) -> Unit, nav: Nav) {
     val c = chats.counts
-    if (c.buying + c.selling == 0.0) {
+    if (c.none) {
         item {
             EdityCard(Modifier.padding(top = 10.dp)) {
                 EmptyState("ยังไม่มีออเดอร์", text = "จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์ แล้วคุยกันได้ที่นี่", icon = DuoIcon.Chat, action = "ดูประกาศงาน", onAction = { nav.open(MarketRoute.Work()) })
