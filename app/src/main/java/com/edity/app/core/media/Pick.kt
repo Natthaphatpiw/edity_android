@@ -78,6 +78,15 @@ val Context.activity: ComponentActivity
 fun Context.openLink(url: String): Boolean =
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
+/**
+ * opens a page in the browser even when another app owns its address: a page that asks for permission has to come
+ * back here, and TikTok's own app would keep it
+ */
+fun Context.openInBrowser(url: String): Boolean {
+    val browser = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+    return runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { selector = browser }) }.isSuccess || openLink(url)
+}
+
 /** the system's share sheet for a link or a text */
 fun Context.shareText(text: String, title: String? = null) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

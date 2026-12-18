@@ -16,6 +16,7 @@ import com.edity.app.core.session.GoogleSignIn
 import com.edity.app.core.session.Session
 import com.edity.app.core.store.Store
 import com.edity.app.design.Undo
+import com.edity.app.hub.channel.ChannelLink
 import com.edity.app.nav.Nav
 import com.edity.app.nav.StartRoute
 
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
 
     private fun open(intent: Intent?, nav: Nav) {
         if (intent != null && !com.edity.app.core.push.RemoteAlerts.canOpen(intent)) return
-        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let { if (!GoogleSignIn.callback(it)) nav.openLink(it) }
+        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let { if (!GoogleSignIn.callback(it)) { ChannelLink.hear(it); nav.openLink(it) } }
     }
 
     private companion object { const val NAV = "nav" }

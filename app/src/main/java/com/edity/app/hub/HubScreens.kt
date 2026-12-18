@@ -16,6 +16,7 @@ fun HubScreens(route: HubRoute) = when (route) {
     is HubRoute.VideoDetail -> VideoDetailScreen(route)
     is HubRoute.ReviewLinkNew -> ReviewLinkNewScreen(route)
     is HubRoute.Portfolio -> PortfolioScreen(route)
+    HubRoute.Channel -> ChannelScreen()
     HubRoute.HubProfile -> HubProfileScreen()
     HubRoute.Services -> ServicesScreen()
     is HubRoute.ServiceEdit -> ServiceEditScreen(route)

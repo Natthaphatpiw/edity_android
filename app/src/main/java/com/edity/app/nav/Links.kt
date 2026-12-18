@@ -46,6 +46,7 @@ fun routeOf(link: Uri): Route? {
                 else -> HubRoute.Videos
             }
             "portfolio" -> HubRoute.Portfolio(param("video"))
+            "channel" -> HubRoute.Channel
             "profile" -> HubRoute.HubProfile
             "services" -> when (val service = p.getOrNull(2)) {
                 null -> HubRoute.Services

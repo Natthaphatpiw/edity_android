@@ -22,6 +22,8 @@ sealed interface HubRoute : Route {
     @Serializable data class ReviewLinkNew(val videoId: String, val replace: String? = null, val orderId: String? = null) : HubRoute, NeedsAccount
     /** [videoId] starts with adding that clip */
     @Serializable data class Portfolio(val videoId: String? = null) : HubRoute, NeedsAccount
+    /** the numbers of the creator's own TikTok */
+    @Serializable data object Channel : HubRoute, NeedsAccount
     @Serializable data object HubProfile : HubRoute, NeedsAccount
     @Serializable data object Services : HubRoute, NeedsAccount
     /** null writes a new service */

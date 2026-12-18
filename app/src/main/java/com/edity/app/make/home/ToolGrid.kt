@@ -45,7 +45,7 @@ internal object Tools {
     val groups = listOf(
         "ตัดต่อ" to listOf(reference, brief, editor, templates, Tool("สร้างเทมเพลต", DuoIcon.Post, MakeRoute.TemplateNew), Tool("สไตล์ตัดต่อ", DuoIcon.Layers, MakeRoute.Templates(styles = true))),
         "ภาพ" to listOf(images),
-        "จัดการงาน" to listOf(planner, videos, Tool("ผลงาน", DuoIcon.Stats, HubRoute.Portfolio()), Tool("การเงินและภาษี", DuoIcon.Receipt, HubRoute.Finance)),
+        "จัดการงาน" to listOf(planner, videos, Tool("ผลงาน", DuoIcon.Star, HubRoute.Portfolio()), Tool("สถิติช่อง", DuoIcon.Stats, HubRoute.Channel), Tool("การเงินและภาษี", DuoIcon.Receipt, HubRoute.Finance)),
         "รับงาน" to listOf(Tool("หางาน", DuoIcon.Megaphone, MarketRoute.Work()), Tool("บริการของฉัน", DuoIcon.Deal, HubRoute.Services), Tool("มีเดียคิท", DuoIcon.Card, HubRoute.HubMediaKit)),
         "จ้างงาน" to listOf(Tool("จ้างครีเอเตอร์", DuoIcon.Users, MarketRoute.Work(hire = true)), Tool("พื้นที่นายจ้าง", DuoIcon.Store, EmployerRoute.EmployerHome), Tool("แคมเปญ", DuoIcon.Target, EmployerRoute.Campaigns)),
     )
