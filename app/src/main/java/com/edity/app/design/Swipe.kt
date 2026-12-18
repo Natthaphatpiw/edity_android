@@ -29,6 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -148,8 +153,14 @@ fun SwipeRow(actions: List<SwipeAction>, modifier: Modifier = Modifier, stacked:
         },
     ) {
         if (moved) ActionTiles(actions, wide, stacked, Modifier.matchParentSize().drawWithContent { clipRect(left = size.width + at.value) { this@drawWithContent.drawContent() } }) { openRow = null }
-        // what slides out at the left ends where the ink of a pressed row ends, inside the card
-        Box(Modifier.drawWithContent { if (at.value == 0f) drawContent() else clipRect(left = -RowInk.toPx(), right = size.width + RowInk.toPx() + at.value) { this@drawWithContent.drawContent() } }) {
+        // what slides out at the left fades away inside the card
+        Box(
+            Modifier.graphicsLayer { compositingStrategy = if (at.value == 0f) CompositingStrategy.Auto else CompositingStrategy.Offscreen }.drawWithContent {
+                drawContent()
+                val fade = minOf(-at.value, FadeOut.toPx())
+                if (fade > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), endX = fade), size = Size(fade, size.height), blendMode = BlendMode.DstIn)
+            },
+        ) {
             Box(Modifier.graphicsLayer { translationX = at.value }) {
                 content(Modifier.offers(actions))
                 // a tap on a row that stands open shuts it and does nothing else
@@ -189,3 +200,4 @@ private fun ActionTile(a: SwipeAction, modifier: Modifier, onShut: () -> Unit) {
 
 private val ActionWidth = 76.dp
 private val ActionGap = 6.dp
+private val FadeOut = 24.dp
