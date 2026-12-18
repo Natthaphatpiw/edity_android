@@ -222,8 +222,9 @@ private fun chatTime(iso: String): String {
 /** brands that ask for this creator, and the offers they sent to clients of their own */
 @Composable
 private fun Invites(onClick: () -> Unit) {
-    val n = (Waiting.counts.invites + Waiting.counts.inquiries).toInt()
+    // only what the next screen holds: messages from the media kit have their own line on "ฉัน"
+    val n = Waiting.counts.invites.toInt()
     EdityCard(Modifier.padding(bottom = 10.dp), padding = PaddingValues(horizontal = Space.card, vertical = 4.dp)) {
-        ListRow("คำเชิญและลิงก์ลูกค้า", sub = if (n > 0) "มี $n เรื่องใหม่จากแบรนด์" else "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", icon = DuoIcon.Deal, badge = n, onClick = onClick)
+        ListRow("คำเชิญและลิงก์ลูกค้า", sub = if (n > 0) "มี $n คำชวนใหม่จากแบรนด์" else "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", icon = DuoIcon.Deal, badge = n, onClick = onClick)
     }
 }
