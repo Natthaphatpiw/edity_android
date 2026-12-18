@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -32,8 +33,8 @@ import com.edity.app.shared.RatingText
 
 /** One creator in the directory: who they are, the channel that matters most, what they charge. The star keeps them */
 @Composable
-internal fun CreatorTile(c: CreatorCard, onClick: () -> Unit) {
-    EdityCard(onClick = onClick) {
+internal fun CreatorTile(c: CreatorCard, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    EdityCard(modifier, onClick = onClick) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(c.name, c.avatar, size = 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -56,6 +57,7 @@ internal fun CreatorTile(c: CreatorCard, onClick: () -> Unit) {
                 )
             }
         }
+        Spacer(Modifier.weight(1f)) // in a row of cards the prices stand on one line
         Fill(Modifier.padding(top = 14.dp), PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
             val large = LocalDensity.current.fontScale > 1.4f // the price gets a line of its own
             if (large) RatingText(c.rating, c.reviewCount)

@@ -2,9 +2,9 @@ package com.edity.app.market.hire
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +27,7 @@ import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.Wrap
 import com.edity.app.design.medium
 import com.edity.app.design.pressRow
 import com.edity.app.design.semibold
@@ -38,8 +39,8 @@ internal val ServiceCard.reach get() = creator.platforms.maxOfOrNull { it.follow
 
 /** One service in the directory: who makes it, what it is, and what a buyer compares */
 @Composable
-internal fun ServiceTile(s: ServiceCard, onClick: () -> Unit) {
-    EdityCard(onClick = onClick) {
+internal fun ServiceTile(s: ServiceCard, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    EdityCard(modifier, onClick = onClick) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ServiceFace(s, 56.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -51,6 +52,7 @@ internal fun ServiceTile(s: ServiceCard, onClick: () -> Unit) {
             }
         }
         Text(s.title, Modifier.padding(top = 12.dp), maxLines = 2)
+        Spacer(Modifier.weight(1f)) // in a row of cards the prices stand on one line
         PriceLine(s.rating, s.reviewCount, s.creator.responseHours, s.startingPrice, Modifier.padding(top = 14.dp))
     }
 }
@@ -60,7 +62,7 @@ internal fun ServiceTile(s: ServiceCard, onClick: () -> Unit) {
 internal fun PriceLine(rating: Double, reviews: Double, hours: Double, from: Double, modifier: Modifier = Modifier) {
     Fill(modifier, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         val known = @Composable { m: Modifier ->
-            FlowRow(m, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Wrap(10.dp, m) {
                 RatingText(rating, reviews)
                 if (hours > 0) Text("ตอบใน ${hours.whole} ชม.", style = Type.Sm, color = Palette.Ink2)
             }

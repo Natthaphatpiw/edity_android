@@ -1,7 +1,6 @@
 package com.edity.app.shared
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -27,6 +26,7 @@ import com.edity.app.design.Palette
 import com.edity.app.design.PlatformIcon
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.Wrap
 import com.edity.app.design.semibold
 import com.edity.app.design.tabular
 import java.util.Locale
@@ -74,5 +74,5 @@ fun RatingStar(modifier: Modifier = Modifier, size: Dp = 16.dp, fill: Float = 1f
 fun Facts(vararg facts: String?, modifier: Modifier = Modifier, style: TextStyle = Type.Sm, color: Color = Palette.Ink2) {
     val shown = facts.filterNot { it.isNullOrBlank() }
     if (shown.isEmpty()) return
-    FlowRow(modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(10.dp)) { shown.forEach { Text(it!!, style = style.tabular, color = color) } }
+    Wrap(10.dp, modifier.semantics(mergeDescendants = true) { }) { shown.forEach { Text(it!!, style = style.tabular, color = color) } }
 }

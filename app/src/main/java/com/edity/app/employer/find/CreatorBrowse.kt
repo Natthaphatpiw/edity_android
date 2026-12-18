@@ -27,9 +27,11 @@ import com.edity.app.design.SearchField
 import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.cards
 import com.edity.app.design.loaded
 import com.edity.app.design.moreRows
 import com.edity.app.design.semibold
+import com.edity.app.design.whole
 import com.edity.app.employer.campaign.name
 import com.edity.app.hub.planner.open
 import com.edity.app.market.ShortCategories
@@ -58,24 +60,24 @@ private fun HireFilter.active(): List<ActiveFilter> {
 }
 
 /** the directory, for an employer who wants to look for themselves */
-internal fun LazyListScope.creatorBrowse(board: HireBoard, nav: Nav, onFilter: () -> Unit) {
+internal fun LazyListScope.creatorBrowse(board: HireBoard, across: Int, nav: Nav, onFilter: () -> Unit) {
     item("search") {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SearchField(board.q, { board.q = it }, Modifier.weight(1f), placeholder = "ชื่อ แนะนำตัว หรือจังหวัด")
             RoundIconButton("ตัวกรอง", onFilter, icon = DuoIcon.Filter, size = 52.dp, badge = board.filter.active().size)
         }
     }
-    item("categories") { ChipRow(listOf("" to "ทุกหมวด") + ShortCategories, board.filter.category, { board.filter = board.filter.copy(category = if (it == board.filter.category) "" else it) }) }
+    whole.item("categories") { ChipRow(listOf("" to "ทุกหมวด") + ShortCategories, board.filter.category, { board.filter = board.filter.copy(category = if (it == board.filter.category) "" else it) }) }
     val active = board.filter.active()
-    if (active.isNotEmpty()) item("active") {
+    if (active.isNotEmpty()) whole.item("active") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             active.forEach { a -> Chip(a.name, false, { board.filter = a.without }, Modifier.semantics { contentDescription = "เอาตัวกรอง ${a.name} ออก" }, glyph = Glyph.Close) }
             if (active.size > 1) LinkButton("ล้างตัวกรอง", { board.filter = board.filter.cleared() })
         }
     }
-    loaded(board.list, { CardSkeletons(200.dp) }) { found ->
+    whole.loaded(board.list, { CardSkeletons(200.dp, across = across) }) { found ->
         val people = found.items.mapNotNull { it.creator }
-        if (people.isEmpty()) item("nobody") {
+        if (people.isEmpty()) this@creatorBrowse.item("nobody") {
             val narrowed = board.filter.count(true) > 0 || board.q.isNotBlank()
             EdityCard {
                 if (narrowed) EmptyState("ไม่มีครีเอเตอร์ที่ตรงกับตัวกรองนี้", text = "ลองเอาตัวกรองออกบางข้อ หรือเล่างานให้ AI ช่วยหา", icon = DuoIcon.Search, action = "ล้างตัวกรอง", onAction = { board.filter = board.filter.cleared(); board.q = "" })
@@ -91,7 +93,7 @@ internal fun LazyListScope.creatorBrowse(board: HireBoard, nav: Nav, onFilter: (
                     Text("ผู้ติดตามและยอดดูเป็นตัวเลขที่ครีเอเตอร์กรอกเอง" + if (board.filter.maxPrice > 0) " ตัวกรองราคาไม่รวมคนที่ยังไม่ระบุราคา" else "", Modifier.padding(top = 6.dp), style = Type.Sm, color = Palette.N700)
                 }
             }
-            items(people, key = { it.id }, contentType = { "creator" }) { c -> CreatorTile(c) { nav.open(MarketRoute.CreatorDetail(c.handle)) } }
+            this@creatorBrowse.cards(people, across, key = { it.id }, contentType = { "creator" }) { c, m -> CreatorTile(c, m) { nav.open(MarketRoute.CreatorDetail(c.handle)) } }
             moreRows(board.list)
         }
     }

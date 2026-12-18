@@ -48,10 +48,12 @@ import com.edity.app.design.RoundIconButton
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.cards
 import com.edity.app.design.loaded
 import com.edity.app.design.moreRows
 import com.edity.app.design.press
 import com.edity.app.design.semibold
+import com.edity.app.design.whole
 import com.edity.app.market.SafePayNote
 import com.edity.app.market.ShortCategories
 import com.edity.app.market.hire.CreatorTile
@@ -117,16 +119,16 @@ internal data class HireFilter(
 }
 
 /** the directory for whoever hires: packages or people, with the filters of /hire */
-internal fun LazyListScope.hireSide(board: HireBoard, nav: Nav, onFilter: () -> Unit) {
-    item(key = "hire-categories") {
+internal fun LazyListScope.hireSide(board: HireBoard, across: Int, nav: Nav, onFilter: () -> Unit) {
+    whole.item(key = "hire-categories") {
         ChipRow(listOf("" to "ทุกหมวด") + ShortCategories, board.filter.category, { board.filter = board.filter.copy(category = if (it == board.filter.category) "" else it) })
     }
-    item(key = "hire-what") { HireHead(board, onFilter) }
-    loaded(board.list, skeleton = { CardSkeletons(200.dp) }) { found ->
-        if (found.total == 0) item(key = "nobody") { Nobody(board) { nav.open(MarketRoute.JobNew()) } }
-        items(found.items, key = { it.id }, contentType = { if (it.service != null) "service" else "creator" }) { row ->
-            row.service?.let { ServiceTile(it) { nav.open(MarketRoute.ServiceDetail(it.id)) } }
-            row.creator?.let { CreatorTile(it) { nav.open(MarketRoute.CreatorDetail(it.handle.ifEmpty { it.id })) } }
+    whole.item(key = "hire-what") { HireHead(board, onFilter) }
+    whole.loaded(board.list, skeleton = { CardSkeletons(200.dp, across = across) }) { found ->
+        if (found.total == 0) this@hireSide.item(key = "nobody") { Nobody(board) { nav.open(MarketRoute.JobNew()) } }
+        this@hireSide.cards(found.items, across, key = { it.id }, contentType = { if (it.service != null) "service" else "creator" }) { row, m ->
+            row.service?.let { ServiceTile(it, m) { nav.open(MarketRoute.ServiceDetail(it.id)) } }
+            row.creator?.let { CreatorTile(it, m) { nav.open(MarketRoute.CreatorDetail(it.handle.ifEmpty { it.id })) } }
         }
         moreRows(board.list)
     }

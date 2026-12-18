@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,6 +52,7 @@ import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
 import com.edity.app.design.HoldButton
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.LinkButton
 import com.edity.app.design.ListRow
 import com.edity.app.design.MoreRows
@@ -69,10 +71,14 @@ import com.edity.app.design.SwipeRow
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
+import com.edity.app.design.WIDE
+import com.edity.app.design.coversAcross
 import com.edity.app.design.kept
 import com.edity.app.design.loaded
 import com.edity.app.design.moreRows
 import com.edity.app.design.tabular
+import com.edity.app.design.whole
+import com.edity.app.design.windowWidthDp
 import com.edity.app.employer.campaign.name
 import com.edity.app.hub.deals.message
 import com.edity.app.hub.planner.open
@@ -90,12 +96,12 @@ import com.edity.app.shared.KeepScreenOn
 import com.edity.app.shared.TilesSkeleton
 import com.edity.app.shared.tiles
 import com.edity.app.shared.tilesAcross
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 
 /** every clip kept in Edity, and the links clients check drafts with */
 @Composable
@@ -110,7 +116,10 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     var from by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    val across = tilesAcross()
+    val across = coversAcross(narrow = tilesAcross(), gap = 14.dp)
+    val wide = windowWidthDp >= WIDE
+    val place = rememberLazyListState()
+    HoldPlace(place, across, if (showLinks) emptyList() else clips.items.map { it.id })
     val gone = action("delete held clip")
     /** the finger held it: no more questions, and the tile goes when the file has gone */
     fun delete(v: CreatorVideo) = gone.run { try { deleteClip(v) } catch (e: ApiException) { Toasts.show("ลบ “${v.title}” ไม่สำเร็จ (${e.message})") } }
@@ -122,7 +131,7 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     val files = pickFiles("video/mp4", "video/quicktime", "video/webm") { send(it) }
 
     Page(
-        "คลังวิดีโอ",
+        "คลังวิดีโอ", state = place, wide = true,
         onRefresh = { coroutineScope { launch { reviews.refresh() }; launch { plan.refresh() }; clips.refresh() } },
         bottom = {
             if (work.busy) { WorkProgress(work); Text("เปิดแอปค้างไว้จนเสร็จ", style = Type.Sm, color = Palette.Ink2) } else {
@@ -142,12 +151,13 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
         }
         item("storage") { StorageCard(plan) }
         item("side") { Segmented(listOf(false to counted("คลิป", clips.total), true to counted("ลิงก์ตรวจงาน", reviews.total)), showLinks, { showLinks = it }) }
-        if (!showLinks) loaded(clips, { TilesSkeleton(across) }) { page ->
-            if (page.items.isEmpty()) item("none") {
+        if (!showLinks) whole.loaded(clips, { TilesSkeleton(across) }) { page ->
+            if (page.items.isEmpty()) this@Page.item("none") {
                 EdityCard { EmptyState("ยังไม่มีคลิปในคลัง", text = "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { nav.open(MakeRoute.Studio()) }) }
             }
             tiles(page.items, across, { it.id }) { v, m ->
-                SwipeRow(listOf(
+                // a wide page has no room between the tiles to pull one aside: holding it opens the same commands
+                SwipeRow(if (wide) emptyList() else listOf(
                     SwipeAction("ลิงก์ตรวจงาน", Glyph.Link, label = sendLabel) { sendLink(v) },
                     SwipeAction("กดค้างเพื่อลบ", Glyph.Trash, label = "ลบคลิปนี้", danger = true, onHeld = { delete(v) }) { deleting = v.id },
                 ), m, stacked = true) { offers -> ClipTile(v, offers, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id, orderId)) } }

@@ -69,6 +69,7 @@ val LocalPageFrame = compositionLocalOf { PageFrame() }
  *
  * [bottom]    the page's main action, fixed at the bottom: usually one large ink [PillButton]
  * [onRefresh] turns on pull to refresh; return when the new data is there
+ * [wide]      in a wide window there is room for cards side by side: see WidePage.kt
  */
 @Composable
 fun Page(
@@ -82,12 +83,14 @@ fun Page(
     onRefresh: (suspend () -> Unit)? = null,
     state: LazyListState = rememberLazyListState(),
     gap: Dp = Space.cards,
+    wide: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
-    PageShell(title, sub, modifier, sky, onBack, actions, bottom, onRefresh, atTop = { !state.canScrollBackward }) { pad, head ->
+    val open = wide && windowWidthDp >= WIDE
+    PageShell(title, sub, modifier, sky, onBack, actions, bottom, onRefresh, atTop = { !state.canScrollBackward }, most = if (open) Space.page else Space.reading) { pad, head ->
         LazyColumn(Modifier.fillMaxSize(), state, pad, verticalArrangement = Arrangement.spacedBy(gap)) {
             if (head != null) item(key = "page-head") { head() }
-            content()
+            if (open) ReadingItems(this).content() else content()
         }
     }
 }
@@ -126,6 +129,7 @@ private fun PageShell(
     bottom: (@Composable ColumnScope.() -> Unit)?,
     onRefresh: (suspend () -> Unit)?,
     atTop: () -> Boolean,
+    most: Dp = Space.reading,
     body: @Composable (PaddingValues, head: (@Composable () -> Unit)?) -> Unit,
 ) {
     val frame = LocalPageFrame.current
@@ -138,7 +142,7 @@ private fun PageShell(
     Box(modifier.fillMaxSize().sky(sky)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = frame.beside)) {
             BoxWithConstraints(Modifier.weight(1f)) {
-                val side = ((maxWidth - Space.reading) / 2).coerceAtLeast(0.dp) + Space.screen
+                val side = ((maxWidth - most) / 2).coerceAtLeast(0.dp) + Space.screen
                 val bar = if (onBack != null) tall else 0.dp
                 val pad = PaddingValues(
                     start = side, end = side,

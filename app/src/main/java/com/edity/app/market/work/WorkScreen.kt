@@ -12,11 +12,13 @@ import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.Glyph
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.Page
 import com.edity.app.design.RoundIconButton
 import com.edity.app.design.SearchField
 import com.edity.app.design.Segmented
 import com.edity.app.design.Sky
+import com.edity.app.design.cardsAcross
 import com.edity.app.market.Debounced
 import com.edity.app.market.KeepFresh
 import com.edity.app.market.job.OfferSheet
@@ -39,13 +41,15 @@ fun WorkScreen(route: MarketRoute.Work) {
     val answers = offerDesk()
     val list = rememberLazyListState()
     ToTopOnTap(list)
+    val across = cardsAcross()
+    HoldPlace(list, across, if (hiring) hire.list.items.map { it.id } else emptyList())
     KeepFresh(jobs.list, "jobs")
     KeepFresh(hire.list, "services")
     Debounced(jobs::question, jobs.list::restart)
     Debounced(hire::question, hire.list::restart)
 
     Page(
-        "งาน", state = list, sky = Sky.Short,
+        "งาน", state = list, sky = Sky.Short, wide = true,
         onRefresh = { if (hiring) hire.list.refresh() else { offers.reload(); jobs.list.refresh() } },
         actions = {
             RoundIconButton(if (searching) "ปิดการค้นหา" else "ค้นหา", {
@@ -61,7 +65,7 @@ fun WorkScreen(route: MarketRoute.Work) {
             if (hiring) SearchField(hire.q, { hire.q = it }, placeholder = "ค้นหา เช่น สกินแคร์, รีวิวอาหาร")
             else SearchField(jobs.q, { jobs.q = it }, placeholder = "ค้นหา เช่น เซรั่ม, ร้านอาหาร")
         }
-        if (hiring) hireSide(hire, nav, onFilter = { filtering = true }) else jobsSide(jobs, offers.data.orEmpty(), nav, onAnswer = { answers.answer(it, nav) }, onOffers = { showOffers = true })
+        if (hiring) hireSide(hire, across, nav, onFilter = { filtering = true }) else jobsSide(jobs, offers.data.orEmpty(), nav, onAnswer = { answers.answer(it, nav) }, onOffers = { showOffers = true })
     }
     HireFilterSheet(filtering, { filtering = false }, hire)
     OfferSheet(answers)

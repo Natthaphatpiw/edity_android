@@ -51,10 +51,13 @@ import com.edity.app.design.TagTone
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
+import com.edity.app.design.WIDE
 import com.edity.app.design.kept
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.press
+import com.edity.app.design.whole
+import com.edity.app.design.windowWidthDp
 import com.edity.app.make.home.TemplateTile
 import com.edity.app.market.hire.TileGrid
 import com.edity.app.nav.LocalNav
@@ -88,8 +91,9 @@ fun MyTemplatesScreen() {
             Toasts.show(e.message)
         }
     }
+    val wide = windowWidthDp >= WIDE
     Page(
-        "เทมเพลตของฉัน", onRefresh = mine::refresh,
+        "เทมเพลตของฉัน", wide = true, onRefresh = mine::refresh,
         actions = { RoundIconButton("สร้างเทมเพลตใหม่", { nav.open(MakeRoute.TemplateNew) }, glyph = Glyph.Plus, ink = true) },
     ) {
         loaded(mine, skeleton = { EdityCard { SkeletonRows(4, height = 96.dp) } }) { m ->
@@ -106,8 +110,8 @@ fun MyTemplatesScreen() {
                         m.made.forEachIndexed { i, t -> if (i > 0) Hairline(); OwnTemplate(t, onOpen = { nav.open(MakeRoute.TemplateDetail(t.id)) }, onPublish = { publish(t, it) }, onDelete = { deleting = t }) }
                     }
                 }
-                Shelf.Bought -> item(key = "bought") { ShelfTiles(m.bought, owned = true, "ยังไม่มีเทมเพลตที่ปลดล็อก") }
-                Shelf.Saved -> item(key = "saved") { ShelfTiles(m.saved, owned = false, "ยังไม่มีเทมเพลตที่บันทึกไว้") }
+                Shelf.Bought -> (if (m.bought.isEmpty()) this else whole).item(key = "bought") { ShelfTiles(m.bought, wide, owned = true, "ยังไม่มีเทมเพลตที่ปลดล็อก") }
+                Shelf.Saved -> (if (m.saved.isEmpty()) this else whole).item(key = "saved") { ShelfTiles(m.saved, wide, owned = false, "ยังไม่มีเทมเพลตที่บันทึกไว้") }
             }
         }
     }
@@ -128,10 +132,10 @@ fun MyTemplatesScreen() {
 }
 
 @Composable
-private fun ShelfTiles(items: List<ClipTemplate>, owned: Boolean, empty: String) {
+private fun ShelfTiles(items: List<ClipTemplate>, wide: Boolean, owned: Boolean, empty: String) {
     val nav = LocalNav.current
     if (items.isEmpty()) EdityCard { EmptyState(empty, icon = DuoIcon.Templates, action = "ดูเทมเพลต", onAction = { nav.open(MakeRoute.Templates()) }) }
-    else TileGrid(items, narrow = 140.dp) { t, m -> TemplateTile(t, m, owned) { nav.open(MakeRoute.TemplateDetail(t.id)) } }
+    else TileGrid(items, narrow = if (wide) 180.dp else 140.dp) { t, m -> TemplateTile(t, m, owned) { nav.open(MakeRoute.TemplateDetail(t.id)) } }
 }
 
 /** one of their own: how it is doing, and the menu to publish, take back or delete it */

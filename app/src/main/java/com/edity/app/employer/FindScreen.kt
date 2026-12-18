@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,12 +20,14 @@ import com.edity.app.design.CardHead
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.Page
 import com.edity.app.design.Palette
 import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Segmented
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.cardsAcross
 import com.edity.app.design.medium
 import com.edity.app.employer.campaign.name
 import com.edity.app.employer.find.BriefBox
@@ -50,12 +53,15 @@ fun FindScreen() {
         KeepFresh(board.list)
         Debounced(board::question, board.list::restart)
     }
+    val list = rememberLazyListState()
+    val across = cardsAcross()
+    HoldPlace(list, across, board?.list?.items.orEmpty().map { it.id })
     Page(
-        "หาครีเอเตอร์", onRefresh = board?.let { b -> { b.list.refresh() } },
+        "หาครีเอเตอร์", state = list, wide = true, onRefresh = board?.let { b -> { b.list.refresh() } },
         actions = { RoundIconButton("ครีเอเตอร์ที่เก็บไว้", { nav.open(EmployerRoute.Saved) }, icon = DuoIcon.Star) },
     ) {
         item("way") { Segmented(listOf(false to "ให้ AI ช่วยหา", true to "เลือกดูเอง"), looks, { looks = it }) }
-        if (board != null) creatorBrowse(board, nav) { filtering = true }
+        if (board != null) creatorBrowse(board, across, nav) { filtering = true }
         else {
             item("brief") {
                 EdityCard {

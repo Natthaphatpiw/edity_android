@@ -4,13 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.Menu
 import com.edity.app.design.MenuItem
 import com.edity.app.design.NetImage
@@ -69,6 +71,9 @@ import com.edity.app.design.SwipeRow
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.Wrap
+import com.edity.app.design.cards
+import com.edity.app.design.cardsAcross
 import com.edity.app.design.kept
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
@@ -105,8 +110,12 @@ fun ServicesScreen() {
     val fees = fees()
     val fee = if (Session.user?.plan == "pro") fees.creatorProPct else fees.creatorPct
 
+    val place = rememberLazyListState()
+    val across = cardsAcross()
+    HoldPlace(place, across, items.map { it.id })
+
     Page(
-        "บริการที่ขาย", onRefresh = { coroutineScope { launch { overview.refresh() }; services.refresh() } },
+        "บริการที่ขาย", state = place, wide = true, onRefresh = { coroutineScope { launch { overview.refresh() }; services.refresh() } },
         bottom = if (items.isEmpty() || items.size >= Most) null else ({ PillButton("ลงบริการใหม่", { nav.open(HubRoute.ServiceEdit(null)) }, Modifier.fillMaxWidth(), size = ButtonSize.Large) }),
     ) {
         if (status != null && !open) item("closed") { Notice("โปรไฟล์ของคุณยังเป็นฉบับร่าง บริการจะขึ้นให้นายจ้างเห็นเมื่อเปิดโปรไฟล์แล้ว", tone = NoticeTone.Warn, action = "ไปเปิดโปรไฟล์") { nav.open(HubRoute.HubProfile) } }
@@ -114,7 +123,7 @@ fun ServicesScreen() {
             if (items.isEmpty()) item("none") {
                 EdityCard { EmptyState("ยังไม่มีบริการ", text = "บริการคือสิ่งที่คุณรับทำเป็นประจำ เช่น รีวิวสินค้า 1 คลิป ตั้งราคาและวันส่งไว้ครั้งเดียว ไม่ต้องตอบคำถามเรื่องราคาซ้ำทุกครั้ง", icon = DuoIcon.Store, action = "ลงบริการแรก", onAction = { nav.open(HubRoute.ServiceEdit(null)) }) }
             }
-            items(items, key = { it.id }) { s -> OwnServiceCard(s, open) { leaving = s.id } }
+            cards(items, across, key = { it.id }) { s, m -> OwnServiceCard(s, open, m, alone = across == 1) { leaving = s.id } }
             item("fee") {
                 Column(Modifier.padding(horizontal = Space.text), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (items.size >= Most) Text("ลงบริการได้สูงสุด $Most รายการ ลบหรือรวมรายการที่ไม่ใช้ก่อนเพิ่มใหม่", style = Type.Sm, color = Palette.Ink2)
@@ -144,7 +153,7 @@ private fun DeleteService(s: CreatorService?, onClose: () -> Unit) {
 }
 
 @Composable
-private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Unit) {
+private fun OwnServiceCard(s: CreatorService, open: Boolean, modifier: Modifier, alone: Boolean, onDelete: () -> Unit) {
     val nav = LocalNav.current
     val context = LocalContext.current
     // what was taken down cannot be edited: its card opens the page as it was
@@ -162,8 +171,9 @@ private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Uni
         }
     }
     val canSell = !s.removed && (live || open)
-    val swipes = if (!canSell) emptyList() else listOf(if (live) SwipeAction("พักขาย", Glyph.Pause, label = Pause) { sell(false) } else SwipeAction("เปิดขาย", Glyph.Play) { sell(true) })
-    EdityCard {
+    // a card beside another is not pulled aside: its menu has the same commands
+    val swipes = if (!canSell || !alone) emptyList() else listOf(if (live) SwipeAction("พักขาย", Glyph.Pause, label = Pause) { sell(false) } else SwipeAction("เปิดขาย", Glyph.Play) { sell(true) })
+    EdityCard(modifier) {
         SwipeRow(swipes) { offers ->
             Row(offers.pressRow(onClick = openIt), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(96.dp, 72.dp).alpha(if (live) 1f else 0.7f).background(Palette.N100, Corner.tile), contentAlignment = Alignment.Center) {
@@ -180,13 +190,14 @@ private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Uni
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
         if (s.removed) RemovedNote("service", Modifier.padding(top = 14.dp))
         else SwitchRow(
             "เปิดขาย", live, ::sell, Modifier.padding(top = 8.dp), enabled = canSell, saved = act.done,
             sub = if (live) "นายจ้างเห็นและสั่งได้" else if (!open) "เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย" else if (s.status == "draft") "ฉบับร่าง ยังไม่มีใครเห็น" else "พักอยู่ นายจ้างไม่เห็นบริการนี้",
         )
         Row(Modifier.padding(top = if (s.removed) 14.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Wrap(8.dp, Modifier.weight(1f), lineGap = 8.dp) {
                 if (s.removed) PillButton("ดูบริการ", openIt, kind = ButtonKind.Line)
                 else {
                     if (live) PillButton("ดูหน้าขาย", { nav.open(MarketRoute.ServiceDetail(s.id)) }, kind = ButtonKind.Line)

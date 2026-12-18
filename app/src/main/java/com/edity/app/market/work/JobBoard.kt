@@ -134,8 +134,8 @@ private fun PlatformChip(value: String, onPick: (String) -> Unit) {
 }
 
 @Composable
-internal fun CardSkeletons(height: Dp, count: Int = 3) = Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
-    repeat(count) { Skeleton(Modifier.fillMaxWidth().height(height), Corner.card) }
+internal fun CardSkeletons(height: Dp, count: Int = 3, across: Int = 1) = Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
+    repeat(count) { Row(horizontalArrangement = Arrangement.spacedBy(Space.cards)) { repeat(across) { Skeleton(Modifier.weight(1f).height(height), Corner.card) } } }
 }
 
 /** the offers someone made, each with what the brand did with it */

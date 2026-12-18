@@ -43,6 +43,7 @@ import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.design.moreRows
 import com.edity.app.design.press
+import com.edity.app.design.whole
 import com.edity.app.make.TileBones
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.nav.LocalNav
@@ -74,8 +75,8 @@ internal fun LazyListScope.stylePacks(packs: PagedList<StylePack, Unit>, mine: R
             }
         }
     }
-    loaded(packs, skeleton = { TileBones(columns) }) { (others, total) ->
-        if (others.isEmpty()) item(key = "none") {
+    whole.loaded(packs, skeleton = { TileBones(columns) }) { (others, total) ->
+        if (others.isEmpty()) this@stylePacks.item(key = "none") {
             val nav = LocalNav.current
             EdityCard {
                 EmptyState("ยังไม่มีสไตล์ให้เลือก", text = "สไตล์ที่ครีเอเตอร์คนอื่นแบ่งปันจะขึ้นที่นี่ ระหว่างนี้ให้ Edity เรียนสไตล์จากคลิปของคุณเองได้ในสตูดิโอ", icon = DuoIcon.Filter, action = "ไปที่สตูดิโอ") {

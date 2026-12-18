@@ -19,6 +19,8 @@ object Space {
     val section = 10.dp
     /** what is read never gets wider than this, on a tablet or a phone held sideways */
     val reading = 640.dp
+    /** a page of cards side by side never gets wider than this */
+    val page = 1120.dp
 }
 
 object Corner {

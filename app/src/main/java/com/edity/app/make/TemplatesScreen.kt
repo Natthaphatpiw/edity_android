@@ -35,6 +35,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.HowMany
 import com.edity.app.design.Page
 import com.edity.app.design.Palette
@@ -47,9 +48,12 @@ import com.edity.app.design.Space
 import com.edity.app.design.Star
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.WIDE
+import com.edity.app.design.coversAcross
 import com.edity.app.design.loaded
 import com.edity.app.design.moreRows
 import com.edity.app.design.semibold
+import com.edity.app.design.whole
 import com.edity.app.design.windowWidthDp
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.home.TemplateTile
@@ -90,23 +94,26 @@ fun TemplatesScreen(route: MakeRoute.Templates) {
     val packs = pages("packs", key = StylePack::id, on = "packs") { page<StylePack>(it, "/v1/style-packs", "others" to 1, "usable" to if (sellsHere) null else 1) }
     val mine = if (Session.signedIn) resource("my-packs", on = "packs") { Api.get<MyPacks>("/v1/style-packs/mine") } else null
     val list = rememberLazyListState()
-    val columns = if (windowWidthDp >= 560) 3 else 2
+    val columns = coversAcross(narrow = if (windowWidthDp >= 560) 3 else 2, gap = 12.dp)
+    /** rows before the card of one's own clip */
+    val first = if (windowWidthDp >= WIDE) 1 else 2
+    HoldPlace(list, columns, if (styles) packs.items.map { it.id } else shelf.items.map { it.template.id })
 
     Page(
         if (styles) "สไตล์ตัดต่อ" else "เทมเพลตวิดีโอ",
         actions = if (styles) null else ({ RoundIconButton("สร้างเทมเพลตด้วย AI", { nav.open(MakeRoute.TemplateNew) }, glyph = Glyph.Plus, ink = true) }),
         onRefresh = { if (styles) { packs.refresh(); mine?.refresh() } else shelf.refresh() },
-        state = list,
+        state = list, wide = true,
     ) {
         item { Segmented(listOf(false to "เทมเพลต", true to "สไตล์ตัดต่อ"), styles, { styles = it }) }
         if (styles) stylePacks(packs, mine, columns)
-        else templates(shelf, words, { words = it }, sort, { sort = it }, category, { category = it }, columns) { idea -> nav.open(MakeRoute.TemplateNew.also { if (idea.isNotBlank()) TemplateMaker.idea = idea }) }
+        else templates(shelf, words, { words = it }, sort, { sort = it }, category, { category = it }, columns, first) { idea -> nav.open(MakeRoute.TemplateNew.also { if (idea.isNotBlank()) TemplateMaker.idea = idea }) }
     }
 }
 
 private fun LazyListScope.templates(
     shelf: PagedList<ShelfTemplate, Unit>, words: String, onWords: (String) -> Unit, sort: String, onSort: (String) -> Unit,
-    category: String, onCategory: (String) -> Unit, columns: Int, onMake: (String) -> Unit,
+    category: String, onCategory: (String) -> Unit, columns: Int, first: Int, onMake: (String) -> Unit,
 ) {
     item(key = "find") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -114,9 +121,9 @@ private fun LazyListScope.templates(
             ChipRow(listOf("all" to "ทั้งหมด") + Labels.templateCategories.toList(), category, onCategory)
         }
     }
-    loaded(shelf, skeleton = { TileBones(columns) }) { (all, total) ->
+    whole.loaded(shelf, skeleton = { TileBones(columns) }) { (all, total) ->
         if (all.isEmpty()) {
-            item { EdityCard { EmptyState("ยังไม่มีเทมเพลตแบบนี้", text = "ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู", icon = DuoIcon.Templates, action = "สร้างเทมเพลตด้วย AI") { onMake(words.trim()) } } }
+            this@templates.item { EdityCard { EmptyState("ยังไม่มีเทมเพลตแบบนี้", text = "ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู", icon = DuoIcon.Templates, action = "สร้างเทมเพลตด้วย AI") { onMake(words.trim()) } } }
             return@loaded
         }
         item(key = "count") {
@@ -125,9 +132,9 @@ private fun LazyListScope.templates(
                 PickPill("เรียงตาม", ShelfOrders.filter { sellsHere || it.first != "paid" }, sort, onSort)
             }
         }
-        tiles(all.take(columns * 2), columns)
-        item(key = "own clip") { FromOwnClip() }
-        tiles(all.drop(columns * 2), columns)
+        tiles(all.take(columns * first), columns)
+        this@templates.item(key = "own clip") { FromOwnClip() }
+        tiles(all.drop(columns * first), columns)
         moreRows(shelf)
     }
 }
