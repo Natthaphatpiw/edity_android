@@ -15,6 +15,8 @@ sealed class UploadFor(internal val fields: JsonObject, internal val folder: (me
     data object Preview : UploadFor(json("kind" to "preview"), { "previews/$it" })
     /** a payment slip or a tax paper. 10 MB, opened through signed links only */
     data object Doc : UploadFor(json("kind" to "doc"), { "docs/$it" })
+    /** a file of a project whose files are kept in the account. Counts in the plan's room like the library */
+    data object Project : UploadFor(json("kind" to "project"), { "projects/$it" })
     /** a draft or a file of an order, for its two sides. 500 MB */
     class Order(id: String) : UploadFor(json("orderId" to id), { "orders/$id" })
 }

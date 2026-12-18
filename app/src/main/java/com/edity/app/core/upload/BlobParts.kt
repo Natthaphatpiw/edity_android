@@ -7,13 +7,11 @@ import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.Http
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,39 +22,71 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.io.InputStream
 import java.net.URLEncoder
 import java.util.UUID
 import kotlin.math.min
 
-/** A large file in parts of 8 MiB, four at a time. This is the store's own protocol (MOBILE_API 5.3, step 3b) */
-internal class BlobParts(private val file: Picked, private val size: Long, private val goal: UploadFor, private val progress: Progress) {
+/**
+ * A large file in parts of 8 MiB, four at a time, read from the disk as they go. This is the store's own protocol (MOBILE_API 5.3, step 3b).
+ * With a [note] the parts that are there are not sent again, also after the app was closed.
+ */
+internal class BlobParts(private val file: Picked, private val size: Long, private val goal: UploadFor, private val progress: Progress, private val note: UploadNote? = null) {
     private var token = ""
     private var access = "public"
     private var path = ""
-    private val url by lazy { "${Hosts.blob}/mpu".toHttpUrl().newBuilder().addQueryParameter("pathname", path).build() }
+    private val url get() = "${Hosts.blob}/mpu".toHttpUrl().newBuilder().addQueryParameter("pathname", path).build()
 
     suspend fun send(): String {
         val status: Status = Api.get("/v1/uploads/status")
         if (!status.ready) throw ApiException(503, "ตอนนี้ยังอัปโหลดไฟล์ไม่ได้ แนบเป็นลิงก์แทนได้")
         if (status.maxBytes > 0 && size > status.maxBytes) throw ApiException(413, "ไฟล์ใหญ่เกิน ${(status.maxBytes / 1048576).toInt()} MB")
         access = status.access ?: access
+        val before = note?.read(size)?.takeIf { it.path.isNotEmpty() }
+        if (before != null) try {
+            return rest(before)
+        } catch (e: ApiException) {
+            // the store does not know this upload any more: from the beginning
+            if (e.offline || e.needsSignIn) throw e
+            progress.restart()
+        }
         path = "${status.prefix}/${goal.folder(Session.user?.id.orEmpty())}/${safe(file.name)}"
         newToken()
-
         val begun = post("create") { ByteArray(0).toRequestBody() }
-        val key = arrayOf("x-mpu-key" to URLEncoder.encode(begun.text("key"), "UTF-8"), "x-mpu-upload-id" to begun.text("uploadId"))
+        return rest(SentSoFar(size, System.currentTimeMillis(), path, begun.text("key"), begun.text("uploadId")), fresh = true)
+    }
+
+    private var sofar = SentSoFar(0, 0)
+
+    /** the parts that are not there yet, and the end */
+    private suspend fun rest(from: SentSoFar, fresh: Boolean = false): String {
+        sofar = from
+        if (!fresh) {
+            path = from.path
+            newToken()
+        }
+        val key = arrayOf("x-mpu-key" to URLEncoder.encode(from.key, "UTF-8"), "x-mpu-upload-id" to from.id)
         val lanes = Semaphore(4)
         val done = coroutineScope {
             List(((size + PART - 1) / PART).toInt()) { i -> async { lanes.withPermit { part(i, key) } } }.awaitAll()
         }
-        return post("complete", *key) { JsonArray(done).toString().toRequestBody(Http.Json) }.address()
+        val url = post("complete", *key) { JsonArray(done).toString().toRequestBody(Http.Json) }.address()
+        note?.write(sofar.copy(url = url))
+        return url
     }
 
     private suspend fun part(i: Int, key: Array<Pair<String, String>>): JsonObject {
         val from = i.toLong() * PART
-        val bytes = withContext(Dispatchers.IO) { slice(from, min(PART.toLong(), size - from).toInt()) }
-        val answer = post("upload", *key, "x-mpu-part-number" to "${i + 1}") { progress.body(i, file.type, bytes::inputStream) }
-        return json("partNumber" to i + 1, "etag" to answer.text("etag"))
+        val length = min(PART.toLong(), size - from)
+        val etag = sofar.etags[i]?.also { progress.have(i, length) }
+            ?: post("upload", *key, "x-mpu-part-number" to "${i + 1}") { progress.body(i, file.type) { Slice(file.open(), from, length) } }.text("etag").also { sent(i, it) }
+        return json("partNumber" to i + 1, "etag" to etag)
+    }
+
+    @Synchronized
+    private fun sent(i: Int, etag: String) {
+        sofar = sofar.copy(etags = sofar.etags + (i to etag))
+        note?.write(sofar)
     }
 
     private suspend fun post(action: String, vararg more: Pair<String, String>, body: () -> RequestBody): JsonObject =
@@ -84,15 +114,6 @@ internal class BlobParts(private val file: Picked, private val size: Long, priva
         ).toHeaders()
     }
 
-    private fun slice(from: Long, length: Int): ByteArray = file.open().use { s ->
-        var skip = from
-        while (skip > 0) skip -= s.skip(skip).also { if (it <= 0) throw IOException("short file") }
-        val out = ByteArray(length)
-        var at = 0
-        while (at < length) at += s.read(out, at, length - at).also { if (it < 0) throw IOException("short file") }
-        out
-    }
-
     private fun safe(name: String): String {
         val ext = Regex("\\.[A-Za-z0-9]{1,5}$").find(name)?.value.orEmpty()
         val stem = name.removeSuffix(ext).replace(Regex("[^A-Za-z0-9_-]+"), "-").trim('-').take(60)
@@ -102,5 +123,25 @@ internal class BlobParts(private val file: Picked, private val size: Long, priva
     @Serializable
     private data class Status(val ready: Boolean = false, val access: String? = null, val maxBytes: Double = 0.0, val prefix: String = "edity")
 
-    private companion object { const val PART = 8 * 1024 * 1024 }
+    companion object { const val PART = 8 * 1024 * 1024 }
+}
+
+/** [length] bytes of a file, beginning at [from] */
+private class Slice(private val of: InputStream, from: Long, length: Long) : InputStream() {
+    private var left = length
+
+    init {
+        var skip = from
+        while (skip > 0) skip -= of.skip(skip).also { if (it <= 0) throw IOException("short file") }
+    }
+
+    override fun read(): Int = if (left <= 0) -1 else of.read().also { if (it < 0) throw IOException("short file") else left-- }
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (left <= 0) return -1
+        val n = of.read(b, off, min(len.toLong(), left).toInt())
+        if (n < 0) throw IOException("short file")
+        left -= n
+        return n
+    }
+    override fun close() = of.close()
 }

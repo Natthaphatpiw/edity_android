@@ -1,7 +1,13 @@
 package com.edity.app.core.net
 
+import kotlinx.serialization.json.JsonObject
+
 /** A call that did not work. [message] is Thai and may be shown as it is; [code] is the server's reason when it gave one (MOBILE_API 1.4) */
-class ApiException(val status: Int, override val message: String, val code: String? = null, /** the job that does this already, when the server names it */ val id: String? = null) : Exception(message) {
+class ApiException(
+    val status: Int, override val message: String, val code: String? = null, /** the job that does this already, when the server names it */ val id: String? = null,
+    /** everything the server said with it: a 409 brings the newer project along */
+    val answer: JsonObject? = null,
+) : Exception(message) {
     /** no network, or the server did not answer */
     val offline get() = status == 0
     val needsSignIn get() = status == 401

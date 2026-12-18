@@ -12,6 +12,17 @@ internal class Progress(private val size: Long, private val report: (Float) -> U
     private val total = AtomicLong()
     private val parts = ConcurrentHashMap<Int, Long>()
 
+    /** a part that went up before the app was closed */
+    fun have(part: Int, bytes: Long) {
+        parts[part] = bytes
+        report((total.addAndGet(bytes).toFloat() / size).coerceIn(0f, 1f))
+    }
+
+    fun restart() {
+        parts.clear()
+        total.set(0)
+    }
+
     fun body(part: Int, type: String, open: () -> InputStream): RequestBody = object : RequestBody() {
         override fun contentType() = type.toMediaTypeOrNull()
 

@@ -29,6 +29,14 @@ object Uploads {
         return whole(file.name, file.type, size, goal) { progress.body(0, file.type, file::open) }
     }
 
+    /** The same for a file nobody waits for: how far it got is written in [note], and the next call goes on from there */
+    internal suspend fun send(file: Picked, goal: UploadFor, note: UploadNote, onProgress: (Float) -> Unit = {}): String {
+        note.read(file.size)?.url?.let { return it }
+        val progress = Progress(file.size, onProgress)
+        if (file.size > BlobParts.PART) return BlobParts(file, file.size, goal, progress, note).send()
+        return whole(file.name, file.type, file.size, goal) { progress.body(0, file.type, file::open) }.also { note.write(SentSoFar(file.size, System.currentTimeMillis(), url = it)) }
+    }
+
     suspend fun send(bytes: ByteArray, name: String, type: String, goal: UploadFor, onProgress: (Float) -> Unit = {}): String {
         val progress = Progress(bytes.size.toLong(), onProgress)
         return whole(name, type, bytes.size.toLong(), goal) { progress.body(0, type, bytes::inputStream) }
