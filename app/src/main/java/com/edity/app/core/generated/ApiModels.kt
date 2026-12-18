@@ -526,17 +526,17 @@ object PatchFields {
 typealias PaymentKind = String
 
 object PaymentKinds {
+    const val STYLE_PACK = "style_pack"
     const val CREDITS = "credits"
     const val PRO_PLAN = "pro_plan"
     const val EMPLOYER_PRO = "employer_pro"
     const val AGENCY_PLAN = "agency_plan"
     const val UGC_PACK = "ugc_pack"
-    const val STYLE_PACK = "style_pack"
     const val ORDER = "order"
     const val CAMPAIGN = "campaign"
     const val JOB_FEATURED = "job_featured"
     const val PROFILE_BOOST = "profile_boost"
-    val all = listOf("credits", "pro_plan", "employer_pro", "agency_plan", "ugc_pack", "style_pack", "order", "campaign", "job_featured", "profile_boost")
+    val all = listOf("style_pack", "credits", "pro_plan", "employer_pro", "agency_plan", "ugc_pack", "order", "campaign", "job_featured", "profile_boost")
 }
 
 /** one of [PaymentModes], or a newer value this version does not know */
@@ -640,11 +640,13 @@ object PlannerStatuss {
 typealias RemovableTarget = String
 
 object RemovableTargets {
+    const val TEMPLATE = "template"
     const val JOB = "job"
     const val MESSAGE = "message"
     const val SERVICE = "service"
     const val REVIEW = "review"
-    val all = listOf("job", "message", "service", "review")
+    const val STYLE_PACK = "style_pack"
+    val all = listOf("template", "job", "message", "service", "review", "style_pack")
 }
 
 /** one of [ReportOutcomes], or a newer value this version does not know */
@@ -675,12 +677,14 @@ object ReportReasons {
 typealias ReportTarget = String
 
 object ReportTargets {
+    const val TEMPLATE = "template"
     const val JOB = "job"
     const val USER = "user"
     const val MESSAGE = "message"
     const val SERVICE = "service"
     const val REVIEW = "review"
-    val all = listOf("job", "user", "message", "service", "review")
+    const val STYLE_PACK = "style_pack"
+    val all = listOf("template", "job", "user", "message", "service", "review", "style_pack")
 }
 
 /** one of [ReviewAccessModes], or a newer value this version does not know */
@@ -1308,6 +1312,93 @@ data class CampaignMemberOrder(
 )
 
 @Serializable
+data class ChannelClip(
+    val id: String = "",
+    val title: String = "",
+    val url: String = "",
+    val thumb: String? = null,
+    /** when it was posted */
+    val postedAt: String? = null,
+    val views: Double = 0.0,
+    val likes: Double = 0.0,
+    val comments: Double = 0.0,
+    val shares: Double = 0.0,
+    /** likes, comments and shares of every 100 views; missing without views */
+    val engagementPct: Double? = null,
+    val source: String = "",
+)
+
+@Serializable
+data class ChannelClipInput(
+    val url: String = "",
+    val title: String? = null,
+    /** YYYY-MM-DD */
+    val postedAt: String? = null,
+    val views: Double? = null,
+    val likes: Double? = null,
+    val comments: Double? = null,
+    val shares: Double? = null,
+)
+
+@Serializable
+data class ChannelConnect(
+    val url: String = "",
+)
+
+@Serializable
+data class ChannelDay(
+    /** YYYY-MM-DD, Thai time */
+    val day: String = "",
+    val followers: Double? = null,
+    /** likes of all clips together */
+    val likes: Double? = null,
+    val videos: Double? = null,
+    /** manual: typed in by the creator. tiktok: read from TikTok with their permission */
+    val source: String = "",
+)
+
+@Serializable
+data class ChannelInput(
+    /** a profile link or a handle */
+    val account: String? = null,
+    val followers: Double? = null,
+    val likes: Double? = null,
+    val videos: Double? = null,
+)
+
+@Serializable
+data class ChannelStats(
+    /** none: nothing given yet. manual: the creator types the numbers. tiktok: connected */
+    val source: String = "",
+    /** this server has the keys to connect a TikTok account */
+    val canConnect: Boolean = false,
+    /** without the @ */
+    val handle: String? = null,
+    val url: String? = null,
+    /** the newest numbers, whichever day they are from */
+    val latest: ChannelDay? = null,
+    /** one row for each day that has numbers, oldest first, a year at most */
+    val days: List<ChannelDay> = emptyList(),
+    /** newest first, 50 at most */
+    val clips: List<ChannelClip> = emptyList(),
+    /** of the clips above */
+    val avgViews: Double? = null,
+    val engagementPct: Double? = null,
+    /** when TikTok was last read */
+    val syncedAt: String? = null,
+    /** TikTok no longer answers for this account: connect it again */
+    val expired: Boolean? = null,
+    /** what the creator profile says about TikTok, to start the form with */
+    val profile: ChannelStatsProfile? = null,
+)
+
+@Serializable
+data class ChannelStatsProfile(
+    val url: String? = null,
+    val followers: Double? = null,
+)
+
+@Serializable
 data class ChromaKey(
     val color: String = "",
     /** 0..1, how far from the key colour still counts as background */
@@ -1555,12 +1646,55 @@ data class ClipTemplate(
     /** credit cost for Free users to unlock a paid template without Pro */
     val creditPrice: Double? = null,
     val createdAt: String = "",
+    /** the Edity team took it down: its author, and whoever opened it with credits before, still get it */
+    val removedAt: String? = null,
 )
 
 @Serializable
 data class ClipTransition(
     val type: TransitionType = "",
     val duration: Double = 0.0,
+)
+
+@Serializable
+data class CloudProject(
+    /** the project's own id */
+    val id: String = "",
+    val name: String = "",
+    val aspectRatio: AspectRatio = "",
+    /** seconds */
+    val duration: Double = 0.0,
+    /** a small picture (data URL) for lists */
+    val thumb: String? = null,
+    /** goes up by one with every save */
+    val version: Double = 0.0,
+    /** the device that saved it last, e.g. "iPhone" */
+    val device: String = "",
+    val keepFiles: Boolean = false,
+    /** the user's own files it uses, and how many of them are kept here */
+    val files: Double = 0.0,
+    val filesKept: Double = 0.0,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class CloudProjectDetail(
+    val project: CloudProject = CloudProject(),
+    /** as it was saved: uploads have no `url`, no thumbnail and no AI upload in it */
+    val data: Project = Project(),
+    val files: List<ProjectFile> = emptyList(),
+)
+
+@Serializable
+data class CloudProjects(
+    /** how many the plan keeps */
+    val max: Double = 0.0,
+    val items: List<CloudProject> = emptyList(),
+    /** null when there is nothing after this page */
+    val nextCursor: String? = null,
+    /** how many there are in all, on every page */
+    val total: Double = 0.0,
 )
 
 @Serializable
@@ -2336,6 +2470,13 @@ data class FinanceSummaryByMonth(
 )
 
 @Serializable
+data class HandleCheck(
+    val ok: Boolean = false,
+    /** why not, in words to show beside the field */
+    val message: String? = null,
+)
+
+@Serializable
 data class HookPick(
     val label: String = "",
     /** why this moment stops the scroll */
@@ -2447,6 +2588,12 @@ data class JobPost(
     val status: String = "",
     val proposalCount: Double = 0.0,
     val createdAt: String = "",
+    /** pictures of the post, up to JOB_IMAGES_MAX, in the order the poster put them (POST /v1/uploads kind "image") */
+    val images: List<String> = emptyList(),
+    /** who is hiring, for the head of the post */
+    val employer: JobPostEmployer? = null,
+    /** the signed-in creator already sent an offer */
+    val applied: Boolean? = null,
     val dealType: DealType = "",
     /** a clip showing the kind of work wanted */
     val referenceUrl: String? = null,
@@ -2471,6 +2618,40 @@ data class JobPost(
     val fixedPrice: Double? = null,
     /** the Edity team took it down, whatever `status` says: only its owner still gets it, and nobody can be hired from it */
     val removedAt: String? = null,
+)
+
+@Serializable
+data class JobPostEmployer(
+    val id: String = "",
+    val name: String = "",
+    val verified: Boolean = false,
+    val kind: EmployerKind = "",
+    val logo: String? = null,
+)
+
+@Serializable
+data class JobTextDraft(
+    val title: String = "",
+    val body: String = "",
+    val category: MarketCategory? = null,
+    val platforms: List<SocialPlatform> = emptyList(),
+    val deliverables: List<String> = emptyList(),
+    val budgetMin: Double? = null,
+    val budgetMax: Double? = null,
+    val creatorsWanted: Double? = null,
+    val followerMin: Double? = null,
+    /** YYYY-MM-DD */
+    val due: String? = null,
+    val dealType: DealType? = null,
+    val sendsProduct: Boolean? = null,
+)
+
+@Serializable
+data class KeepFileRequest(
+    val assetId: String = "",
+    /** the address the upload answered with */
+    val url: String = "",
+    val name: String? = null,
 )
 
 @Serializable
@@ -2634,6 +2815,20 @@ data class MemoryEvent(
     val at: String = "",
     val kind: MemoryEventKind = "",
     val text: String = "",
+)
+
+@Serializable
+data class Notice(
+    val id: String = "",
+    val at: String = "",
+    /** takedown: taken down. restore: put back after the owner had read that it was taken down */
+    val kind: String = "",
+    val target: RemovableTarget = "",
+    /** what it was called */
+    val title: String = "",
+    val reason: ReportReason? = null,
+    /** where its owner finds it in the web app */
+    val path: String? = null,
 )
 
 @Serializable
@@ -2913,6 +3108,8 @@ data class PlanInfo(
     val reviewLinksPerMonth: Double? = null,
     /** AI script + compliance checks per month (-1 = unlimited) */
     val scriptsPerMonth: Double? = null,
+    /** editor projects kept in the account (/v1/projects) */
+    val maxProjects: Double? = null,
 )
 
 @Serializable
@@ -2940,6 +3137,8 @@ data class PlannerCheck(
 data class PlannerData(
     val items: List<PlannerItem> = emptyList(),
     val orders: List<PlannerOrder> = emptyList(),
+    /** more orders than these: go on with GET /v1/hub/planner/orders?cursor= (Paged<PlannerOrder>) */
+    val ordersPage: PageInfo? = null,
 )
 
 @Serializable
@@ -3082,6 +3281,7 @@ data class PlanState(
     val plan: PlanId = "",
     val until: String? = null,
     val plans: Map<String, PlanInfo> = emptyMap(),
+    /** `usedBytes` is everything that counts: the video library, and `projectBytes` of files kept with projects */
     val storage: PlanStateStorage = PlanStateStorage(),
     /** when the next monthly credits arrive (paid plans) */
     val nextCreditsAt: String? = null,
@@ -3107,6 +3307,9 @@ data class PlanStateStorage(
     val limitBytes: Double = 0.0,
     val videos: Double = 0.0,
     val maxVideos: Double? = null,
+    val projectBytes: Double? = null,
+    val projects: Double? = null,
+    val maxProjects: Double? = null,
 )
 
 @Serializable
@@ -3167,6 +3370,16 @@ data class Project(
 )
 
 @Serializable
+data class ProjectFile(
+    val assetId: String = "",
+    val name: String = "",
+    val contentType: String = "",
+    val bytes: Double = 0.0,
+    /** opens for 12 to 24 hours, reads by Range */
+    val url: String = "",
+)
+
+@Serializable
 data class PropKey(
     val t: Double = 0.0,
     val v: Double = 0.0,
@@ -3179,6 +3392,7 @@ data class Proposal(
     val jobId: String = "",
     val creatorId: String = "",
     val creator: ProposalCreator? = null,
+    /** may be empty: the creator's profile goes along with every offer */
     val message: String = "",
     val price: Double = 0.0,
     val days: Double = 0.0,
@@ -3191,9 +3405,13 @@ data class ProposalCreator(
     val id: String = "",
     val handle: String = "",
     val name: String = "",
+    val avatar: String? = null,
+    /** one line under the name, e.g. "รีวิวสกินแคร์ผิวแพ้ง่าย พูดตรง" */
+    val tagline: String = "",
     val platforms: List<PlatformStat> = emptyList(),
     val rating: Double = 0.0,
     val reviewCount: Double = 0.0,
+    val completedOrders: Double = 0.0,
     val verified: Boolean = false,
     val level: CreatorLevel = "",
 )
@@ -3414,10 +3632,29 @@ data class ReviseResult(
 )
 
 @Serializable
+data class SavedProject(
+    val project: CloudProject = CloudProject(),
+    /** asset ids whose files are not kept here yet; empty when `keepFiles` is off */
+    val missing: List<String> = emptyList(),
+)
+
+@Serializable
 data class SavedVideo(
     val video: CreatorVideo = CreatorVideo(),
     /** Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413. */
     val projectSaved: Boolean? = null,
+)
+
+@Serializable
+data class SaveProjectRequest(
+    /** 0 for one that was never saved here, otherwise the version this device had */
+    val baseVersion: Double = 0.0,
+    val data: Project = Project(),
+    val device: String = "",
+    val thumb: String? = null,
+    val keepFiles: Boolean? = null,
+    /** made new for every save: sending the same save again changes nothing */
+    val saveId: String = "",
 )
 
 @Serializable
@@ -3685,6 +3922,8 @@ data class StylePack(
     val status: String = "",
     val createdAt: String = "",
     val owned: Boolean? = null,
+    /** the Edity team took it down: its author and whoever has it already still get it */
+    val removedAt: String? = null,
 )
 
 @Serializable
@@ -4006,6 +4245,8 @@ data class WaitingCounts(
     val invites: Double = 0.0,
     /** new messages from the media kit */
     val inquiries: Double = 0.0,
+    /** what the Edity team told them and they have not read: GET /v1/me/notices */
+    val notices: Double = 0.0,
 )
 
 @Serializable

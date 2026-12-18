@@ -101,6 +101,8 @@ object Labels {
         "job" to "ทีม Edity นำประกาศนี้ออกแล้ว มีแค่คุณที่ยังเห็น และจ้างจากประกาศนี้ไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม",
         "service" to "ทีม Edity นำบริการนี้ออกแล้ว มีแค่คุณที่ยังเห็น แก้ไขหรือเปิดขายไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม",
         "review" to "ทีม Edity นำรีวิวนี้ออกแล้ว มีแค่คุณที่ยังเห็น",
+        "template" to "ทีม Edity นำเทมเพลตนี้ออกแล้ว มีแค่คุณที่ยังเห็น แก้ไขหรือเผยแพร่ไม่ได้",
+        "style_pack" to "ทีม Edity นำ Style Pack นี้ออกแล้ว มีแค่คุณที่ยังเห็น แก้ไขหรือเปิดขายไม่ได้ คนที่มีอยู่แล้วใช้ต่อได้",
     )
     val reportOutcomes: Map<String, String> = linkedMapOf(
         "action_taken" to "ผิดกฎ จัดการแล้ว",
@@ -122,6 +124,8 @@ object Labels {
         "job" to "ประกาศงาน",
         "service" to "บริการ",
         "review" to "รีวิว",
+        "template" to "เทมเพลต",
+        "style_pack" to "Style Pack",
     )
     val reviewTags: Map<String, String> = linkedMapOf(
         "caption" to "แก้ข้อความ/ซับ",
