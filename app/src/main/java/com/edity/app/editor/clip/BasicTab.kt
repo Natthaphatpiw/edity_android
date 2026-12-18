@@ -1,12 +1,15 @@
 package com.edity.app.editor.clip
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -19,6 +22,7 @@ import com.edity.app.design.Corner
 import com.edity.app.design.Palette
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.focusEdge
 import com.edity.app.design.medium
 import com.edity.app.design.tabular
 import com.edity.app.editor.engine.Keys
@@ -52,10 +56,11 @@ import kotlin.math.max
 internal fun BasicTab(model: EditorModel, clip: Clip) {
     if (clip.isSticker) PanelPart("สติกเกอร์") {
         PanelRow("อีโมจิ") {
+            val touch = remember { MutableInteractionSource() }
             BasicTextField(
                 clip.emoji.orEmpty(), { v -> model.type(clip.id) { it.copy(emoji = v) } },
-                Modifier.width(96.dp).background(Palette.N100, Corner.tile).heightIn(min = 52.dp).padding(8.dp).semantics { contentDescription = "อีโมจิของสติกเกอร์" },
-                textStyle = Type.Xl.copy(textAlign = TextAlign.Center), singleLine = true,
+                Modifier.width(96.dp).background(Palette.N100, Corner.tile).focusEdge(touch, Corner.tile).heightIn(min = 52.dp).padding(8.dp).semantics { contentDescription = "อีโมจิของสติกเกอร์" },
+                textStyle = Type.Xl.copy(textAlign = TextAlign.Center), singleLine = true, interactionSource = touch, cursorBrush = SolidColor(Palette.Ink),
             )
         }
         ClipSlider(model, clip, "ขนาด", clip.stickerSize, 40.0..600.0, 1.0, Shown.plain) { c, v -> c.copy(size = v) }

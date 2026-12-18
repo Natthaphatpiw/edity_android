@@ -2,6 +2,7 @@ package com.edity.app.editor.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,7 @@ import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Star
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.focusEdge
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.semibold
@@ -140,13 +142,14 @@ private fun ChatFoot(model: EditorModel, chat: EditorChat, field: FocusRequester
         }
     }
     AiNotice("ผู้ช่วย AI")
+    val touch = remember { MutableInteractionSource() }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
         BasicTextField(
             chat.draft, { chat.draft = it },
             Modifier.weight(1f).focusRequester(field).semantics { contentDescription = "ข้อความถึงน้อง Edity" },
-            textStyle = Type.Base.copy(color = Palette.Ink), maxLines = 5, cursorBrush = SolidColor(Palette.Ink),
+            textStyle = Type.Base.copy(color = Palette.Ink), maxLines = 5, cursorBrush = SolidColor(Palette.Ink), interactionSource = touch,
             decorationBox = { inner ->
-                Box(Modifier.background(Palette.N100, Corner.inner).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.background(Palette.N100, Corner.inner).focusEdge(touch, Corner.inner).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (chat.draft.isEmpty()) Text(if (chat.edited) "อยากแก้อะไร พิมพ์บอกได้เลย" else "พิมพ์สิ่งที่อยากได้ เช่น ตัดคลิปรีวิวน้ำหอมให้น่าสนใจสำหรับวัยรุ่น", color = Palette.Muted, maxLines = 2)
                     inner()
                 }
