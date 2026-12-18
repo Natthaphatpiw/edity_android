@@ -2,10 +2,13 @@ package com.edity.app.make.home
 
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -17,6 +20,7 @@ import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.EdityCard
 import com.edity.app.design.PillButton
+import com.edity.app.design.Star
 import com.edity.app.design.grown
 import com.edity.app.make.cut.CutDesk
 import com.edity.app.make.cut.CutOrder
@@ -24,9 +28,15 @@ import com.edity.app.make.studio.ClipsPart
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 
-/** the first screen of a wide window: the box for the clips to cut on the left, what is [next] on the right */
+/** the first screen of a wide window: the box for the clips to cut on the left, what is [next] on the right with น้อง Edity standing behind it */
 @Composable
-internal fun HomeDesk(next: @Composable () -> Unit) = HomePair(next) {
+internal fun HomeDesk(next: @Composable () -> Unit) = HomePair({
+    Box {
+        // its feet stay behind the card
+        Star(Modifier.align(Alignment.TopEnd), size = 148.dp)
+        Column(Modifier.padding(top = 132.dp)) { next() }
+    }
+}) {
     val nav = LocalNav.current
     val pick = pickMedia(PickVisualMedia.VideoOnly, CutOrder.CLIPS) { CutDesk.addClips(it) }
     fun cut(follows: Boolean) {

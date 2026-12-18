@@ -107,7 +107,6 @@ One piece each, so the whole app reacts alike. With "Remove animations" on they 
 | `StepperRow` | a small count between minus and plus; money is typed in a `NumberField` |
 | `CountBadge`, `CountMark` | a waiting number; it jumps only when it goes up, never on the first answer (null until then) |
 | `Page(onRefresh = …)`, `BottomSheet(onRefresh = …)` | pull down to load again; a screen reader has it as an action |
-| `Figure` | น้อง Edity, drawn as vectors, walking along a card (`make/home/Stroll.kt`) |
 | `feelSwitch`, `feelHeld`, `feelReady` | the three moments the phone taps back |
 | `WhiteBarMarks()` | the clock and the battery in white while something black fills the screen |
 

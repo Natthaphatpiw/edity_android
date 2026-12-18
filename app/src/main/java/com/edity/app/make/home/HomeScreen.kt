@@ -52,13 +52,13 @@ fun HomeScreen() {
             }
         },
     ) {
-        val next = @Composable { StrolledOn { if (planner != null) NextUp(planner) else GuestCard() } }
+        val next = @Composable { if (planner != null) NextUp(planner) else GuestCard() }
         with(whole) {
             item("bar") { HomeBar() }
             if (AppConfig.now.message.isNotBlank() || AppConfig.now.update == "offer") item("notice") { TeamNotice() }
             item("hero") { if (wide) HomeDesk(next) else Hero() }
-            if (!wide) item("next") { next() }
             item("tools") { EdityCard(padding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { ToolGrid(Tools.home, wide = wide) } }
+            if (!wide) item("next") { next() }
             item("jobs") { if (wide) HomePair({ HirePeople(services) }, level = true) { NewJobsCard(jobs) } else NewJobs(jobs) }
             if (!wide) item("hire") { HirePeople(services) }
             item("templates") { TemplateRack(templates) }
@@ -67,5 +67,5 @@ fun HomeScreen() {
 }
 
 /** what stands on the page, from the top, for finding the place again when a window is pulled wider */
-private val PhoneHome = listOf("bar", "hero", "next", "tools", "jobs", "hire", "templates")
+private val PhoneHome = listOf("bar", "hero", "tools", "next", "jobs", "hire", "templates")
 private val WideHome = PhoneHome - setOf("next", "hire")
