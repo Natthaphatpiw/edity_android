@@ -1670,6 +1670,8 @@ data class CloudProject(
     val version: Double = 0.0,
     /** the device that saved it last, e.g. "iPhone" */
     val device: String = "",
+    /** the save that made this version: a device that never heard back finds its own save here, and it is no conflict */
+    val saveId: String = "",
     val keepFiles: Boolean = false,
     /** the user's own files it uses, and how many of them are kept here */
     val files: Double = 0.0,
@@ -1681,8 +1683,8 @@ data class CloudProject(
 @Serializable
 data class CloudProjectDetail(
     val project: CloudProject = CloudProject(),
-    /** as it was saved: uploads have no `url`, no thumbnail and no AI upload in it */
-    val data: Project = Project(),
+    /** as it was saved: uploads have no `url`, no thumbnail and no AI upload in it. Left out when `have` is the version it is at */
+    val data: Project? = null,
     val files: List<ProjectFile> = emptyList(),
 )
 
