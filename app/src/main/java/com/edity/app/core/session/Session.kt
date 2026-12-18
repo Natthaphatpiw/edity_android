@@ -143,6 +143,7 @@ object Session {
         apiToken = null
         authToken = null
         com.edity.app.make.cut.Cut.putAside()
+        com.edity.app.make.cut.ToolShelf.putAside()
         com.edity.app.make.cut.CutDesk.forgetAccount()
         ProjectShelf.select(null)
         user = null

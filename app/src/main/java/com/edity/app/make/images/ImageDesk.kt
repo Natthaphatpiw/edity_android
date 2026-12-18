@@ -5,31 +5,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.edity.app.core.Core
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.media.Picked
-import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.editor.Editor
 import com.edity.app.make.cut.Ai
+import com.edity.app.make.cut.AiRun
+import com.edity.app.make.cut.AiStage
+import com.edity.app.make.cut.HeldTool
 import com.edity.app.make.cut.at
 import com.edity.app.make.cut.flag
-import com.edity.app.make.cut.quietly
 import com.edity.app.make.cut.read
-import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.cut.words
 import com.edity.app.make.templates.ratioOf
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.Serializable
 
-/** What is being drawn and what was drawn. One for the app: a picture that was paid for lands on the shelf even when its screen was left */
+/** What is being drawn and what was drawn. One for the app: a picture that was paid for lands on the shelf even when its screen was left or the app was closed */
 internal object ImageDesk {
     enum class Work { Draw, Edit, Find }
 
@@ -48,11 +45,6 @@ internal object ImageDesk {
     /** ticked to go into a clip */
     var picked by mutableStateOf<Set<String>>(emptySet())
         private set
-    /** when the running work began, and which it is */
-    var started by mutableStateOf<Long?>(null)
-        private set
-    var doing by mutableStateOf(Work.Draw)
-        private set
     /** what is missing, as a sentence */
     var missing by mutableStateOf<String?>(null)
     var error by mutableStateOf<ApiException?>(null)
@@ -69,16 +61,23 @@ internal object ImageDesk {
 
     private const val GUEST = "guest"
     private var owner: String? = null
-    private var job: Job? = null
 
     val picture get() = all.firstOrNull { it.id == shown } ?: all.firstOrNull()
-    val busy get() = started != null
+    val busy get() = tool.busy
     val can get() = Ai.status?.images
     /** neither AI is set up on the server */
     val closed get() = Ai.status != null && can?.gemini != true && can?.openai != true
     val cost get() = Ai.typical?.image?.takeIf { it > 0 }?.whole
 
+    /** the screen opened: the account's shelf, and what was under way when the app was closed goes on */
     suspend fun open() {
+        load()
+        tool.open()
+        try { Ai.load() } catch (_: ApiException) { }
+        if (can?.gemini != true && can?.openai == true) maker = "openai"
+    }
+
+    private suspend fun load() {
         val id = Session.user?.id ?: GUEST
         val before = owner
         if (before != id) {
@@ -86,7 +85,6 @@ internal object ImageDesk {
             // what was brought in before signing in comes along; another account starts with its own shelf
             val carried = if (before == GUEST) all else emptyList()
             if (carried.isEmpty()) {
-                stop()
                 picked = emptySet()
                 shown = null
                 clearErrors()
@@ -94,8 +92,6 @@ internal object ImageDesk {
             keep(carried + ImageShelf.load(id))
             if (carried.isNotEmpty()) ImageShelf.save(emptyList(), GUEST)
         }
-        quietly { Ai.load() }
-        if (can?.gemini != true && can?.openai == true) maker = "openai"
     }
 
     fun clearErrors() {
@@ -114,56 +110,44 @@ internal object ImageDesk {
         return missing == null
     }
 
+    /** what a picture is asked for; written down, so it can be asked again after the app was closed. [from] is the one that is changed */
+    @Serializable
+    data class Ask(val work: Work, val words: String, val style: String, val aspect: String, val maker: String, val look: String, val from: String? = null)
+    val tool = HeldTool("picture", Ask.serializer(), work = ::make)
+
     fun go() {
         if (busy || !ready()) return
-        val what = work
-        val words = when (what) { Work.Draw -> prompt; Work.Edit -> change; Work.Find -> search }.trim()
-        val from = if (what == Work.Edit) picture ?: return else null
+        val words = when (work) { Work.Draw -> prompt; Work.Edit -> change; Work.Find -> search }.trim()
+        val from = if (work == Work.Edit) picture ?: return else null
         // a change keeps the look of the picture it starts from; a photo has none of its own
-        val style = from?.takeIf { it.drawn }?.style ?: style
-        val aspect = from?.aspect ?: aspect
-        val maker = maker
-        doing = what
-        started = System.currentTimeMillis()
-        job = Core.scope.launch {
-            try {
-                open()
-                val body = if (what == Work.Find) json("mode" to "search", "query" to words, "look" to look) else json(
-                    "mode" to "generate", "provider" to maker, "prompt" to words, "look" to Labels.imageStudioStylesLook[style], "style" to style, "aspect" to aspect, "enhance" to (from == null),
-                    "source" to from?.let { PictureWork.source(it.path) ?: throw ApiException(400, "เปิดรูปนี้ไม่ได้ ลองรูปอื่น") },
-                )
-                val made = Api.post<JsonElement>("/v1/ai/image", body, timeout = 180).at("image")
-                val raw = withContext(Dispatchers.Default) { runCatching { Base64.decode(made.at("data").words.orEmpty(), Base64.DEFAULT) }.getOrNull() }
-                val white = made.at("whiteBackground").flag == true
-                val ready = raw?.let { PictureWork.prepare(it, cutout = white) } ?: throw ApiException(502, "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง")
-                put(ready) { id, file ->
-                    ShelfPicture(
-                        id, file, words, made.at("enhancedPrompt").words, if (what == Work.Find) "" else style, aspect, if (what == Work.Find) "library" else maker,
-                        made.at("transparent").flag == true || white || what == Work.Draw && style in ImageWords.cutouts, ready.width, ready.height, from?.id, made.at("credit").read(),
-                    )
-                }
-                if (what == Work.Edit) change = ""
-                quietly { Session.refresh() }
-            } catch (e: ApiException) {
-                error = when {
-                    e.needsSignIn -> ApiException(e.status, "เข้าสู่ระบบก่อนสร้างภาพด้วย AI", e.code)
-                    e.needsCredits -> ApiException(e.status, if (sellsHere) "เครดิตไม่พอสำหรับสร้างภาพ เติมเครดิตแล้วสร้างต่อได้ทันที" else "เครดิตไม่พอสำหรับสร้างภาพ", e.code)
-                    else -> e
-                }
-            } finally {
-                started = null
-            }
+        tool.begin(Ask(work, words, from?.takeIf { it.drawn }?.style ?: style, from?.aspect ?: aspect, maker, look, from?.id))
+    }
+
+    private suspend fun make(ask: Ask, run: AiRun) {
+        load()
+        val id = "img_" + run.id.removePrefix("run_")
+        // it came back just before the app was closed
+        if (all.any { it.id == id }) { shown = id; return }
+        val found = ask.work == Work.Find
+        val body = if (found) json("mode" to "search", "query" to ask.words, "look" to ask.look) else json(
+            "mode" to "generate", "provider" to ask.maker, "prompt" to ask.words, "look" to Labels.imageStudioStylesLook[ask.style], "style" to ask.style, "aspect" to ask.aspect, "enhance" to (ask.from == null),
+            "source" to ask.from?.let { f -> all.firstOrNull { it.id == f }?.let { PictureWork.source(it.path) } ?: throw ApiException(400, "เปิดรูปที่จะแก้ไม่ได้ ลองรูปอื่น") },
+        )
+        val made = AiStage.ask("/v1/ai/image", body, run, "image").at("image")
+        val raw = withContext(Dispatchers.Default) { runCatching { Base64.decode(made.at("data").words.orEmpty(), Base64.DEFAULT) }.getOrNull() }
+        val white = made.at("whiteBackground").flag == true
+        val ready = raw?.let { PictureWork.prepare(it, cutout = white) } ?: throw ApiException(502, "ทำภาพไม่สำเร็จ ลองใหม่อีกครั้ง")
+        put(ready, id) { file ->
+            ShelfPicture(
+                id, file, ask.words, made.at("enhancedPrompt").words, if (found) "" else ask.style, ask.aspect, if (found) "library" else ask.maker,
+                made.at("transparent").flag == true || white || ask.work == Work.Draw && ask.style in ImageWords.cutouts, ready.width, ready.height, ask.from, made.at("credit").read(),
+            )
         }
+        if (ask.work == Work.Edit && change.trim() == ask.words) change = ""
     }
 
-    fun stop() {
-        job?.cancel()
-        started = null
-    }
-
-    private suspend fun put(ready: PictureWork.Ready, make: (id: String, file: String) -> ShelfPicture) {
-        val id = Editor.newId("img")
-        val new = make(id, "$id.${ready.ext}")
+    private suspend fun put(ready: PictureWork.Ready, id: String = Editor.newId("img"), make: (file: String) -> ShelfPicture) {
+        val new = make("$id.${ready.ext}")
         withContext(Dispatchers.IO) { runCatching { new.path.writeBytes(ready.data) } }.onFailure { throw ApiException(400, "เก็บภาพไม่สำเร็จ พื้นที่ในเครื่องอาจเต็ม") }
         keep(listOf(new) + all)
         shown = id
@@ -185,7 +169,8 @@ internal object ImageDesk {
             val ready = raw?.let { PictureWork.prepare(it, cutout = false) } ?: throw ApiException(400, "เปิดรูปนี้ไม่ได้ ลองรูปอื่น")
             val ratio = ready.width.toFloat() / ready.height
             val shape = ImageWords.shapes.minBy { abs(ratioOf(it.key) - ratio) }.key
-            put(ready) { id, file -> ShelfPicture(id, file, photo.name.substringBeforeLast('.'), style = "editorial-photo", aspect = shape, maker = "upload", width = ready.width, height = ready.height) }
+            val id = Editor.newId("img")
+            put(ready, id) { file -> ShelfPicture(id, file, photo.name.substringBeforeLast('.'), style = "editorial-photo", aspect = shape, maker = "upload", width = ready.width, height = ready.height) }
             work = Work.Edit
         } catch (e: ApiException) {
             error = e

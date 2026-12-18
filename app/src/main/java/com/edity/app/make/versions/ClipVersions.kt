@@ -33,14 +33,17 @@ import kotlinx.serialization.json.JsonElement
 
 /** New versions of a finished clip: the server lays out the project, this phone renders it, the library keeps the file */
 internal object ClipVersions {
-    /** the clip as a file of the editor's, for one piece of work; hand it to [Editor.discard] afterwards */
-    suspend fun footage(v: CreatorVideo): MediaAsset {
-        val id = Editor.newId("ast")
-        if (!Editor.fetch(MediaAsset(id = id, kind = "video", name = v.title, url = v.url))) throw ApiException(0, "โหลดวิดีโอไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
+    /**
+     * The clip as a file of the editor's, for one piece of work; hand it to [Editor.discard] afterwards. Work that is done again after the
+     * app was closed gives an [id] of its own, so the copy of the last time is replaced
+     */
+    suspend fun footage(v: CreatorVideo, id: String = Editor.newId("ast")): MediaAsset {
+        val web = "${id}_web"
+        if (!Editor.fetch(MediaAsset(id = web, kind = "video", name = v.title, url = v.url))) throw ApiException(0, "โหลดวิดีโอไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
         try {
-            return Editor.take(Picked.of(Editor.file(id) ?: throw ApiException(400, "เปิดคลิปนี้ไม่ได้"), "video/mp4"), name = v.title)
+            return Editor.take(Picked.of(Editor.file(web) ?: throw ApiException(400, "เปิดคลิปนี้ไม่ได้"), "video/mp4"), id, v.title)
         } finally {
-            withContext(NonCancellable) { Editor.discard(listOf(id)) }
+            withContext(NonCancellable) { Editor.discard(listOf(web)) }
         }
     }
 

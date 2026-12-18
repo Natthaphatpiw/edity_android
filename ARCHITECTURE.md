@@ -72,6 +72,8 @@ fun VideosScreen() {
 
 **AI edits outlive the app.** `Cut` and `EditorChat` write each request down as a `HeldCut` in the account's `drafts/…/held` folder: one for the studio, one per project. Opening the app or the project goes on with it. Every AI call names its step (MOBILE_API 5.5), and the server does and charges a step of a run once, so going on means asking the same steps again under the same run id. Two rules keep it from charging twice: a new request always gets a new `AiRun`, and whatever a step returned is put in `CutWork.Kept` before the next one starts. `HeldState` holds the wording for every place that shows it.
 
+**The smaller AI tools outlive it too.** A picture, a template and the openings of a clip use `HeldTool`: one request at a time, kept as a small file in the account's `drafts/…/tools` folder (`ToolShelf`) and asked again under its run when the tool opens. What came back but was not used yet (a laid-out template, picked openings, filmed takes) lies in the same folder; a media file named there is not thrown away. `ToolStopped`, `ToolWorking` and `MayClose` show how it stands. What was heard in a clip is kept under the clip's own run, so it is paid for once whoever needs it.
+
 **Selling.** Hide what `AppConfig.now.features` says: `payments` every buy button, `digitalSales` credits, Pro, paid templates, style packs and boosts.
 
 ## Sheets, dialogs, the sign-in gate

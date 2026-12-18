@@ -26,7 +26,6 @@ import com.edity.app.core.session.Session
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
-import com.edity.app.design.Corner
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
@@ -41,17 +40,17 @@ import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
 import com.edity.app.design.SampleTag
 import com.edity.app.design.Segmented
-import com.edity.app.design.Spinner
 import com.edity.app.design.Text
 import com.edity.app.design.TextArea
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.pressRow
-import com.edity.app.design.raised
 import com.edity.app.editor.openEditor
 import com.edity.app.make.cut.Ai
+import com.edity.app.make.cut.MayClose
+import com.edity.app.make.cut.ToolStopped
+import com.edity.app.make.cut.ToolWorking
 import com.edity.app.make.cut.freeAi
-import com.edity.app.make.cut.quietly
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.templates.MadeTemplate
 import com.edity.app.make.templates.PublishTemplate
@@ -71,7 +70,8 @@ fun TemplateNewScreen() {
     val list = rememberLazyListState()
     val spec = maker.spec
     val making = maker.busy == TemplateMaker.Busy.Making
-    LaunchedEffect(Unit) { quietly { Ai.load() } }
+    LaunchedEffect(Session.user?.id) { maker.open() }
+    LaunchedEffect(maker.title, maker.about, maker.premium) { maker.keep() }
     var seen by rememberSaveable { mutableIntStateOf(maker.arrived) }
     LaunchedEffect(maker.arrived) { if (maker.arrived != seen) { seen = maker.arrived; list.animateScrollToItem(2) } }
     fun ask(again: Boolean) { if (maker.ready(again)) nav.withAccount("วางเทมเพลตด้วย AI") { maker.make(again) } }
@@ -82,11 +82,11 @@ fun TemplateNewScreen() {
         bottom = {
             maker.missing?.let { Notice(it, tone = NoticeTone.Warn) }
             CallError(maker.error)
+            ToolStopped(maker.tool) { it.words }
             when {
-                making -> Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).raised(Corner.pill, Palette.Card).padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spinner(size = 22.dp)
-                    Text("AI กำลังวางเทมเพลต", Modifier.weight(1f), style = Type.Base.medium)
-                    PillButton("ยกเลิก", maker::stop, kind = ButtonKind.Line, size = ButtonSize.Small)
+                making -> {
+                    MayClose("เทมเพลต")
+                    ToolWorking(if (maker.tool.resumed) "วางเทมเพลตที่ค้างไว้ต่อ" else "AI กำลังวางเทมเพลต", maker.tool.began, maker.tool::giveUp)
                 }
                 spec != null -> PillButton(if (maker.busy == TemplateMaker.Busy.Opening) "กำลังเปิด Editor" else "ลองใช้ใน Editor", { scope.launch { maker.tryOut()?.let { nav.openEditor(it) } } }, Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = maker.busy == null, busy = maker.busy == TemplateMaker.Busy.Opening)
                 else -> {

@@ -34,13 +34,13 @@ internal data class AiFile(val uri: String = "", val mimeType: String = "", val 
         /** the server takes no larger body; bigger clips go through the file store */
         private const val DIRECT = 4L shl 20
 
-        /** [log]: the request it is for, when that can go on after the app was closed */
-        suspend fun of(clip: MediaAsset, run: String, log: AiRun? = null): AiFile {
-            kept[clip.id]?.let { return it }
-            val step = "upload:${clip.id}"
+        /** [log]: the request it is for, when that can go on after the app was closed. [key]: which clip it is, when its id is a new one every time */
+        suspend fun of(clip: MediaAsset, run: String, log: AiRun? = null, key: String = clip.id): AiFile {
+            kept[key]?.let { return it }
+            val step = "upload:$key"
             // handed over just before the app was closed
             val was = log?.let { AiStage.earlier(step, it, free = true, within = 46 * 3_600_000L) }
-            was?.result.read<AiFile>()?.let { return ready(it, clip, was!!.at) }
+            was?.result.read<AiFile>()?.let { return ready(it, key, was!!.at) }
             val file = Editor.file(clip.id) ?: throw ApiException(400, "ไม่พบไฟล์ ${clip.name} ในเครื่อง เลือกคลิปใหม่อีกครั้ง")
             val type = Picked.of(file).type.takeIf { it.startsWith("video/") } ?: "video/mp4"
             val f = if (file.length() <= DIRECT) direct(file, clip.name, type, run) else {
@@ -48,11 +48,11 @@ internal data class AiFile(val uri: String = "", val mimeType: String = "", val 
                 val body = json("blobUrl" to url, "name" to clip.name, "mimeType" to type)
                 (if (log != null) AiStage.run("upload", body, log, step) else AiStage.run("upload", body, run)).read<AiFile>() ?: throw lost()
             }
-            return ready(f, clip, System.currentTimeMillis())
+            return ready(f, key, System.currentTimeMillis())
         }
 
         /** waits until the AI can read it */
-        private suspend fun ready(file: AiFile, clip: MediaAsset, sent: Long): AiFile {
+        private suspend fun ready(file: AiFile, key: String, sent: Long): AiFile {
             var f = file
             val started = System.currentTimeMillis()
             while (f.state != null && f.state != "ACTIVE") {
@@ -60,7 +60,7 @@ internal data class AiFile(val uri: String = "", val mimeType: String = "", val 
                 delay(3000)
                 f = Api.get("/v1/ai/files/${f.name.removePrefix("files/")}")
             }
-            return f.copy(sent = sent).also { all = kept + (clip.id to it) }
+            return f.copy(sent = sent).also { all = kept + (key to it) }
         }
 
         private suspend fun direct(file: File, name: String, type: String, run: String): AiFile {

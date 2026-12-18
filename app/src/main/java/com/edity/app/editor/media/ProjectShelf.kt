@@ -11,7 +11,9 @@ import com.edity.app.core.net.AppJson
 import com.edity.app.editor.ProjectCard
 import com.edity.app.editor.engine.ProjectJson
 import com.edity.app.editor.engine.length
+import com.edity.app.editor.panels.PictureMaker
 import com.edity.app.make.cut.HeldCuts
+import com.edity.app.make.cut.ToolShelf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +43,7 @@ internal class AccountProjects(val key: String) {
     val media = AccountMedia(key)
     /** what น้อง Edity has not finished, kept beside the projects */
     val held by lazy { HeldCuts(File(Core.context.filesDir, "drafts/$key/held")) }
+    private val tools get() = ToolShelf.folder(key)
     @Serializable private class Line(val id: String = "", val name: String = "", val changed: Long = 0, val seconds: Double = 0.0, val shape: String = "9:16", val cover: Long = 0)
 
     private val dir by lazy { File(Core.context.filesDir, "drafts/$key/projects").apply { mkdirs() } }
@@ -123,6 +126,7 @@ internal class AccountProjects(val key: String) {
     suspend fun delete(id: String) {
         setLines(listed().filter { it.id != id })
         held.discard(id)
+        ToolShelf.discard(PictureMaker.slot(id), tools)
         withContext(Dispatchers.IO) {
             val mine = runCatching { ProjectJson.read(file(id).readText()).project.assets.map { it.id } }.getOrDefault(emptyList())
             file(id).delete()
@@ -135,7 +139,7 @@ internal class AccountProjects(val key: String) {
     /** files of [ids] that no project and no unfinished request uses */
     suspend fun dropUnused(ids: Collection<String>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
-        val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() } + held.texts()
+        val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() } + held.texts() + ToolShelf.texts(tools)
         ids.filter { id -> used.none { "\"$id\"" in it } }.forEach(media::delete)
     }
 }

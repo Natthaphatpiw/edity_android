@@ -9,6 +9,7 @@ import com.edity.app.editor.panels.CaptionPanel
 import com.edity.app.editor.panels.EffectPanel
 import com.edity.app.editor.panels.FilterPanel
 import com.edity.app.editor.panels.MediaPanel
+import com.edity.app.editor.panels.PictureMaker
 import com.edity.app.editor.panels.PicturePanel
 import com.edity.app.editor.panels.ProjectPanel
 import com.edity.app.editor.panels.SizePanel
@@ -19,7 +20,7 @@ import com.edity.app.editor.panels.TransitionPanel
 
 /** The tool in the timeline's place */
 @Composable
-internal fun EditorTool(model: EditorModel, chat: EditorChat) = when (model.panel) {
+internal fun EditorTool(model: EditorModel, chat: EditorChat, maker: PictureMaker) = when (model.panel) {
     EditorPanel.Timeline -> {}
     EditorPanel.Media -> MediaPanel(model, layer = false)
     EditorPanel.Overlay -> MediaPanel(model, layer = true)
@@ -32,7 +33,7 @@ internal fun EditorTool(model: EditorModel, chat: EditorChat) = when (model.pane
     EditorPanel.Effects -> EffectPanel(model)
     EditorPanel.Transitions -> TransitionPanel(model)
     EditorPanel.Backdrop -> BackdropPanel(model)
-    EditorPanel.Pictures -> PicturePanel(model)
+    EditorPanel.Pictures -> PicturePanel(model, maker)
     EditorPanel.Clip -> ClipPanel(model)
     EditorPanel.Project -> ProjectPanel(model)
     EditorPanel.Chat -> ChatPanel(model, chat)

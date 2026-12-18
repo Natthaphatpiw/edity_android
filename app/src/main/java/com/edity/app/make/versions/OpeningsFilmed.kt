@@ -64,22 +64,24 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class Take(val clip: MediaAsset, from: Double, to: Double) {
+private class Take(val number: Int, val clip: MediaAsset, from: Double, to: Double, headline: String = "") {
     var from by mutableDoubleStateOf(from)
     var to by mutableDoubleStateOf(to)
-    var headline by mutableStateOf("")
+    var headline by mutableStateOf(headline)
 }
 
-/** what the page knows, kept while it is on the stack; the filmed takes go with it */
-private class Filmed : AutoCloseable {
+/** what the page knows, kept while it is on the stack; the filmed takes go with it, unless their clips were asked for and are not made yet */
+private class Filmed {
+    /** the takes are from before the app was closed */
+    var back by mutableStateOf(false)
     var takes by mutableStateOf<List<Take>>(emptyList())
     var bodyFrom by mutableDoubleStateOf(0.0)
     var subs by mutableStateOf(true)
     var made by mutableStateOf<List<CreatorVideo>>(emptyList())
-    override fun close() = drop()
     fun drop() {
         val ids = takes.map { it.clip.id }.distinct()
         takes = emptyList()
@@ -89,15 +91,26 @@ private class Filmed : AutoCloseable {
 
 /** three openings filmed for the clip, in one file or three; the body stays */
 @Composable
-internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, onBack: () -> Unit, head: @Composable () -> Unit) {
-    val state = retain("filmed") { _ -> Filmed() }
+internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, desk: OpeningsDesk, onBack: () -> Unit, head: @Composable () -> Unit) {
+    val state = retain("filmed") { scope -> Filmed().also { f -> scope.coroutineContext.job.invokeOnCompletion { Core.scope.launch { f.drop() } } } }
+    // takes whose clips were asked for before the app was closed
+    LaunchedEffect(desk.takes) {
+        val k = desk.takes ?: return@LaunchedEffect
+        if (state.takes.isNotEmpty() || job.busy) return@LaunchedEffect
+        state.takes = k.list.map { Take(it.number, it.clip, it.from, it.to, it.headline) }
+        state.bodyFrom = k.bodyFrom
+        state.subs = k.subs
+        state.back = true
+    }
     val pick = pickMedia(ActivityResultContracts.PickVisualMedia.VideoOnly, most = 3) { files ->
         state.made = emptyList()
         job.run("กำลังอ่านไฟล์") { _ ->
             if (files.any { !it.isVideo }) throw ApiException(400, "ใช้ได้เฉพาะไฟล์วิดีโอ")
             val clips = files.map { Editor.take(it) }
+            desk.film(null)
+            state.back = false
             state.drop()
-            state.takes = if (clips.size > 1) clips.map { Take(it, 0.0, min(it.duration, 15.0)) } else ClipVersions.split(clips[0], video).map { Take(clips[0], it.start, it.endInclusive) }
+            state.takes = if (clips.size > 1) clips.mapIndexed { i, c -> Take(i + 1, c, 0.0, min(c.duration, 15.0)) } else ClipVersions.split(clips[0], video).mapIndexed { i, r -> Take(i + 1, clips[0], r.start, r.endInclusive) }
         }
     }
 
@@ -106,25 +119,31 @@ internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, onBack: () -> Uni
         if (state.bodyFrom > video.duration - 2) return job.fail("เนื้อคลิปต้องเหลืออย่างน้อย 2 วินาที")
         if (all.any { it.to - it.from < 0.5 || it.from < 0 || it.to > it.clip.duration + 0.1 }) return job.fail("ช่วงของเทคเปิดไม่ถูกต้อง ตรวจเวลาเริ่มและจบอีกครั้ง")
         state.made = emptyList()
+        val bodyFrom = state.bodyFrom
+        desk.film(OpeningsDesk.Takes(all.map { OpeningsDesk.Takes.One(it.number, it.clip, it.from, it.to, it.headline) }, bodyFrom, state.subs))
         job.run("กำลังเตรียมคลิป") { step ->
             val spoken = HashMap<String, List<SpokenLine>>()
             if (state.subs) {
                 for (t in all) if (t.clip.id !in spoken) {
                     step("กำลังฟังเสียงเทคเปิด", 0.04f)
-                    spoken[t.clip.id] = speechIn(t.clip)
+                    spoken[t.clip.id] = ClipHearing.speech(ClipHearing.keyOf(t.clip)) { t.clip }
                 }
                 quietly { Session.refresh() }
             }
-            val clip = ClipVersions.footage(video)
+            val clip = ClipVersions.footage(video, "body_${video.id}")
             try {
                 all.forEachIndexed { i, t ->
-                    val name = "${video.title} เทคเปิด ${i + 1}"
+                    val name = "${video.title} เทคเปิด ${t.number}"
                     val words = t.headline.trim()
-                    val p = ClipVersions.take(t.clip, t.from, t.to, words, spoken[t.clip.id].orEmpty(), clip, state.bodyFrom, name)
-                    state.made += ClipVersions.keep(p, name, if (words.isEmpty()) "เทคเปิดที่ ${i + 1}" else "เทคเปิด: ${words.take(40)}", video) { part, sending ->
+                    val p = ClipVersions.take(t.clip, t.from, t.to, words, spoken[t.clip.id].orEmpty(), clip, bodyFrom, name)
+                    state.made += ClipVersions.keep(p, name, if (words.isEmpty()) "เทคเปิดที่ ${t.number}" else "เทคเปิด: ${words.take(40)}", video) { part, sending ->
                         step(if (sending) "กำลังเก็บแบบที่ ${i + 1}" else "กำลังทำแบบที่ ${i + 1} จาก ${all.size}", 0.08f + 0.92f * (i + part) / all.size)
                     }
+                    // closed before the end: only the missing ones are made the next time
+                    desk.takes?.let { k -> desk.film(k.copy(list = k.list.filter { it.number != t.number })) }
                 }
+                desk.film(null)
+                state.back = false
             } finally {
                 withContext(NonCancellable) { Editor.discard(listOf(clip.id)) }
             }
@@ -144,7 +163,11 @@ internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, onBack: () -> Uni
         head()
         if (state.made.isNotEmpty() && !job.busy) MadeVersions(state.made)
         EdityCard { Text("ถ่ายช่วงเปิดใหม่ 3 แบบ แบบละ 3 ถึง 5 วินาที จะอยู่ในไฟล์เดียวแล้วเว้นเงียบระหว่างเทค หรือแยก 3 ไฟล์ก็ได้ Edity ต่อเข้ากับเนื้อคลิปเดิมให้ครบ 3 คลิป", color = Palette.N700) }
-        state.takes.forEachIndexed { i, t -> TakeCard(t, i + 1, !job.busy) }
+        if (state.back && !job.busy) Column(Modifier.fillMaxWidth().background(Palette.NoteSky, Corner.field).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            Text("เทคที่ค้างไว้กลับมาแล้ว กดสร้างเพื่อทำต่อ เสียงที่ฟังไปแล้วไม่คิดเครดิตซ้ำ", style = Type.Sm)
+            PillButton("ไม่ทำต่อ", { desk.film(null); state.back = false; state.drop(); job.error = null }, kind = ButtonKind.Quiet, size = ButtonSize.Small)
+        }
+        state.takes.forEach { TakeCard(it, !job.busy) }
         if (state.takes.isNotEmpty()) EdityCard {
             SecondsRow("เนื้อคลิปเดิมเริ่มที่วินาทีที่", state.bodyFrom, { state.bodyFrom = it }, 0.0..(video.duration - 2).coerceAtLeast(0.0), 0.5, !job.busy)
             Text("ข้ามช่วงเปิดเดิมได้ เช่น 3", style = Type.Sm, color = Palette.Ink2)
@@ -155,11 +178,11 @@ internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, onBack: () -> Uni
 }
 
 @Composable
-private fun TakeCard(t: Take, number: Int, enabled: Boolean) = EdityCard {
+private fun TakeCard(t: Take, enabled: Boolean) = EdityCard {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         TakePlayer(t)
         Column(Modifier.weight(1f)) {
-            Text("แบบที่ $number", style = Type.Base.medium)
+            Text("แบบที่ ${t.number}", style = Type.Base.medium)
             SecondsRow("เริ่ม", t.from, { t.from = it }, 0.0..(t.to - 0.5).coerceAtLeast(0.0), 0.1, enabled)
             SecondsRow("จบ", t.to, { t.to = it }, (t.from + 0.5).coerceAtMost(t.clip.duration)..t.clip.duration, 0.1, enabled)
         }
