@@ -71,7 +71,9 @@ import com.edity.app.shared.Facts
 import com.edity.app.shared.PickPill
 import com.edity.app.shared.askBeforeLeaving
 import com.edity.app.shared.jsonSaver
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** the server takes this many in one go */
 private const val Most = 50
@@ -106,7 +108,7 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
     val there = one.data?.members.orEmpty().map { it.creatorId }.toSet()
 
     Page(
-        "ชวนครีเอเตอร์", onBack = leave, onRefresh = people?.let { p -> { p.refresh() } },
+        "ชวนครีเอเตอร์", onBack = leave, onRefresh = { coroutineScope { launch { one.refresh() }; people?.refresh() } },
         bottom = if (campaign == null) null else ({
             CallError(send.error?.takeIf { !it.needsPlan })
             PillButton(if (send.busy) "กำลังชวน" else if (picked.isEmpty()) "ชวน" else "ชวน ${picked.size} คน", {

@@ -26,6 +26,7 @@ import com.edity.app.core.generated.StyleProfile
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
+import com.edity.app.core.state.Action
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
 import com.edity.app.core.upload.text
@@ -70,9 +71,9 @@ fun MemoryScreen() {
         try { CutDesk.loadMemory() } catch (_: ApiException) { }
     }
     fun turn(on: Boolean) {
-        val before = memory.data ?: return
+        val before = memory.data?.takeIf { !switch.busy } ?: return
         memory.data = before.copy(enabled = on)
-        switch.run {
+        switch.run(Action.WORD) {
             try {
                 change { Api.put("/v1/me/memory/enabled", json("enabled" to on)) }
             } catch (e: ApiException) {
@@ -87,7 +88,7 @@ fun MemoryScreen() {
             item(key = "switch") {
                 EdityCard(padding = PaddingValues(horizontal = Space.card, vertical = 10.dp)) {
                     SwitchRow(
-                        "ให้ AI ใช้ความจำตอนตัดคลิป", m.enabled, ::turn, enabled = !switch.busy,
+                        "ให้ AI ใช้ความจำตอนตัดคลิป", m.enabled, ::turn, saved = switch.done,
                         sub = if (m.enabled) "เปิดอยู่ Edity อ่านโน้ตด้านล่างก่อนตัด และจดสิ่งที่คุณแก้ไว้ใช้ครั้งหน้า" else "ปิดอยู่ Edity จะตัดเหมือนเพิ่งรู้จักคุณ ไม่อ่านและไม่จดอะไรเพิ่ม เหมาะกับตอนอยากลองแนวใหม่ ข้อมูลด้านล่างยังอยู่ เปิดกลับมาใช้ต่อได้",
                     )
                 }
@@ -116,7 +117,7 @@ private fun MyRules(notes: List<String>, modifier: Modifier, onSave: suspend (Li
     EdityCard(modifier) {
         CardHead("กฎของฉัน")
         TextArea(text, { text = it; save.error = null }, Modifier.padding(top = 12.dp), label = "บรรทัดละข้อ", placeholder = "ยังไม่มีกฎ พิมพ์ได้เลย", help = "เช่น “ไม่ชอบเพลงดังกลบเสียงพูด” “ปิดท้ายด้วยชวนกดตะกร้าทุกครั้ง”", error = save.error?.message, minLines = 5, maxLines = 14)
-        if (lines != notes) PillButton("บันทึกกฎ", { save.run { onSave(lines); Toasts.show("บันทึกกฎแล้ว") } }, Modifier.padding(top = 12.dp), busy = save.busy)
+        if (lines != notes || save.done) PillButton("บันทึกกฎ", { save.run { onSave(lines) } }, Modifier.padding(top = 12.dp), busy = save.busy, done = save.done)
     }
 }
 

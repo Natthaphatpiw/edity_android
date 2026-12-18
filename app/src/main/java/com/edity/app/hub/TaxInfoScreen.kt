@@ -56,31 +56,33 @@ fun TaxInfoScreen() {
     val leave = askBeforeLeaving(dirty)
     val save = action("tax info")
     val pay = f.promptPayId.filter(Char::isDigit)
-    val badTax = f.taxId.isNotEmpty() && f.taxId.count(Char::isDigit) != 13
-    val badPay = f.promptPayId.isNotEmpty() && !(pay.length == 10 && pay[0] == '0' || pay.length == 13 || pay.length == 15)
+    val badTax = if (f.taxId.isNotEmpty() && f.taxId.count(Char::isDigit) != 13) "ต้องมี 13 หลัก" else null
+    val badPay = if (f.promptPayId.isNotEmpty() && !(pay.length == 10 && pay[0] == '0' || pay.length == 13 || pay.length == 15)) "ใส่เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก" else null
+    var asked by rememberSaveable { mutableStateOf(false) }
     FormPage(
         "ผู้ออกเอกสารและรับเงิน", onBack = leave,
         bottom = if (first == null) null else ({
             CallError(save.error)
             PillButton(if (save.busy) "กำลังบันทึก" else "บันทึก", {
-                save.run {
+                asked = true
+                if (badTax == null && badPay == null) save.run {
                     Api.put<TaxAnswer>("/v1/hub/finance/tax-info", json("fullName" to f.fullName, "taxId" to f.taxId, "address" to f.address, "promptPayId" to f.promptPayId, "bankName" to f.bankName, "bankAccount" to f.bankAccount))
                     Changes.tell("tax info")
                     Toasts.show("บันทึกแล้ว")
                     nav.back()
                 }
-            }, Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = dirty && !badTax && !badPay, busy = save.busy)
+            }, Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = dirty, busy = save.busy)
         }),
     ) {
         Loaded(books, skeleton = { EdityCard { SkeletonRows(4) } }) {
             Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
                 FormCard("ผู้ออกเอกสาร") {
                     EdityTextField(f.fullName, { draft = f.copy(fullName = it) }, label = "ชื่อ นามสกุล หรือชื่อบริษัท", help = "ตรงกับบัตรประชาชนหรือทะเบียนบริษัท", maxLength = 120, autofill = ContentType.PersonFullName, ime = ImeAction.Next)
-                    EdityTextField(f.taxId, { draft = f.copy(taxId = it.idDigits) }, label = "เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)", help = "บุคคลธรรมดาใช้เลขบัตรประชาชน 13 หลัก", error = if (badTax) "ต้องมี 13 หลัก" else null, keyboard = KeyboardType.Phone, maxLength = 20, ime = ImeAction.Next)
+                    EdityTextField(f.taxId, { draft = f.copy(taxId = it.idDigits) }, label = "เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)", help = "บุคคลธรรมดาใช้เลขบัตรประชาชน 13 หลัก", check = { badTax }, asked = asked, keyboard = KeyboardType.Phone, maxLength = 20, ime = ImeAction.Next)
                     TextArea(f.address, { draft = f.copy(address = it) }, label = "ที่อยู่ (ไม่บังคับ)", minLines = 2, maxLines = 5, maxLength = 300)
                 }
                 FormCard("บัญชีรับเงิน") {
-                    EdityTextField(f.promptPayId, { draft = f.copy(promptPayId = it.idDigits) }, label = "พร้อมเพย์ (ไม่บังคับ)", help = "ใช้ทำ QR ในใบแจ้งหนี้", error = if (badPay) "ใส่เบอร์มือถือ 10 หลัก หรือเลข 13 หลัก" else null, keyboard = KeyboardType.Phone, maxLength = 20, ime = ImeAction.Next)
+                    EdityTextField(f.promptPayId, { draft = f.copy(promptPayId = it.idDigits) }, label = "พร้อมเพย์ (ไม่บังคับ)", help = "ใช้ทำ QR ในใบแจ้งหนี้", check = { badPay }, asked = asked, keyboard = KeyboardType.Phone, maxLength = 20, ime = ImeAction.Next)
                     EdityTextField(f.bankName, { draft = f.copy(bankName = it) }, label = "ธนาคาร (ไม่บังคับ)", help = "เช่น กสิกรไทย", maxLength = 60, ime = ImeAction.Next)
                     EdityTextField(f.bankAccount, { draft = f.copy(bankAccount = it.idDigits) }, label = "เลขที่บัญชี (ไม่บังคับ)", help = "ชื่อบัญชีต้องตรงกับชื่อด้านบน", keyboard = KeyboardType.Phone, maxLength = 40)
                 }

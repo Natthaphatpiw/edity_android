@@ -37,6 +37,7 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
+import com.edity.app.core.state.Action
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
@@ -167,7 +168,7 @@ internal fun OpenForWork(creator: CreatorProfile) {
         if (to == now || save.busy) return
         val was = now
         now = to
-        save.run {
+        save.run(Action.WORD) {
             try {
                 Api.put<JsonElement>("/v1/hub/profile", json("availability" to to))
                 Changes.tell("profile")
@@ -176,7 +177,7 @@ internal fun OpenForWork(creator: CreatorProfile) {
         }
     }
     EdityCard(padding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)) {
-        SwitchRow("เปิดรับงาน", now != "closed", { set(if (it) "open" else "closed") }, sub = Labels.availability[now])
+        SwitchRow("เปิดรับงาน", now != "closed", { set(if (it) "open" else "closed") }, sub = Labels.availability[now], saved = save.done)
         if (now != "closed") ChipFlow(Labels.availability.toList().filter { it.first != "closed" }, { it == now }, ::set, Modifier.padding(bottom = 10.dp, top = 4.dp))
         save.error?.let { Notice(it.message, Modifier.padding(bottom = 10.dp), NoticeTone.Bad) }
     }

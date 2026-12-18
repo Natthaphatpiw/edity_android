@@ -85,7 +85,7 @@ fun HubProfileScreen() {
         ProfileDraft.of(now, Session.user).let { draft = it; saved = it }
         profile.data = now
         hiding = false
-        Toasts.show(when (publish) { true -> "เปิดโปรไฟล์แล้ว นายจ้างค้นเจอได้"; false -> "ซ่อนโปรไฟล์แล้ว"; null -> "บันทึกแล้ว" })
+        if (publish != null) Toasts.show(if (publish) "เปิดโปรไฟล์แล้ว นายจ้างค้นเจอได้" else "ซ่อนโปรไฟล์แล้ว")
         Changes.tell("profile")
         Session.refresh()
     }
@@ -106,12 +106,12 @@ fun HubProfileScreen() {
         bottom = if (f == null) null else ({
             if (!hiding) CallError(save.error)
             if (published) {
-                if (dirty) PillButton(if (save.busy) "กำลังบันทึก" else "บันทึก", { send() }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = save.busy)
+                if (dirty || save.done) PillButton(if (save.busy) "กำลังบันทึก" else "บันทึก", { send() }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = save.busy, done = save.done)
                 else PillButton("ดูแบบที่นายจ้างเห็น", look, Modifier.fillMaxWidth(), size = ButtonSize.Large)
             } else {
                 if (f.missing.isNotEmpty()) Text("เหลืออีก ${f.missing.size} ข้อก่อนเปิดโปรไฟล์ได้", style = Type.Sm, color = Palette.Ink2)
                 PillButton(if (save.busy) "กำลังบันทึก" else "บันทึกและเปิดโปรไฟล์", { send(true) }, Modifier.fillMaxWidth(), size = ButtonSize.Large, enabled = f.missing.isEmpty(), busy = save.busy && f.missing.isEmpty())
-                if (dirty) PillButton("บันทึกฉบับร่าง", { send() }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = save.busy && f.missing.isNotEmpty(), enabled = !save.busy)
+                if (dirty || save.done) PillButton("บันทึกฉบับร่าง", { send() }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large, busy = save.busy && f.missing.isNotEmpty(), enabled = !save.busy, done = save.done)
             }
         }),
     ) {
@@ -119,7 +119,7 @@ fun HubProfileScreen() {
             if (f == null) return@Loaded
             Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
                 ProfileChecklist(f.missing, published)
-                ProfileIdentity(f, change)
+                ProfileIdentity(f, handle, change)
                 FormCard("แนวคอนเทนต์", sub = "นายจ้างกรองหาครีเอเตอร์จากสองอย่างนี้ เลือกเฉพาะที่ทำจริง") {
                     Labelled("หมวดที่ทำ", count = "${f.categories.size}/4") { ChipPicks(Labels.marketCategories, f.categories, { draft = f.copy(categories = it) }, most = 4) }
                     Labelled("สไตล์คลิป", help = "ไม่บังคับ", count = "${f.styles.size}/4") { ChipPicks(Labels.contentStyles, f.styles, { draft = f.copy(styles = it) }, most = 4) }

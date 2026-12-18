@@ -56,7 +56,6 @@ import com.edity.app.design.Skeleton
 import com.edity.app.design.SkeletonRows
 import com.edity.app.design.Space
 import com.edity.app.design.Text
-import com.edity.app.design.Toasts
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
 import com.edity.app.design.semibold
@@ -117,10 +116,9 @@ fun HubMediaKitScreen(brands: Boolean = false) {
                     save.run {
                         draft = Api.put<KitSaved>("/v1/mediakit/hub/config", draft.fields(s.featured(draft))).mediaKit
                         saved = draft
-                        Toasts.show("บันทึกแล้ว")
                         Changes.tell("profile")
                     }
-                }, Modifier.weight(1f), size = ButtonSize.Large, enabled = dirty, busy = save.busy)
+                }, Modifier.weight(1f), size = ButtonSize.Large, enabled = dirty, busy = save.busy, done = save.done)
             }
         }),
     ) {
