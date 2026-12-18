@@ -3,10 +3,15 @@ package com.edity.app.shared
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.edity.app.core.Core
 import com.edity.app.core.Hosts
-import kotlinx.coroutines.flow.drop
+import com.edity.app.core.media.shareText
+import com.edity.app.design.Glyph
+import com.edity.app.design.RoundIconButton
 import java.io.File
 
 /** a file made on this phone, under its own name, in the place the system's share sheet may read. Old ones go when the cache is cleared */
@@ -29,3 +34,10 @@ fun Context.share(file: File, type: String, title: String? = null) = share(listO
 
 /** the public address of a page of the website, to send to somebody */
 fun siteLink(path: String) = Hosts.web + path
+
+/** Sends a page on through the phone's own share sheet: the round button in the bar of a page, or at the foot of a post. [path] starts with "/" */
+@Composable
+fun ShareLink(path: String, title: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    RoundIconButton("แชร์", { context.shareText(siteLink(path), title) }, modifier, glyph = Glyph.Share)
+}

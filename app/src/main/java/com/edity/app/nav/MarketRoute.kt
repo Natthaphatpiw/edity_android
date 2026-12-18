@@ -11,7 +11,6 @@ sealed interface MarketRoute : Route {
     @Serializable data object Chats : MarketRoute
 
     @Serializable data class JobDetail(val id: String) : MarketRoute
-    @Serializable data class JobProposal(val jobId: String) : MarketRoute, NeedsAccount
     /** [creatorId] keeps the creator who should be asked first */
     @Serializable data class JobNew(val creatorId: String? = null) : MarketRoute, NeedsAccount
     @Serializable data object ForCreators : MarketRoute

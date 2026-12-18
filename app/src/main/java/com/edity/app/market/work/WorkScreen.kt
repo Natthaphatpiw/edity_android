@@ -19,6 +19,8 @@ import com.edity.app.design.Segmented
 import com.edity.app.design.Sky
 import com.edity.app.market.Debounced
 import com.edity.app.market.KeepFresh
+import com.edity.app.market.job.OfferSheet
+import com.edity.app.market.job.offerDesk
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.ToTopOnTap
@@ -34,6 +36,7 @@ fun WorkScreen(route: MarketRoute.Work) {
     var searching by rememberSaveable { mutableStateOf(false) }
     var showOffers by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    val answers = offerDesk()
     val list = rememberLazyListState()
     ToTopOnTap(list)
     KeepFresh(jobs.list, "jobs")
@@ -57,8 +60,9 @@ fun WorkScreen(route: MarketRoute.Work) {
             if (hiring) SearchField(hire.q, { hire.q = it }, placeholder = "ค้นหา เช่น สกินแคร์, รีวิวอาหาร")
             else SearchField(jobs.q, { jobs.q = it }, placeholder = "ค้นหา เช่น เซรั่ม, ร้านอาหาร")
         }
-        if (hiring) hireSide(hire, nav, onFilter = { filtering = true }) else jobsSide(jobs, offers.data.orEmpty(), nav, onOffers = { showOffers = true })
+        if (hiring) hireSide(hire, nav, onFilter = { filtering = true }) else jobsSide(jobs, offers.data.orEmpty(), nav, onAnswer = { answers.answer(it, nav) }, onOffers = { showOffers = true })
     }
     HireFilterSheet(filtering, { filtering = false }, hire)
+    OfferSheet(answers)
     MyOffersSheet(showOffers, { showOffers = false }, offers.data.orEmpty())
 }

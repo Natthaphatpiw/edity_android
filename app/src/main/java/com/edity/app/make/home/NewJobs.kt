@@ -12,8 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.edity.app.core.format.baht
-import com.edity.app.core.format.number
 import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
@@ -33,6 +31,7 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.semibold
+import com.edity.app.market.pay
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 
@@ -56,12 +55,9 @@ private fun JobCard(job: JobPost, onClick: () -> Unit) {
             Labels.marketCategories[job.category]?.let { Tag(it.substringBefore('/')) }
         }
         Text(job.title, Modifier.padding(top = 6.dp), style = Type.Base.medium, minLines = 2, maxLines = 2)
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            NumberText(budget(job), style = Type.Lg.semibold)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            NumberText(job.pay, Modifier.weight(1f), style = if (job.budgetMax > 0) Type.Lg.semibold else Type.Sm.semibold)
             if (job.due.isNotEmpty()) Text("ส่ง ${thDate(job.due)}", style = Type.Sm, color = Palette.Ink2)
         }
     }
 }
-
-/** "฿1,500–3,000" */
-fun budget(job: JobPost) = if (job.budgetMin == job.budgetMax) baht(job.budgetMax) else "${baht(job.budgetMin)}–${number(job.budgetMax)}"

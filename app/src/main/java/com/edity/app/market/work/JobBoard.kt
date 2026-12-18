@@ -75,7 +75,7 @@ internal data class MyJobPosts(val posted: List<JobPost> = emptyList(), val offe
 @Serializable
 internal data class MyOffer(val id: String = "", val price: Double = 0.0, val days: Double = 0.0, val status: String = "", val job: JobPost = JobPost())
 
-internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav: Nav, onOffers: () -> Unit) {
+internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav: Nav, onAnswer: (JobPost) -> Unit, onOffers: () -> Unit) {
     item(key = "job-filters") {
         val state = rememberLazyListState()
         LazyRow(Modifier.bleed(), state, PaddingValues(start = LocalSide.current, end = LocalSide.current, top = 2.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,7 +90,7 @@ internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav:
             ListRow("ข้อเสนอที่คุณยื่นไว้", sub = "${offers.size} งาน " + if (won > 0) "แบรนด์รับแล้ว $won" else "รอแบรนด์ตัดสินใจ", icon = DuoIcon.Deal, chevron = true)
         }
     }
-    loaded(board.list, skeleton = { CardSkeletons(190.dp) }) { page ->
+    loaded(board.list, skeleton = { CardSkeletons(340.dp) }) { page ->
         if (page.items.isEmpty()) item(key = "none") {
             EdityCard {
                 EmptyState(
@@ -100,7 +100,9 @@ internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav:
             }
         }
         else item(key = "count") { HowMany(page.total, "ประกาศ") }
-        items(page.items, key = { it.id }, contentType = { "job" }) { JobCard(it) { nav.open(MarketRoute.JobDetail(it.id)) } }
+        items(page.items, key = { it.id }, contentType = { "job" }) { job ->
+            JobPostCard(job, { nav.open(MarketRoute.JobDetail(job.id)) }, { onAnswer(job) })
+        }
         moreRows(board.list)
     }
 }

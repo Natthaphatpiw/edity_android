@@ -2,7 +2,6 @@ package com.edity.app.market.job
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +10,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import com.edity.app.core.format.ago
 import com.edity.app.core.format.baht
 import com.edity.app.core.format.count
 import com.edity.app.core.format.thDate
@@ -60,6 +61,7 @@ import com.edity.app.market.isRush
 import com.edity.app.market.pay
 import com.edity.app.market.safeLink
 import com.edity.app.market.work.CardSkeletons
+import com.edity.app.market.work.poster
 import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
@@ -71,21 +73,25 @@ import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
 import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
+import com.edity.app.shared.Photos
+import com.edity.app.shared.ShareLink
 
 /** One job post. A creator reads the work and sends an offer; whoever posted it sees the offers and picks */
 @Composable
 fun JobDetailScreen(route: MarketRoute.JobDetail) {
     val nav = LocalNav.current
     val page = resource("job", route.id, on = "jobs") { Api.get<JobPage>("/v1/market/jobs/${route.id}") }
+    val answers = offerDesk()
     val d = page.data
     val open = d != null && !d.isOwner && d.job.isOpen && d.mine == null
     Page(
         "ประกาศงาน", onRefresh = page::refresh,
-        actions = if (d == null || d.isOwner) null else ({
-            SafetyMenu(Reportable("job", d.job.id, d.job.title), "รายงานประกาศนี้", OtherPerson(d.job.ownerId, d.job.brandName)) { nav.back() }
+        actions = if (d == null) null else ({
+            if (!d.job.removed) ShareLink("/jobs/${d.job.id}", d.job.title)
+            if (!d.isOwner) SafetyMenu(Reportable("job", d.job.id, d.job.title), "รายงานประกาศนี้", OtherPerson(d.job.ownerId, d.job.poster)) { nav.back() }
         }),
         bottom = if (!open) null else ({
-            PillButton(if (Session.signedIn) "ยื่นข้อเสนอ" else "เข้าสู่ระบบเพื่อยื่นข้อเสนอ", { nav.open(MarketRoute.JobProposal(route.id)) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+            PillButton(if (Session.signedIn) "ยื่นข้อเสนอ" else "เข้าสู่ระบบเพื่อยื่นข้อเสนอ", { d?.job?.let { answers.answer(it, nav) } }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
         }),
     ) {
         loaded(page, skeleton = { CardSkeletons(210.dp) }) { p ->
@@ -98,14 +104,21 @@ fun JobDetailScreen(route: MarketRoute.JobDetail) {
             p.employer?.let { item(key = "employer") { EmployerCard(it, p.isOwner) } }
         }
     }
+    OfferSheet(answers)
 }
 
 @Composable
 private fun JobTitle(job: JobPost) {
-    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading(job.title, style = Type.Xl2)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(job.brandName, color = Palette.N700)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(job.poster, job.employer?.logo, size = 36.dp)
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
+                VerifiedName(job.poster, job.employer?.verified == true)
+                Facts(ago(job.createdAt), color = Palette.N700)
+            }
+        }
+        if (job.isRush || job.featured == true) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (job.isRush) Tag("งานด่วน", tone = TagTone.Warn)
             if (job.featured == true) Tag("โปรโมต", tone = TagTone.White)
         }
@@ -150,6 +163,7 @@ private fun JobBriefCard(job: JobPost, isOwner: Boolean) {
             CardHead("รายละเอียดงาน")
             // a campaign writes its post from the same brief: showing both would say everything twice
             if (job.campaignId == null || brief.isEmpty) SelectionContainer { Text(job.body) }
+            Photos(job.images, job.title)
             if (job.deliverables.isNotEmpty()) Part("สิ่งที่ต้องส่ง") { Points(job.deliverables) }
             BriefFacts(brief, evergreen = job.evergreen == true, threeHooks = job.threeHooks == true)
             Fill(padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {

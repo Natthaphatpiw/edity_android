@@ -129,7 +129,7 @@ private fun OfferRow(p: Proposal, taken: Boolean, alone: Boolean, busy: Boolean,
                 Text("ส่งใน ${p.days.whole} วัน", style = Type.Sm, color = Palette.Ink2)
             }
         }
-        SelectionContainer { Text(p.message) }
+        if (p.message.isNotBlank()) SelectionContainer { Text(p.message) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // the date goes under the button where there is no room beside it
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {

@@ -9,7 +9,6 @@ import com.edity.app.market.hire.CreatorDetailScreen
 import com.edity.app.market.hire.ServiceDetailScreen
 import com.edity.app.market.job.JobDetailScreen
 import com.edity.app.market.job.JobNewScreen
-import com.edity.app.market.job.JobProposalScreen
 import com.edity.app.market.kit.MediaKitScreen
 import com.edity.app.market.order.OrderRoomScreen
 import com.edity.app.market.pay.CheckoutScreen
@@ -23,7 +22,6 @@ fun MarketScreens(route: MarketRoute) = when (route) {
     is MarketRoute.Work -> WorkScreen(route)
     MarketRoute.Chats -> ChatsScreen()
     is MarketRoute.JobDetail -> JobDetailScreen(route)
-    is MarketRoute.JobProposal -> JobProposalScreen(route)
     is MarketRoute.JobNew -> JobNewScreen(route)
     MarketRoute.ForCreators -> ForCreatorsScreen()
     MarketRoute.ForBrands -> ForBrandsScreen()

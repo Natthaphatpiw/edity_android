@@ -4,7 +4,6 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.core.net.toUri
 import com.edity.app.core.format.baht
 import com.edity.app.core.format.dateTime
-import com.edity.app.core.format.number
 import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.PlatformStat
@@ -49,7 +48,7 @@ val JobPost.pay
     get() = when {
         budgetMax <= 0 -> "ไม่มีค่าจ้างเป็นเงิน"
         budgetMin <= 0 || budgetMin == budgetMax -> baht(budgetMax)
-        else -> "${baht(budgetMin)}–${number(budgetMax)}"
+        else -> "${baht(budgetMin)} ถึง ${baht(budgetMax)}"
     }
 
 /** the brand asked for the work within 48 hours of posting */
