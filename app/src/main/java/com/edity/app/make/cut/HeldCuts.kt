@@ -118,6 +118,17 @@ internal class HeldCuts(private val dir: File) {
         Core.scope.launch(line) { file(slot).delete() }
     }
 
+    /** the project goes on under another id */
+    suspend fun move(from: String, to: String) {
+        val state = states[from] ?: return
+        withContext(line) {
+            read(file(from))?.let { h -> write(h.copy(run = h.run.copy(projectId = to)), to) }
+            file(from).delete()
+        }
+        states.remove(from)
+        states[to] = state
+    }
+
     /** the person does not want it any more: what still runs for it stops using credits */
     suspend fun discard(slot: String) {
         states.remove(slot)

@@ -47,12 +47,15 @@ object Editor {
     /** the projects on this phone, the last changed first. Compose state: a list that shows it follows it */
     val projects: List<ProjectCard> get() = ProjectShelf.current.cards
 
+    /** on this phone, or in the account: either way the editor opens it */
+    fun has(id: String): Boolean = ProjectShelf.current.run { line(id) != null || sync.list.any { it.id == id } }
+
     suspend fun project(id: String): Project? = ProjectShelf.current.read(id)
 
     /** Keeps a project on the phone, over the one with the same id. Without a [cover] its own first picture is drawn. Returns the id */
     suspend fun save(project: Project, cover: Bitmap? = null): String {
         val shelf = ProjectShelf.current
-        val art = cover ?: if (project.clips.any { it.isMedia } && !shelf.hasCover(project.id)) picture(project) else null
+        val art = cover ?: if (project.clips.any { it.isMedia } && !shelf.hasCover(project.id)) runCatching { picture(project) }.getOrNull() else null
         return shelf.write(project, art)
     }
 
@@ -61,10 +64,10 @@ object Editor {
         val shelf = ProjectShelf.current
         val p = shelf.read(id) ?: return null
         val copy = p.copy(id = newId("prj"), name = (p.name.take(110) + " (สำเนา)"))
-        return shelf.write(copy, shelf.copyCover(id, copy.id))
+        return shelf.write(copy, shelf.copyCover(id))
     }
 
-    /** the project, and every file no other project uses */
+    /** the project, and every file no other project uses. One that is in the account goes from there and from every other device too */
     suspend fun delete(id: String): Unit = ProjectShelf.current.delete(id)
 
     // ---- files
@@ -107,23 +110,23 @@ object Editor {
     /**
      * A project that came from the server (`/v1/edit/…`, a template, an order's hand-over) made ready for this phone and kept:
      * [files] are its assets by id where the phone has them as picked files, everything with a web address is downloaded.
-     * Assets taken with [take] need nothing. Clips whose file cannot be had are left out.
+     * Assets taken with [take] need nothing. Clips whose file cannot be had stay as gaps: the cut is the work, and the file may turn up.
      */
     suspend fun adopt(project: Project, files: Map<String, Picked> = emptyMap(), cover: Bitmap? = null, onProgress: (Float) -> Unit = {}): Project {
         val assets = ArrayList<MediaAsset>()
-        val gone = HashSet<String>()
         for ((i, a) in project.assets.withIndex()) {
             fun tell(part: Float) = onProgress((i + part) / project.assets.size)
             val mine = files[a.id]
             when {
                 mine != null -> assets += take(mine, a.id, a.name).copy(name = a.name.ifBlank { mine.name }, source = a.source, slot = a.slot, libraryId = a.libraryId, credit = a.credit, picture = a.picture, overlay = a.overlay, userPrompt = a.userPrompt)
-                a.isCard || file(a.id) != null || fetch(a, ::tell) -> assets += measured(a)
-                else -> gone += a.id
+                a.isCard -> assets += a
+                // without its file there is nothing to measure: it stays as it was sent
+                else -> { if (file(a.id) == null) fetch(a, ::tell); assets += measured(a) }
             }
             tell(1f)
         }
-        val clips = project.clips.filter { it.assetId == null || it.assetId !in gone }
-        val p = project.copy(id = project.id.ifBlank { newId("prj") }, fps = project.rate, assets = assets, clips = clips)
+        // the website gives every fresh page the same id, which cannot be the name of one project
+        val p = project.copy(id = project.id.takeUnless { it.isBlank() || it == "prj_initial" } ?: newId("prj"), fps = project.rate, assets = assets)
         save(p, cover)
         return p
     }
@@ -135,13 +138,13 @@ object Editor {
         return a.copy(duration = if (real.duration > 0) real.duration else a.duration, width = real.width ?: a.width, height = real.height ?: a.height, hasAudio = if (a.kind == "image") null else real.hasAudio)
     }
 
-    /** a finished clip from the server as a project of one piece, its own shape, kept on the phone */
-    suspend fun fromVideo(url: String, name: String, onProgress: (Float) -> Unit = {}): Project {
+    /** A finished clip from the server as a project of one piece, its own shape. [keep] puts it into the list; without it the caller [discard]s the file when it is done */
+    suspend fun fromVideo(url: String, name: String, keep: Boolean = true, onProgress: (Float) -> Unit = {}): Project {
         val id = newId("ast")
         if (!fetch(MediaAsset(id = id, kind = "video", name = name, url = url), onProgress)) throw ApiException(0, "โหลดวิดีโอไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
         val a = withContext(Dispatchers.IO) { MediaMeasure.of(file(id)!!, id, name, "video/mp4") } ?: throw ApiException(400, "เครื่องนี้เปิดวิดีโอนี้ไม่ได้")
         val p = make(listOf(a), name, shapeNear(a.width ?: 0.0, a.height ?: 0.0))
-        save(p)
+        if (keep) save(p)
         return p
     }
 

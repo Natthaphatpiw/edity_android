@@ -152,11 +152,11 @@ internal fun OpenProject(raw: Map<String, JsonElement>, modifier: Modifier = Mod
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // opened before: what was changed since stays, unless the person wants the creator's version again
-        if (work.busy) WorkProgress(work) else PillButton("เปิดโปรเจกต์ใน Edity", { if (Editor.projects.any { it.id == project?.id }) asking = true else open() })
+        if (work.busy) WorkProgress(work) else PillButton("เปิดโปรเจกต์ใน Edity", { if (project != null && Editor.has(project.id)) asking = true else open() })
         work.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
     }
     AskDialog(
-        asking, { asking = false }, "โปรเจกต์นี้อยู่ในเครื่องแล้ว", "เปิดอันที่อยู่ในเครื่อง", { asking = false; project?.let { nav.openEditor(it.id) } },
-        text = "ถ้าเอามาแทน สิ่งที่คุณแก้ไว้ในเครื่องนี้จะหายไป", cancel = "ยังก่อน",
+        asking, { asking = false }, "เปิดโปรเจกต์นี้ไว้แล้ว", "เปิดอันที่แก้ไว้", { asking = false; project?.let { nav.openEditor(it.id) } },
+        text = "ถ้าเอามาแทน สิ่งที่คุณแก้ไว้จะหายไป", cancel = "ยังก่อน",
     ) { PillButton("เอาฉบับที่ครีเอเตอร์ส่งมาแทน", { asking = false; open() }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, size = ButtonSize.Large) }
 }

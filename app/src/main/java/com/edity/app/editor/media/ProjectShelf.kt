@@ -1,61 +1,102 @@
 package com.edity.app.editor.media
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.edity.app.core.Core
+import com.edity.app.core.generated.CloudProject
 import com.edity.app.core.generated.Project
+import com.edity.app.core.image.Images
+import com.edity.app.core.media.frameAt
+import com.edity.app.core.media.jpeg
+import com.edity.app.core.media.within
+import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.AppJson
 import com.edity.app.editor.ProjectCard
+import com.edity.app.editor.cloud.FileLine
+import com.edity.app.editor.cloud.OpenRoom
+import com.edity.app.editor.cloud.ProjectAccount
+import com.edity.app.editor.cloud.ProjectLine
+import com.edity.app.editor.cloud.ProjectSync
+import com.edity.app.editor.cloud.ServerProjects
+import com.edity.app.editor.cloud.Stay
 import com.edity.app.editor.engine.ProjectJson
+import com.edity.app.editor.engine.isImage
 import com.edity.app.editor.engine.length
 import com.edity.app.editor.panels.PictureMaker
 import com.edity.app.make.cut.HeldCuts
 import com.edity.app.make.cut.ToolShelf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import java.time.Instant
+import java.util.Base64
 
-/** The projects on this phone: a file each, an index for the list, a small cover */
+/** The projects on this phone: a file each, an index for the list, a small cover. [ProjectSync] keeps them in step with the account */
 internal object ProjectShelf {
     // Never infer ownership of legacy unscoped projects from whoever signs in next.
     // Retain those files in place. Each editor keeps its own shelf through async saves.
-    var current by mutableStateOf(AccountProjects("guest"))
+    var current by mutableStateOf(AccountProjects("guest", folder("guest")))
         private set
+
+    private fun folder(key: String) = File(Core.context.filesDir, "drafts/$key")
 
     fun select(userId: String?) {
         val key = userId?.let {
             java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray(Charsets.UTF_8))
                 .joinToString("") { byte -> "%02x".format(byte) }
         } ?: "guest"
-        if (current.key != key) current = AccountProjects(key)
+        if (current.key == key) return
+        current.sync.stop()
+        current = AccountProjects(key, folder(key), userId?.let(::ServerProjects))
     }
 }
 
-internal class AccountProjects(val key: String) {
-    val media = AccountMedia(key)
+/** The projects of one account, or of a guest when there is no [account], under [root] */
+internal class AccountProjects(
+    val key: String, private val root: File, account: ProjectAccount? = null, scope: CoroutineScope = Core.scope,
+    freeLine: () -> Boolean = { FileLine.free }, onFileGone: (String) -> Unit = { PcmFiles.forget(key, it) },
+) {
+    val media = AccountMedia(key, File(root, "media"), onFileGone)
     /** what น้อง Edity has not finished, kept beside the projects */
-    val held by lazy { HeldCuts(File(Core.context.filesDir, "drafts/$key/held")) }
-    private val tools get() = ToolShelf.folder(key)
-    @Serializable private class Line(val id: String = "", val name: String = "", val changed: Long = 0, val seconds: Double = 0.0, val shape: String = "9:16", val cover: Long = 0)
-
-    private val dir by lazy { File(Core.context.filesDir, "drafts/$key/projects").apply { mkdirs() } }
-    private val index get() = File(dir, "index.json")
+    val held by lazy { HeldCuts(File(root, "held")) }
+    private val tools = File(root, "tools")
+    private val dir = File(root, "projects").apply { mkdirs() }
+    private val index = File(dir, "index.json")
+    /** projects deleted here that the account has not heard about */
+    private val goneList = File(root, "gone.json")
     private val lock = Mutex()
     /** the files as they were read, for the fields this version does not know */
     private val sources = HashMap<String, JsonObject>()
+    /** the work of the project written last, as it was then: drawing a small picture is not a change */
+    private var mark: Pair<String, JsonObject>? = null
 
-    private var lines by mutableStateOf<List<Line>?>(null)
+    /** the last changed first */
+    var lines by mutableStateOf(readIndex())
+        private set
+    /** files of a project that are not on this phone: how many of them, by project. Counted by [count] */
+    var gaps by mutableStateOf(emptyMap<String, Int>())
+        private set
 
-    private fun listed(): List<Line> = lines ?: readIndex().also { lines = it }
-    val cards: List<ProjectCard> get() = listed().map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
+    /** the editors that are open */
+    val rooms = ArrayList<OpenRoom>()
+    /** somebody worked on a project of this phone */
+    var onWork: () -> Unit = {}
+    val sync = ProjectSync(this, account, scope, freeLine)
+
+    val cards: List<ProjectCard> get() = lines.map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
+    fun line(id: String) = lines.find { it.id == id }
+
+    // ---- the rows on the disk
 
     private fun path(id: String, ext: String): File {
         require(id.isNotBlank() && id != "index" && !id.contains('/') && !id.contains('\\') && !id.contains('\u0000'))
@@ -64,82 +105,185 @@ internal class AccountProjects(val key: String) {
 
     private fun coverFile(id: String) = path(id, "jpg")
     // the number in the address changes with the cover, so a list does not show the old one from its memory
-    private fun coverOf(l: Line) = if (l.cover == 0L) null else Uri.fromFile(coverFile(l.id)).toString() + "?v=${l.cover}"
+    fun coverOf(l: ProjectLine) = if (l.cover == 0L) null else "file://${coverFile(l.id).path}?v=${l.cover}"
     private fun file(id: String) = path(id, "json")
+    private fun filesOf(p: Project) = p.assets.filter { it.source == "upload" }.map { it.id }.distinct()
 
-    private fun readIndex(): List<Line> = runCatching { AppJson.decodeFromString(ListSerializer(Line.serializer()), index.readText()) }.getOrElse {
+    private fun readIndex(): List<ProjectLine> = runCatching { AppJson.decodeFromString(ListSerializer(ProjectLine.serializer()), index.readText()) }.getOrElse {
         dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { f ->
-            runCatching { ProjectJson.read(f.readText()).project }.getOrNull()?.let { Line(it.id, it.name, f.lastModified(), it.length, it.aspectRatio, if (coverFile(it.id).exists()) f.lastModified() else 0) }
+            runCatching { ProjectJson.read(f.readText()).project }.getOrNull()?.let { ProjectLine(it.id, it.name, f.lastModified(), it.length, it.aspectRatio, if (coverFile(it.id).exists()) f.lastModified() else 0, filesOf(it)) }
         }
+    }.filter { file(it.id).exists() }.map { l ->
+        if (l.files != null) l else l.copy(files = runCatching { filesOf(ProjectJson.read(file(l.id).readText()).project) }.getOrDefault(emptyList()))
     }.sortedByDescending { it.changed }
 
     private fun put(text: String, to: File) {
-        val part = File(dir, to.name + ".part")
+        val part = File(to.path + ".part")
         part.writeText(text)
         if (!part.renameTo(to)) {
             part.delete()
-            throw com.edity.app.core.net.ApiException(507, "บันทึกร่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่")
+            throw ApiException(507, "บันทึกร่างไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่")
         }
     }
 
-    suspend fun read(id: String): Project? = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val f = runCatching { file(id) }.getOrNull() ?: return@withLock null
-            if (!f.exists()) return@withLock null
-            runCatching { ProjectJson.read(f.readText()) }.getOrNull()?.let {
-                sources[id] = it.source
-                it.project
-            }
-        }
+    /** one change at a time, so a save and an answer of the account never overwrite each other */
+    private suspend fun <T> inLine(work: suspend () -> T): T = withContext(Dispatchers.IO) { lock.withLock { work() } }
+
+    private fun set(next: List<ProjectLine>) {
+        put(AppJson.encodeToString(ListSerializer(ProjectLine.serializer()), next), index)
+        lines = next.sortedByDescending { it.changed }
+    }
+    private fun set(l: ProjectLine) = set(lines.filter { it.id != l.id } + l)
+
+    private fun load(id: String): ProjectJson.Read? {
+        val f = runCatching { file(id) }.getOrNull()?.takeIf { it.exists() } ?: return null
+        return runCatching { ProjectJson.read(f.readText()) }.getOrNull()?.also { sources[id] = it.source }
     }
 
+    suspend fun read(id: String): Project? = inLine { load(id)?.project }
+
+    /** the timeline of a project as the account is sent it */
+    suspend fun work(id: String): JsonObject? = inLine { load(id)?.let { ProjectJson.work(ProjectJson.whole(it.project, it.source)) } }
+
+    /** Writes a project down. It counts as changed only when the work in it is another: see [ProjectJson.work] */
     suspend fun write(p: Project, cover: Bitmap? = null): String {
-        // the list and the cover follow at once, the disk when it can
-        val old = listed().find { it.id == p.id }
-        val now = System.currentTimeMillis()
-        val line = Line(p.id, p.name, now, p.length, p.aspectRatio, if (cover != null) now else old?.cover ?: 0)
-        withContext(Dispatchers.IO) {
-            lock.withLock {
-                put(ProjectJson.write(p, sources[p.id]), file(p.id))
-                if (cover != null) coverFile(p.id).outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 82, it) }
-            }
+        val worked = inLine {
+            val had = line(p.id)
+            val whole = ProjectJson.whole(p, sources[p.id])
+            val work = ProjectJson.work(whole)
+            val before = if (had == null) null else mark?.takeIf { it.first == p.id }?.second ?: load(p.id)?.let { ProjectJson.work(ProjectJson.whole(it.project, it.source)) }
+            val same = had != null && ProjectJson.same(before, work)
+            val now = System.currentTimeMillis()
+            val line = (had ?: ProjectLine(p.id)).copy(
+                name = p.name, seconds = p.length, shape = p.aspectRatio, files = filesOf(p), cover = if (cover != null) now else had?.cover ?: 0,
+                changed = if (same) had!!.changed else maxOf(now, (had?.changed ?: 0) + 1), stay = had?.stay?.takeIf { same || it != Stay.Big },
+            )
+            // first the note that there is something new: a phone that goes off in between sends too much, not too little
+            if (line != had) set(line)
+            put(ProjectJson.text(whole), file(p.id))
+            mark = p.id to work
+            if (cover != null) coverFile(p.id).outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+            !same
         }
-        setLines(listOf(line) + listed().filter { it.id != p.id })
+        if (worked) onWork()
         return p.id
     }
 
-    private suspend fun setLines(next: List<Line>) {
-        withContext(Dispatchers.Main.immediate) { lines = next }
-        withContext(Dispatchers.IO) { lock.withLock { put(AppJson.encodeToString(ListSerializer(Line.serializer()), next), index) } }
-    }
+    suspend fun patch(id: String, change: (ProjectLine) -> ProjectLine) = inLine { line(id)?.let { l -> change(l).let { if (it != l) set(it) } } ?: Unit }
 
     /** a new picture for the list; the project itself stays as it is */
-    suspend fun cover(id: String, picture: Bitmap) {
-        withContext(Dispatchers.IO) { coverFile(id).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 82, it) } }
-        setLines(listed().map { if (it.id == id) Line(it.id, it.name, it.changed, it.seconds, it.shape, System.currentTimeMillis()) else it })
+    suspend fun cover(id: String, picture: Bitmap) = inLine {
+        val l = line(id) ?: return@inLine
+        coverFile(id).outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        set(l.copy(cover = System.currentTimeMillis()))
     }
 
-    fun hasCover(id: String) = listed().any { it.id == id && it.cover != 0L }
+    fun hasCover(id: String) = (line(id)?.cover ?: 0L) != 0L
 
-    suspend fun copyCover(from: String, to: String): Bitmap? = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(coverFile(from).path) }
+    suspend fun copyCover(from: String): Bitmap? = withContext(Dispatchers.IO) { android.graphics.BitmapFactory.decodeFile(coverFile(from).path) }
 
-    suspend fun delete(id: String) {
-        setLines(listed().filter { it.id != id })
+    /** A small picture for the lists of other devices: the cover, else the first thing on the timeline */
+    suspend fun thumb(id: String): String? {
+        val bytes = runCatching {
+            val picture = if (hasCover(id)) Images.bitmap("file://${coverFile(id).path}", THUMB, THUMB) else {
+                val p = read(id) ?: return null
+                val a = p.clips.filter { it.assetId != null && it.type != "audio" }.sortedBy { it.start }.firstNotNullOfOrNull { c -> p.assets.find { it.id == c.assetId && media.file(it.id) != null } } ?: return null
+                val at = "file://${media.file(a.id)!!.path}"
+                if (a.isImage) Images.bitmap(at, THUMB, THUMB) else frameAt(android.net.Uri.parse(at), minOf(0.5, a.duration / 2), THUMB)
+            }
+            picture?.within(THUMB)?.jpeg(72)
+        }.getOrNull() ?: return null
+        return ("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(bytes)).takeIf { it.length <= MOST_THUMB }
+    }
+
+    // ---- what the account says
+
+    /** What the account sent takes the place of what is here. False when somebody worked on it since it was [seen], which is the line's [ProjectLine.changed] */
+    suspend fun takeIn(data: JsonObject, cloud: CloudProject, seen: Long?): Boolean = inLine {
+        val had = line(cloud.id)
+        if (had?.changed != seen) return@inLine false
+        val p = runCatching { ProjectJson.read(data).project }.getOrNull() ?: throw ApiException(-1, "เปิดโปรเจกต์นี้ไม่ได้ ลองอัปเดตแอป")
+        // the small pictures and the AI's copies of this phone stay with it
+        val mine = (load(cloud.id)?.source?.get("assets") as? JsonArray).orEmpty().filterIsInstance<JsonObject>().associateBy { it["id"] }
+        val whole = JsonObject(data + ("assets" to JsonArray((data["assets"] as? JsonArray).orEmpty().map { a ->
+            if (a is JsonObject) JsonObject(a + mine[a["id"]].orEmpty().filterKeys { it == "thumbnail" || it == "gemini" }) else a
+        })))
+        // the timeline first: a phone that goes off in between takes it in once more
+        put(ProjectJson.text(whole), file(cloud.id))
+        sources[cloud.id] = whole
+        if (mark?.first == cloud.id) mark = null
+        val picture = cloud.thumb?.let { runCatching { Base64.getDecoder().decode(it.substringAfter(',')) }.getOrNull() }
+        picture?.let { coverFile(cloud.id).writeBytes(it) }
+        val cover = if (picture != null) System.currentTimeMillis() else had?.cover ?: 0
+        val at = runCatching { Instant.parse(cloud.updatedAt).toEpochMilli() }.getOrElse { System.currentTimeMillis() }
+        set(ProjectLine(cloud.id, p.name, at, p.length, p.aspectRatio, cover, filesOf(p), base = cloud.version.toLong(), synced = at, keepFiles = cloud.keepFiles, shown = cover))
+        true
+    }
+
+    /** This phone keeps its own work under a new id and name; the old id is free for the account's version. An editor may have written the copy down already */
+    suspend fun splitOff(id: String, to: String, name: String) {
+        inLine {
+            val had = line(id) ?: return@inLine
+            val old = load(id)
+            if (line(to) == null && old != null) {
+                val copy = JsonObject(old.source + mapOf("id" to JsonPrimitive(to), "name" to JsonPrimitive(name)))
+                put(ProjectJson.text(copy), file(to))
+                sources[to] = copy
+                if (coverFile(id).exists()) coverFile(id).copyTo(coverFile(to), overwrite = true)
+                set(lines.filter { it.id != id } + had.copy(id = to, name = name, base = 0, synced = null, saveId = null, stay = null, shown = 0))
+            } else set(lines.filter { it.id != id })
+            drop(id)
+        }
+        held.move(id, to)
+    }
+
+    private fun drop(id: String) {
+        file(id).delete()
+        coverFile(id).delete()
+        sources.remove(id)
+        if (mark?.first == id) mark = null
+    }
+
+    /** takes a project off this phone, with every file nothing else here uses */
+    suspend fun forget(id: String) {
         held.discard(id)
         ToolShelf.discard(PictureMaker.slot(id), tools)
-        withContext(Dispatchers.IO) {
-            val mine = runCatching { ProjectJson.read(file(id).readText()).project.assets.map { it.id } }.getOrDefault(emptyList())
-            file(id).delete()
-            coverFile(id).delete()
-            sources.remove(id)
-            dropUnused(mine)
+        val mine = inLine {
+            val files = line(id)?.files.orEmpty() + load(id)?.project?.assets?.map { it.id }.orEmpty()
+            set(lines.filter { it.id != id })
+            drop(id)
+            files
         }
+        dropUnused(mine.distinct())
+    }
+
+    /** from this phone, and from the account, so from every other device too */
+    suspend fun delete(id: String) = sync.delete(id)
+
+    private val strings = ListSerializer(String.serializer())
+    suspend fun gone(): List<String> = inLine { readGone() }
+    private fun readGone() = runCatching { AppJson.decodeFromString(strings, goneList.readText()) }.getOrDefault(emptyList())
+    suspend fun addGone(id: String) = inLine { put(AppJson.encodeToString(strings, (readGone() + id).distinct()), goneList) }
+    suspend fun heard(id: String) = inLine { put(AppJson.encodeToString(strings, readGone() - id), goneList) }
+
+    /** where the upload of a file is written down while it goes */
+    fun uploadNote(assetId: String) = File(root, "uploads/${assetId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.json")
+
+    /** looks which files are here */
+    suspend fun count() = inLine {
+        val away = media.away(lines.flatMap { it.files.orEmpty() })
+        gaps = lines.mapNotNull { l -> l.files.orEmpty().count { it in away }.takeIf { it > 0 }?.let { l.id to it } }.toMap()
     }
 
     /** files of [ids] that no project and no unfinished request uses */
     suspend fun dropUnused(ids: Collection<String>) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
         val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() } + held.texts() + ToolShelf.texts(tools)
-        ids.filter { id -> used.none { "\"$id\"" in it } }.forEach(media::delete)
+        ids.filter { id -> used.none { "\"$id\"" in it } }.forEach { media.delete(it); uploadNote(it).delete() }
+    }
+
+    private companion object {
+        const val THUMB = 240
+        const val MOST_THUMB = 60_000
     }
 }

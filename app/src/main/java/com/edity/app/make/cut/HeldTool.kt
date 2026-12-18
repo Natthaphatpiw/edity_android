@@ -72,7 +72,7 @@ internal object ToolShelf {
     /** what a request was for is gone: it stops, and is not charged */
     suspend fun discard(name: String, home: File = folder) {
         read(name, Request.serializer(), home)?.let { AiStage.letGo(it.run.id) }
-        drop(name, home)
+        withContext(line) { file(name, home).delete() }
     }
 
     /** the newest of a kind, by name */

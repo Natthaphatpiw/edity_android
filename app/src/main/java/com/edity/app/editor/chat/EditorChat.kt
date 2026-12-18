@@ -115,6 +115,8 @@ internal class EditorChat(private val scope: CoroutineScope, private val model: 
     var keeping by mutableStateOf(false)
         private set
 
+    init { model.workers += { busy } }
+
     /** Edity worked on this clip before */
     val edited get() = model.project.clips.any { it.aiNote != null }
 

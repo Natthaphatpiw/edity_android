@@ -27,6 +27,7 @@ import com.edity.app.design.LocalSignIn
 import com.edity.app.design.OverlayHost
 import com.edity.app.design.PageFrame
 import com.edity.app.editor.EditorScreens
+import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.employer.EmployerScreens
 import com.edity.app.hub.HubScreens
 import com.edity.app.make.MakeScreens
@@ -51,6 +52,7 @@ import com.edity.app.safety.SafetySheets
 import com.edity.app.start.OfflineNotice
 import com.edity.app.start.StartScreens
 import com.edity.app.start.UpdateScreen
+import kotlinx.coroutines.awaitCancellation
 
 /** everything on screen: the open page, the tab bar over it, and sheets, dialogs and toasts over both */
 @Composable
@@ -103,6 +105,13 @@ private fun KeepFresh(nav: Nav) {
             } catch (_: ApiException) {
                 // the copy from last time stays
             }
+        }
+    }
+    LaunchedEffect(lifecycle, ProjectShelf.current) {
+        val sync = ProjectShelf.current.sync
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            sync.go()
+            try { awaitCancellation() } finally { sync.leaving() }
         }
     }
     LaunchedEffect(Online.now, Session.signedIn) {

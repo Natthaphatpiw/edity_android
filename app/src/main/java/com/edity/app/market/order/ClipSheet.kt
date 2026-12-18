@@ -162,7 +162,7 @@ private fun ClipRow(v: CreatorVideo, on: Boolean, enabled: Boolean, onClick: () 
  */
 internal suspend fun reviewCopy(v: CreatorVideo, say: (String) -> Unit, onProgress: (Float) -> Unit): String {
     say("กำลังใส่ลายน้ำ")
-    val project = Editor.fromVideo(Hosts.absolute(v.url), v.title) { onProgress(it * 0.2f) }
+    val project = Editor.fromVideo(Hosts.absolute(v.url), v.title, keep = false) { onProgress(it * 0.2f) }
     try {
         // Pro leaves our name off everything a client sees
         val mark = if (Session.user?.plan == "pro") "ตัวอย่างตรวจงาน" else "ตัวอย่างตรวจงาน Edity"
@@ -174,6 +174,6 @@ internal suspend fun reviewCopy(v: CreatorVideo, say: (String) -> Unit, onProgre
             file.delete()
         }
     } finally {
-        withContext(NonCancellable) { Editor.delete(project.id) }
+        withContext(NonCancellable) { Editor.discard(project.assets.map { it.id }) }
     }
 }

@@ -47,7 +47,10 @@ internal class PictureMaker(scope: CoroutineScope, private val model: EditorMode
     /** the box was empty */
     var trouble by mutableStateOf<String?>(null)
 
-    init { scope.coroutineContext.job.invokeOnCompletion { Core.scope.launch { tool.leave() } } }
+    init {
+        model.workers += { tool.busy }
+        scope.coroutineContext.job.invokeOnCompletion { Core.scope.launch { tool.leave() } }
+    }
 
     /** the project opened: a picture that was under way on it is put in its place when it is there */
     suspend fun goOn() { if (tool.open()) model.panel = EditorPanel.Pictures }

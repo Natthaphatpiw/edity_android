@@ -11,8 +11,10 @@ import com.edity.app.core.generated.Clip
 import com.edity.app.core.generated.Project
 import com.edity.app.design.Toasts
 import com.edity.app.editor.Editor
+import com.edity.app.editor.cloud.OpenRoom
 import com.edity.app.editor.engine.TimeScale
 import com.edity.app.editor.engine.TimelineOps
+import com.edity.app.editor.engine.asset
 import com.edity.app.editor.engine.clip
 import com.edity.app.editor.engine.isImage
 import com.edity.app.editor.engine.isMedia
@@ -35,7 +37,7 @@ import kotlin.math.round
 
 /** The open project and everything the editor's parts share. Every change goes through [commit] or a gesture, so every change can be undone and is saved */
 @Stable
-internal class EditorModel(val scope: CoroutineScope, start: Project) {
+internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom {
     var project by mutableStateOf(start)
         private set
     var selection by mutableStateOf(emptyList<String>())
@@ -72,6 +74,8 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
     /** files on their way into the project, and what was wrong with the ones that stayed out */
     var bringing by mutableIntStateOf(0)
     var refused by mutableStateOf(emptyList<String>())
+    /** the sheet for files that are not on this phone */
+    var filling by mutableStateOf(false)
 
     private val past = ArrayDeque<Project>()
     private val future = ArrayDeque<Project>()
@@ -85,12 +89,16 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
     var saving by mutableStateOf(false)
         private set
 
+    val shelf = ProjectShelf.current
     val engine = PreviewEngine()
     val film = Filmstrips(scope)
     /** a small tap in the hand; the room sets it */
     var buzz: () -> Unit = {}
+    /** the tools of the room that work on the project for a while */
+    val workers = ArrayList<() -> Boolean>()
 
     init {
+        shelf.rooms += this
         engine.onEnd = { if (playing) { time = length; pause() } }
         engine.load(start)
         look()
@@ -108,7 +116,7 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
     val clip: Clip? get() = selection.singleOrNull()?.let(project::clip)
     val picked: List<Clip> get() = selection.toSet().let { s -> project.clips.filter { it.id in s } }
 
-    fun say(text: String) = Toasts.show(text)
+    override fun say(text: String) = Toasts.show(text)
 
     /** [reveal] brings the playhead onto the clip */
     fun select(ids: List<String>, reveal: Boolean = false) {
@@ -192,22 +200,25 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
     }
 
     private fun set(p: Project) {
-        val old = project
-        if (p == old) return
-        project = p
-        if (old.assets != p.assets) look()
-        engine.load(p)
-        if (time > p.length) seek(p.length)
+        if (p == project) return
+        show(p)
         unsaved = true
         if (worthKeeping) saving = true
         saver?.cancel()
         saver = scope.launch { delay(600); saveNow() }
     }
 
+    private fun show(p: Project) {
+        val old = project
+        project = p
+        if (old.assets != p.assets) look()
+        engine.load(p)
+        if (time > p.length) seek(p.length)
+    }
+
     // ---- saving
 
-    private val shelf = ProjectShelf.current
-    private val worthKeeping get() = project.clips.isNotEmpty() || project.assets.isNotEmpty() || shelf.cards.any { it.id == project.id }
+    private val worthKeeping get() = project.clips.isNotEmpty() || project.assets.isNotEmpty() || shelf.line(project.id) != null
     /** false while nothing has been put in: such a project is not kept, so the bar must not say it was saved */
     val kept get() = worthKeeping
 
@@ -230,14 +241,51 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
 
     /** on the way out the list of projects gets a new picture too */
     private fun leave() {
+        shelf.rooms -= this
         endGesture()
         engine.release()
         val p = project
         if (!worthKeeping) return
         Core.scope.launch {
             if (unsaved) shelf.write(p)
-            if (p.clips.any { it.isMedia }) runCatching { Editor.picture(p, longSide = 480) }.getOrNull()?.let { if (shelf.cards.any { c -> c.id == p.id }) shelf.cover(p.id, it) }
+            if (p.clips.any { it.isMedia }) runCatching { Editor.picture(p, longSide = 480) }.getOrNull()?.let { shelf.cover(p.id, it) }
         }
+    }
+
+    // ---- the same project on another device
+
+    override val id get() = project.id
+    override val atWork get() = workers.any { it() }
+
+    override suspend fun writeDown(): Project {
+        val p = project
+        saver?.cancel()
+        if (unsaved && worthKeeping) {
+            unsaved = false
+            shelf.write(p)
+            if (!unsaved) saving = false
+        }
+        return p
+    }
+
+    override fun replace(by: Project, instead: Project): Boolean {
+        if (project != instead) return false
+        trailing?.cancel()
+        base = null
+        past.clear()
+        future.clear()
+        steps++
+        show(by)
+        select(selection.filter { by.clip(it) != null })
+        return true
+    }
+
+    override fun goOnAs(id: String, name: String) {
+        fun Project.moved() = copy(id = id, name = name)
+        base = base?.moved()
+        past.replaceAll { it.moved() }
+        future.replaceAll { it.moved() }
+        set(project.moved())
     }
 
     // ---- sound and files
@@ -261,7 +309,9 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
     }
 
     /** a file came back under an id the project knows */
-    fun found(id: String) {
+    override fun found(assetId: String) {
+        val id = assetId
+        if (project.asset(id) == null) return
         asked.remove(id)
         missing = missing - id
         engine.filesChanged(listOf(id))

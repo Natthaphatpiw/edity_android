@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,10 +35,14 @@ import com.edity.app.nav.LocalNav
 fun EditorScreen(route: EditorRoute.Editor) {
     HideTabBar()
     // a new project keeps its id when the system closes and restores the app, so what was cut is there again
-    val id by rememberSaveable(route.projectId) { mutableStateOf(route.projectId ?: Editor.newId("prj")) }
-    val opening = retain("editor", id) { EditorOpening(it, id, fresh = route.projectId == null) }
+    var id by rememberSaveable(route.projectId) { mutableStateOf(route.projectId ?: Editor.newId("prj")) }
+    val opening = retain("editor", route.projectId ?: "") { EditorOpening(it, id, fresh = route.projectId == null) }
     val model = opening.model
-    if (model != null) return EditorRoom(model, opening.words)
+    if (model != null) {
+        // it goes on under another id when it was split from the work of another device: that one is restored
+        LaunchedEffect(model.project.id) { id = model.project.id }
+        return EditorRoom(model, opening.words)
+    }
     val nav = LocalNav.current
     Box(Modifier.fillMaxSize().sky(Sky.Short).safeDrawingPadding()) {
         TopBar("ตัดต่อ", { nav.back() })

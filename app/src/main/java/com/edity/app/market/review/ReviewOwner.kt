@@ -97,9 +97,9 @@ private suspend fun openForFixes(nav: Nav, review: ReviewLink, todo: List<Review
     val lines = todo.joinToString("\n") { c -> "- วินาทีที่ ${clock(c.timeSec)}${Labels.reviewTags[c.tag]?.let { " ($it)" }.orEmpty()}: ${c.text}" }
     val words = "แก้ตามที่ลูกค้าคอมเมนต์ ${todo.size} จุด\n$lines" + if (project == null) "\n(คลิปนี้เป็นไฟล์ที่เรนเดอร์แล้ว ข้อความเดิมอยู่ในภาพ)" else ""
     val ready = when {
-        project == null -> Editor.fromVideo(clip.url, clip.title, step).id
-        // what was changed on this phone since stays
-        Editor.projects.any { it.id == project.id } -> project.id
+        project == null -> Editor.fromVideo(clip.url, clip.title, onProgress = step).id
+        // what was changed since stays
+        Editor.has(project.id) -> project.id
         else -> Editor.adopt(project, onProgress = step).id
     }
     nav.openEditor(ready, words)
