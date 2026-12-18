@@ -2,6 +2,7 @@ package com.edity.app.editor
 
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,8 +64,12 @@ fun ProjectsScreen() {
     val gallery = pickMedia(PickVisualMedia.ImageAndVideo, most = 20) { files -> start.make(files) { nav.open(EditorRoute.Editor(it)) } }
     val files = pickFiles("video/*", "image/*", "audio/*", several = true) { picked -> start.make(picked) { nav.open(EditorRoute.Editor(it)) } }
 
+    // the one just worked on comes first: without this it would slide in above the edge, out of sight
+    val list = rememberLazyListState()
+    LaunchedEffect(cards.firstOrNull()?.id) { if (list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
+
     Page(
-        "โปรเจกต์ของฉัน", sub = if (guest) "เก็บในเครื่องนี้" else if (sync.max > 0) "อยู่ในบัญชี ${cards.count { it.kept }} จาก ${sync.max} โปรเจกต์" else "ซิงก์กับบัญชีของคุณ",
+        "โปรเจกต์ของฉัน", state = list, sub = if (guest) "เก็บในเครื่องนี้" else if (sync.max > 0) "อยู่ในบัญชี ${cards.count { it.kept }} จาก ${sync.max} โปรเจกต์" else "ซิงก์กับบัญชีของคุณ",
         onRefresh = if (guest) null else ({ sync.go().join() }),
         bottom = { PillButton(if (start.busy) "กำลังนำเข้า" else "เริ่มโปรเจกต์ใหม่", { starting = true }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = start.busy, glyph = if (start.busy) null else Glyph.Plus) },
     ) {
