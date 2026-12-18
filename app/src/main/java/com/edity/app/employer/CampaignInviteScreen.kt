@@ -35,7 +35,6 @@ import com.edity.app.core.state.page
 import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.rows
-import com.edity.app.core.upload.text
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.ChipRow

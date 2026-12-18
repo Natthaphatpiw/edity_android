@@ -25,7 +25,6 @@ import com.edity.app.core.generated.OrderReviewScores
 import com.edity.app.core.state.Rows
 import com.edity.app.core.state.page
 import com.edity.app.core.state.pagesAfter
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
 import com.edity.app.design.EdityCard

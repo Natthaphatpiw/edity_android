@@ -32,7 +32,6 @@ import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.OrderDelivery
 import com.edity.app.core.generated.OrderEvent
 import com.edity.app.core.generated.OrderMessage
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Duo

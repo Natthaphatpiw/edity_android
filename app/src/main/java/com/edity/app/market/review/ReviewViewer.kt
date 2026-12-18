@@ -24,8 +24,6 @@ import com.edity.app.core.net.Http
 import com.edity.app.core.net.await
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.retain
-import com.edity.app.core.upload.address
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead

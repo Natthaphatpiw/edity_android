@@ -37,7 +37,6 @@ import com.edity.app.core.generated.OrderCounts
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.PagedList
 import com.edity.app.core.state.retain
-import com.edity.app.core.upload.text
 import com.edity.app.design.Avatar
 import com.edity.app.design.ChipRow
 import com.edity.app.design.Corner

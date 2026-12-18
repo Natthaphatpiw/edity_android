@@ -23,8 +23,6 @@ import com.edity.app.core.net.json
 import com.edity.app.core.session.Auth
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.address
-import com.edity.app.core.upload.text
 import com.edity.app.design.BackHandler
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

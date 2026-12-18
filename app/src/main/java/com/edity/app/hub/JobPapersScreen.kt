@@ -30,8 +30,6 @@ import com.edity.app.core.net.json
 import com.edity.app.core.state.Resource
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.address
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner

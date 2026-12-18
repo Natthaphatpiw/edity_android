@@ -15,7 +15,6 @@ import com.edity.app.core.media.frameAt
 import com.edity.app.core.media.jpeg
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
-import com.edity.app.core.upload.text
 import com.edity.app.editor.Editor
 import com.edity.app.editor.EditorCatalog
 import com.edity.app.make.cut.at

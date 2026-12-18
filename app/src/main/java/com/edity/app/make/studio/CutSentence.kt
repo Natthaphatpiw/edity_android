@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.session.Session
-import com.edity.app.core.upload.text
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph

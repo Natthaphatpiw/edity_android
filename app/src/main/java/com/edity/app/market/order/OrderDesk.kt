@@ -24,7 +24,6 @@ import com.edity.app.core.state.Changes
 import com.edity.app.core.state.GoesOn
 import com.edity.app.core.state.Resource
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.design.Toasts
 import com.edity.app.design.press
 import com.edity.app.market.safeLink

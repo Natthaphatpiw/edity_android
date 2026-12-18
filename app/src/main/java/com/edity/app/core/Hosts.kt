@@ -20,9 +20,6 @@ object Hosts {
     /** /api/auth/… */
     val auth: String get() = if (dev) "http://${BuildConfig.DEV_HOST}:3000" else moved(Store.authOrigin) ?: "https://www.edityaicreate.com"
 
-    /** where files are sent with a short-lived token (debug: scripts/fake-blob.mjs) */
-    val blob = if (dev) "http://${BuildConfig.DEV_HOST}:8798" else "https://vercel.com/api/blob"
-
     /** hosts whose links open in the app */
     val links = setOfNotNull("www.edityaicreate.com", "edityaicreate.com", BuildConfig.DEV_HOST.takeIf { dev })
 

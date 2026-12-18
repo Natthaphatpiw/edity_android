@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.upload.text
 import com.edity.app.design.AskDialog
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

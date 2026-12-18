@@ -8,10 +8,10 @@ import java.io.File
 @Serializable
 internal data class SentSoFar(
     val size: Long, val since: Long,
-    /** the store's names for an upload in parts, and what it answered for each part that is there */
-    val path: String = "", val key: String = "", val id: String = "", val etags: Map<Int, String> = emptyMap(),
-    /** all of it is there, at this address */
-    val url: String? = null,
+    /** the file's address once all of it is there */
+    val url: String,
+    /** the API's name for an upload in parts that is not finished; empty once it is */
+    val ticket: String = "", val partSize: Long = 0,
 )
 
 /** [SentSoFar] of one file, kept in [file]. Whoever uses the address the upload answered with says [done] afterwards */

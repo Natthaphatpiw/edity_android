@@ -21,7 +21,6 @@ import com.edity.app.core.generated.PlanInfo
 import com.edity.app.core.generated.PlanState
 import com.edity.app.core.net.Api
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner

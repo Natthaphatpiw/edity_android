@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import com.edity.app.core.upload.text
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

@@ -5,7 +5,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.edity.app.core.net.AppJson
 import com.edity.app.core.state.retain
-import com.edity.app.core.upload.text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString

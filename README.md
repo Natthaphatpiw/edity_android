@@ -18,7 +18,7 @@ A debug build talks to the servers on your machine. Start them first:
 |---|---|---|
 | API, `npm run dev` in `edity_backend` | `localhost:8787` | `10.0.2.2:8787` |
 | Web and sign-in, `npm run dev` in `etidy` | `localhost:3000` | `10.0.2.2:3000` |
-| File store, `node scripts/fake-blob.mjs` in `edity_backend` | `localhost:8798` | `10.0.2.2:8798` |
+| File store, `npm run fake-r2` in `edity_backend` | `localhost:8798` | `10.0.2.2:8798` |
 
 On a real phone:
 

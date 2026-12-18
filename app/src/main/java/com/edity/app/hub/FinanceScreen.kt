@@ -39,8 +39,6 @@ import com.edity.app.core.state.page
 import com.edity.app.core.state.pagesAfter
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.toTheEnd
-import com.edity.app.core.upload.address
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
 import com.edity.app.design.Corner

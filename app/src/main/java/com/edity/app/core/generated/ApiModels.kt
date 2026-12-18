@@ -4130,18 +4130,46 @@ data class UgcPackOrder(
 )
 
 @Serializable
+data class UploadFinish(
+    val url: String = "",
+    val left: List<UploadPart> = emptyList(),
+)
+
+@Serializable
+data class UploadPart(
+    val n: Double = 0.0,
+    val url: String = "",
+)
+
+@Serializable
+data class UploadParts(
+    /** names this upload to POST /v1/uploads/finish, for a day */
+    val ticket: String = "",
+    /** bytes in every part but the last */
+    val partSize: Double = 0.0,
+    val left: List<UploadPart> = emptyList(),
+)
+
+@Serializable
+data class UploadPut(
+    val url: String = "",
+    val headers: Map<String, String> = emptyMap(),
+)
+
+@Serializable
 data class UploadStatus(
     val ready: Boolean = false,
-    val access: String? = null,
-    val prefix: String = "",
     val maxBytes: Double = 0.0,
 )
 
 @Serializable
 data class UploadTarget(
-    val method: String = "",
+    /** the file's address once it is there: this goes into the profile, the order, the project */
     val url: String = "",
-    val headers: Map<String, String> = emptyMap(),
+    /** one request for the whole file, sent as it is with the file as the body */
+    val put: UploadPut? = null,
+    /** a larger file: PUT each part of it to its own link, then ask POST /v1/uploads/finish */
+    val parts: UploadParts? = null,
 )
 
 @Serializable

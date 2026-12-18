@@ -19,7 +19,6 @@ import com.edity.app.core.format.baht
 import com.edity.app.core.format.number
 import com.edity.app.core.generated.PaymentCatalog
 import com.edity.app.core.session.Session
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner

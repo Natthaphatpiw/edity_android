@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.design.AskDialog
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind

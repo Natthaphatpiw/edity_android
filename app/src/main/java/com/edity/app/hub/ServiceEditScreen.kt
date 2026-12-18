@@ -38,7 +38,6 @@ import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner

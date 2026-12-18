@@ -13,7 +13,6 @@ import com.edity.app.core.format.baht
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
 import com.edity.app.core.generated.OrderStatuss
-import com.edity.app.core.upload.text
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.Tag

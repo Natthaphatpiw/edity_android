@@ -11,7 +11,6 @@ import com.edity.app.core.generated.OrderDelivery
 import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.PaymentOrder
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.safety.removed
 import com.edity.app.safety.stuck
 import com.edity.app.safety.tip

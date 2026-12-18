@@ -10,7 +10,6 @@ import com.edity.app.core.generated.PlannerStatuss
 import com.edity.app.core.generated.ScriptData
 import com.edity.app.core.net.asJson
 import com.edity.app.core.net.json
-import com.edity.app.core.upload.text
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState

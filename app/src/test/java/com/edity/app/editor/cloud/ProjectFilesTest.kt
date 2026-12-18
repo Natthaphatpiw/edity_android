@@ -119,10 +119,10 @@ class ProjectFilesTest {
 
     @Test fun anUploadIsWrittenDownUntilTheAddressIsUsed() {
         val paper = File(dir, "uploads/ast_1.json")
-        UploadNote(paper).write(SentSoFar(100, System.currentTimeMillis(), "projects/me/a.mp4", "k", "id", mapOf(2 to "\"e\"")))
+        UploadNote(paper).write(SentSoFar(100, System.currentTimeMillis(), "https://api/v1/files/a.mp4", "ticket", 8_388_608))
         val back = UploadNote(paper).read(100)!!
-        assertEquals("id", back.id)
-        assertEquals(mapOf(2 to "\"e\""), back.etags)
+        assertEquals("ticket", back.ticket)
+        assertEquals("https://api/v1/files/a.mp4", back.url)
         // another file under this name, or one the store has let go of, begins anew
         assertNull(UploadNote(paper).read(101))
         UploadNote(paper).write(back.copy(since = System.currentTimeMillis() - 13 * 3_600_000L))

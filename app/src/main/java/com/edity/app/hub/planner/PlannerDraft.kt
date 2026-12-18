@@ -21,7 +21,6 @@ import com.edity.app.core.generated.SocialPlatform
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.asJson
 import com.edity.app.core.net.json
-import com.edity.app.core.upload.text
 import com.edity.app.design.Toasts
 import com.edity.app.hub.deals.message
 import kotlinx.coroutines.CoroutineScope

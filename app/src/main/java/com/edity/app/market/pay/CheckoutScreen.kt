@@ -30,7 +30,6 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
-import com.edity.app.core.upload.text
 import com.edity.app.design.BackHandler
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

@@ -24,7 +24,6 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.EdityCard

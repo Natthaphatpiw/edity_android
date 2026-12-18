@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.edity.app.core.upload.text
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

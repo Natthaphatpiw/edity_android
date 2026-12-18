@@ -16,7 +16,6 @@ import com.edity.app.core.state.Action
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.Resource
 import com.edity.app.core.store.Store
-import com.edity.app.core.upload.text
 import com.edity.app.design.Toasts
 import com.edity.app.market.order.path
 import com.edity.app.market.order.post

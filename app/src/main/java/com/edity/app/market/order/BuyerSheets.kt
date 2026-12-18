@@ -11,7 +11,6 @@ import androidx.compose.ui.text.input.ImeAction
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ChipFlow
 import com.edity.app.design.EdityTextField

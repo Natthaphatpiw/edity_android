@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.thDate
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CopyButton

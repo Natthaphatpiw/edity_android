@@ -9,7 +9,6 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.state.Ask
 import com.edity.app.core.state.Rows
 import com.edity.app.core.state.pages
-import com.edity.app.core.upload.text
 import com.edity.app.design.CardHead
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard

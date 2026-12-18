@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.edity.app.core.upload.text
 import com.edity.app.design.Corner
 import com.edity.app.design.Palette
 import com.edity.app.design.Text

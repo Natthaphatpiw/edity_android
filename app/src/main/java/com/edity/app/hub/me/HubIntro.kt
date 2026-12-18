@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Hairline

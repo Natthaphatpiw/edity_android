@@ -18,7 +18,6 @@ import com.edity.app.core.generated.CreatorCard
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.Paged
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard

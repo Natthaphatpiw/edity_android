@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.clock
 import com.edity.app.core.generated.ReviewComment
-import com.edity.app.core.upload.text
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Motion

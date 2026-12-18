@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
-import com.edity.app.core.upload.text
 import com.edity.app.design.Chip
 import com.edity.app.design.ChipRow
 import com.edity.app.design.DuoIcon

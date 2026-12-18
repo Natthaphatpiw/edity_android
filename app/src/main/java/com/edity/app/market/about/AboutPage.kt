@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.PaymentCatalog
 import com.edity.app.core.net.Api
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.text
 import com.edity.app.design.CardHead
 import com.edity.app.design.Corner
 import com.edity.app.design.EdityCard

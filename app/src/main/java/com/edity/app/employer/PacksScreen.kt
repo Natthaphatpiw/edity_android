@@ -24,7 +24,6 @@ import com.edity.app.core.state.Ask
 import com.edity.app.core.state.Rows
 import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead

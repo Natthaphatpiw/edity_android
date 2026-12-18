@@ -28,7 +28,6 @@ import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.HubOverview
 import com.edity.app.core.generated.PlanIds
 import com.edity.app.core.generated.PlanState
-import com.edity.app.core.upload.text
 import com.edity.app.design.CardHead
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon

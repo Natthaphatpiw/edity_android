@@ -20,7 +20,6 @@ import com.edity.app.core.format.thDate
 import com.edity.app.core.net.json
 import com.edity.app.core.state.action
 import com.edity.app.core.store.Store
-import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead

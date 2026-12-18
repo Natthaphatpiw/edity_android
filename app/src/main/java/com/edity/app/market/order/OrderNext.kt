@@ -3,7 +3,6 @@ package com.edity.app.market.order
 import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
-import com.edity.app.core.upload.text
 import com.edity.app.safety.stuck
 import com.edity.app.safety.stuckText
 

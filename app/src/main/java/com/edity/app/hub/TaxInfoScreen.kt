@@ -19,7 +19,6 @@ import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
-import com.edity.app.core.upload.address
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EdityTextField

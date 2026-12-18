@@ -40,7 +40,6 @@ import com.edity.app.core.session.Session
 import com.edity.app.core.state.Action
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
-import com.edity.app.core.upload.text
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize

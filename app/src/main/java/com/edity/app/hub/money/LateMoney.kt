@@ -19,7 +19,6 @@ import com.edity.app.core.generated.CreatorTaxInfo
 import com.edity.app.core.generated.PlannerItem
 import com.edity.app.core.media.shareText
 import com.edity.app.core.store.Store
-import com.edity.app.core.upload.text
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
