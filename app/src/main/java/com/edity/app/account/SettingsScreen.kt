@@ -70,6 +70,7 @@ fun SettingsScreen() {
                 SettingLine("วิธีเข้าสู่ระบบที่เชื่อมไว้", null, DuoIcon.Link) { nav.open(AccountRoute.LinkedAccounts) }
             }
             group("การแจ้งเตือน") { PushPreferences() }
+            group("ความเป็นส่วนตัว") { SettingLine("คนที่บล็อกไว้", null, DuoIcon.Users) { nav.open(AccountRoute.Blocked) } }
             group("Edity ของคุณ") {
                 SettingLine("เครดิต", if (u.status == "trial") "ทดลองใช้ฟรี" else "${number(u.credits)} เครดิต", DuoIcon.Wallet) { nav.open(AccountRoute.Credits) }
                 Hairline()

@@ -65,6 +65,8 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Nav
 import com.edity.app.nav.ToTopOnTap
+import com.edity.app.safety.chats
+import com.edity.app.safety.withoutChat
 import java.util.Locale
 import kotlin.math.max
 
@@ -94,7 +96,9 @@ fun ChatsScreen() {
 }
 
 private fun LazyListScope.chatRows(all: List<Order>, side: Side, onSide: (Side) -> Unit, nav: Nav) {
-    if (all.isEmpty()) {
+    val chats = all.chats
+    val silent = all.withoutChat
+    if (chats.isEmpty() && silent.isEmpty()) {
         item {
             EdityCard(Modifier.padding(top = 10.dp)) {
                 EmptyState("ยังไม่มีออเดอร์", text = "จ้างครีเอเตอร์ หรือรับงานจากประกาศของแบรนด์ แล้วคุยกันได้ที่นี่", icon = DuoIcon.Chat, action = "ดูประกาศงาน", onAction = { nav.open(MarketRoute.Work()) })
@@ -103,7 +107,15 @@ private fun LazyListScope.chatRows(all: List<Order>, side: Side, onSide: (Side) 
         }
         return
     }
-    val rows = all.map { ChatLine(it, mine = it.buyerId == Session.user?.id) }
+    if (chats.isNotEmpty()) conversations(chats, side, onSide, nav)
+    if (silent.isNotEmpty()) {
+        item(key = "silent") { SectionHead("งานที่แชตปิดอยู่", Modifier.padding(top = if (chats.isEmpty()) 0.dp else 10.dp)) }
+        itemsIndexed(silent, key = { _, it -> it.id }) { i, o -> ChatRow(ChatLine(o), first = i == 0) { nav.open(MarketRoute.OrderRoom(o.id)) } }
+    }
+}
+
+private fun LazyListScope.conversations(all: List<Order>, side: Side, onSide: (Side) -> Unit, nav: Nav) {
+    val rows = all.map(::ChatLine)
     val due = rows.count { it.next.mine }
     val both = rows.any { it.mine } && rows.any { !it.mine }
     if (both || due > 0) item(key = "side") {
@@ -120,8 +132,10 @@ private fun LazyListScope.chatRows(all: List<Order>, side: Side, onSide: (Side) 
     itemsIndexed(over, key = { _, it -> it.order.id }) { i, l -> ChatRow(l, first = i == 0) { nav.open(MarketRoute.OrderRoom(l.order.id)) } }
 }
 
-/** an order as the list tells it. [mine] this person pays for it */
-private class ChatLine(val order: Order, val mine: Boolean) {
+/** an order as the list tells it */
+private class ChatLine(val order: Order) {
+    /** this person pays for it */
+    val mine = order.buyerId == Session.user?.id
     val next = if (mine) order.employerNext else order.creatorNext
     val other = if (mine) order.creatorName else order.buyerName
     private val me = if (mine) "buyer" else "creator"

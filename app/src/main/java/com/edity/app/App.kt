@@ -46,6 +46,7 @@ import com.edity.app.nav.NavHost
 import com.edity.app.nav.StartRoute
 import com.edity.app.nav.TabBar
 import com.edity.app.nav.TabBarSpace
+import com.edity.app.safety.SafetySheets
 import com.edity.app.start.OfflineNotice
 import com.edity.app.start.StartScreens
 import com.edity.app.start.UpdateScreen
@@ -62,6 +63,7 @@ fun App(nav: Nav, back: OnBackPressedDispatcher) = EdityTheme {
                 if (nav.top.route !is StartRoute) OfflineNotice(Modifier.align(Alignment.BottomCenter))
                 TabBar(nav, Modifier.align(Alignment.BottomCenter))
             }
+            SafetySheets(nav)
             Gate(nav)
         }
     }

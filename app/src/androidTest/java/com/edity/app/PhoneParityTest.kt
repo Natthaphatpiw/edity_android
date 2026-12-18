@@ -38,6 +38,12 @@ class PhoneParityTest {
         assertEquals(Tab.Chat, Tab.of(requireNotNull(route("account#orders"))))
     }
 
+    /** with the cases of `SafetyTest`: an address needs a real phone to be read */
+    @Test fun theAddressOfTheBlockedListOpensIt() {
+        assertEquals(AccountRoute.Blocked, route("account/settings/blocked"))
+        assertEquals(AccountRoute.Settings, route("account/settings/security"))
+    }
+
     @Test fun sameScreensAsIPhone() {
         assertEquals(AccountRoute.Me, route("hub"))
         assertEquals(Tab.Me, Tab.of(requireNotNull(route("hub"))))

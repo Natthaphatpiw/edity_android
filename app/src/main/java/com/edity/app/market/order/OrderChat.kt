@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +48,11 @@ import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.raised
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.ClosedChat
+import com.edity.app.safety.ReportFlag
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.closed
+import com.edity.app.safety.them
 import com.edity.app.shared.Facts
 
 /** one line of the conversation */
@@ -68,13 +74,17 @@ internal fun OrderChat(desk: OrderDesk, d: OrderView, pad: PaddingValues, state:
     // written from its end, so it opens there and stays there while the keyboard comes and goes
     LazyColumn(Modifier.fillMaxSize(), state, pad, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top)) {
         item(key = "step") { OrderStepCard(desk, d, Modifier.padding(top = 4.dp)) }
-        if (o.messages.all { it.from == "system" }) item(key = "quiet") { Aside("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย") }
+        if (o.closed) item(key = "closed") { ClosedChat(d) }
+        else if (o.messages.all { it.from == "system" }) item(key = "quiet") { Aside("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย") }
         items(lines.size, key = { i -> when (val l = lines[i]) { is Line.Said -> l.message.id; is Line.Done -> "${l.at} ${l.event.status} $i" } }) { i ->
             when (val l = lines[i]) {
                 is Line.Done -> EventCard(l.event, o.deliveries.firstOrNull { it.at == l.at }) { desk.show(it, nav, context) }
                 is Line.Said ->
                     if (l.message.from == "system") Aside(l.message.text.replace(" · ", ", "))
-                    else Bubble(l.message, mine = l.message.from == me, name = if (l.message.from == "buyer") o.buyerName else o.creatorName)
+                    else Bubble(l.message, mine = l.message.from == me, name = if (l.message.from == "buyer") o.buyerName else o.creatorName) {
+                        // only on what the other side wrote
+                        if (l.message.from != d.party && !d.actingAsDemoCreator) ReportFlag(Reportable("message", l.message.id, l.message.text, o.id), "รายงานข้อความนี้", Modifier.asTallAsWords(), d.them)
+                    }
             }
         }
         if (d.actingAsDemoCreator) item(key = "demo") { Notice("ครีเอเตอร์คนนี้เป็นโปรไฟล์ตัวอย่าง คุณกดแทนครีเอเตอร์ได้เพื่อลองดูทั้งเส้นทางของงาน ไม่มีการเก็บเงินจริง") }
@@ -102,8 +112,15 @@ private fun DealSummary(d: OrderView) {
 
 private val BubbleWidth = 300.dp
 
+/** a full touch target that takes no more height than the line beside it */
+private fun Modifier.asTallAsWords() = layout { m, c ->
+    val p = m.measure(c)
+    val h = 20.dp.roundToPx()
+    layout(p.width, h) { p.place(0, (h - p.height) / 2) }
+}
+
 @Composable
-private fun Bubble(m: OrderMessage, mine: Boolean, name: String) {
+private fun Bubble(m: OrderMessage, mine: Boolean, name: String, flag: @Composable () -> Unit) {
     val round = 20.dp
     val near = 6.dp
     Column(
@@ -114,7 +131,10 @@ private fun Bubble(m: OrderMessage, mine: Boolean, name: String) {
         Box(Modifier.widthIn(max = BubbleWidth).then(if (mine) Modifier.background(Palette.Ink, shape) else Modifier.raised(shape)).padding(horizontal = 16.dp, vertical = 11.dp)) {
             SelectionContainer { Text(m.text, color = if (mine) Palette.Card else Palette.Ink) }
         }
-        Facts(name, thDate(m.at, withTime = true), modifier = Modifier.padding(horizontal = 4.dp), style = Type.Xs)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Facts(name, thDate(m.at, withTime = true), modifier = Modifier.padding(horizontal = 4.dp), style = Type.Xs)
+            flag()
+        }
     }
 }
 

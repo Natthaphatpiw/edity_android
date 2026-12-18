@@ -20,6 +20,7 @@ import com.edity.app.design.TextArea
 import com.edity.app.design.Toasts
 import com.edity.app.market.StarPicker
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.tip
 
 /** ready-made requests: polite, and specific enough to act on */
 private val QuickChanges = listOf(
@@ -81,11 +82,11 @@ internal fun RateSheet(desk: OrderDesk, name: String) {
 }
 
 @Composable
-internal fun DisputeSheet(desk: OrderDesk, demo: Boolean) {
+internal fun DisputeSheet(desk: OrderDesk, d: OrderView) {
     var note by rememberSaveable { mutableStateOf("") }
     StepSheet(
         desk, OrderSheet.Dispute, "แจ้งปัญหากับทีม Edity",
-        if (demo) "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" else "เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า",
+        if (d.actingAsDemoCreator) "งานนี้เป็นงานซ้อมกับครีเอเตอร์ตัวอย่าง จะไม่มีทีมงานมาตัดสิน" else "เงินจะพักไว้จนกว่าจะตัดสิน และระบบจะหยุดอนุมัติอัตโนมัติ" + d.order.tip(" ถ้ายังไม่ได้คุยกัน ลองทักในแชตก่อนมักจบเร็วกว่า"),
         Labels.actionLabel["dispute"].orEmpty(), note.trim().length >= 10, { desk.act("dispute", "note" to note.trim()) }, ButtonKind.Delete,
     ) { TextArea(note, { note = it }, label = "เกิดอะไรขึ้น", help = "บอกว่าอะไรไม่ตรงกับข้อตกลง และอยากให้จบแบบไหน", minLines = 4, maxLength = 1000) }
 }

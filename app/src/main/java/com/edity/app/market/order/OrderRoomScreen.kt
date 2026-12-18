@@ -65,6 +65,12 @@ import com.edity.app.market.chats.ChatReads
 import com.edity.app.market.fees
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.blockable
+import com.edity.app.safety.closed
+import com.edity.app.safety.pastEdge
+import com.edity.app.safety.them
 import kotlinx.coroutines.delay
 
 /**
@@ -125,8 +131,12 @@ private fun OrderHead(d: OrderView, details: Boolean, both: Boolean, onDetails: 
         }
         // in large text the words would take the room of the name
         if (both) Unit
-        else if (LocalDensity.current.fontScale > 1.4f) RoundIconButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, icon = if (details) DuoIcon.Chat else DuoIcon.Receipt)
-        else PillButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, kind = ButtonKind.Line)
+        else if (LocalDensity.current.fontScale > 1.2f) RoundIconButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, icon = if (details) DuoIcon.Chat else DuoIcon.Receipt)
+        else PillButton(if (details) "แชท" else "รายละเอียด", { onDetails(!details) }, kind = ButtonKind.Line, size = ButtonSize.Small)
+        if (d.party != null) {
+            val them = d.them
+            SafetyMenu(Reportable("user", them.id, them.name, o.id), "รายงาน ${them.name}", if (o.blockId == null) d.blockable else null, Modifier.pastEdge(), raised = false)
+        }
     }
     OrderProgress(o)
 }
@@ -156,7 +166,7 @@ private fun OrderFoot(desk: OrderDesk, d: OrderView) {
     var writing by remember { mutableStateOf(false) }
     val demo = d.actingAsDemoCreator
     if (!writing || desk.details) StepButtons(desk, d)
-    if (desk.details) return
+    if (desk.details || d.order.closed) return
     desk.talk.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
     if (writing && !d.order.contactUnlocked) Text("เบอร์และ LINE แลกได้หลังชำระเงิน", Modifier.padding(horizontal = 4.dp), style = Type.Sm, color = Palette.Ink2)
     if (writing && demo) SwitchRow("ตอบในนามครีเอเตอร์ตัวอย่าง", desk.asCreator, { desk.asCreator = it })

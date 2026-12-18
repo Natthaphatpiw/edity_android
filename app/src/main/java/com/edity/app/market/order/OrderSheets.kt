@@ -20,17 +20,18 @@ import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.PillButton
 import com.edity.app.design.press
+import com.edity.app.safety.tip
 
 /** Everything that opens over the order room. A step that cannot be taken back says what it does before it does it */
 @Composable
 internal fun OrderSheets(desk: OrderDesk, d: OrderView) {
     Ask(desk, OrderSheet.Approve, "อนุมัติร่างนี้", if (d.order.needsPost == false) "อนุมัติแล้วงานจบทันที เงินจะถูกปล่อยให้ครีเอเตอร์ และขอแก้เพิ่มไม่ได้" else "อนุมัติแล้วขอแก้เพิ่มไม่ได้ ครีเอเตอร์จะลงโพสต์จริงแล้วส่งลิงก์มาให้ยืนยัน", Labels.actionLabel["approve_draft"].orEmpty(), "approve_draft")
-    Ask(desk, OrderSheet.Release, "ยืนยันโพสต์และปล่อยเงิน", "ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ คุยในแชตหรือแจ้งปัญหาก่อน", "ปล่อยเงิน", "confirm_post")
+    Ask(desk, OrderSheet.Release, "ยืนยันโพสต์และปล่อยเงิน", "ปล่อยเงินแล้วเรียกคืนไม่ได้ ถ้าโพสต์ยังไม่ตรงกับร่างที่อนุมัติ ${d.order.tip("คุยในแชตหรือ")}แจ้งปัญหาก่อน", "ปล่อยเงิน", "confirm_post")
     Ask(desk, OrderSheet.Cancel, "ยกเลิกออเดอร์นี้", "ยังไม่มีการชำระเงิน ยกเลิกแล้วเปิดกลับมาไม่ได้ ถ้าเปลี่ยนใจต้องสร้างออเดอร์ใหม่", Labels.actionLabel["cancel"].orEmpty(), "cancel", ButtonKind.Delete)
     ReviseSheet(desk, d)
     TrackingSheet(desk, d.order)
     RateSheet(desk, d.order.creatorName)
-    DisputeSheet(desk, d.actingAsDemoCreator)
+    DisputeSheet(desk, d)
     PostSheet(desk, d.order)
     SparkSheet(desk, d.order)
     DraftSheet(desk, d)

@@ -29,6 +29,7 @@ import com.edity.app.market.adRights
 import com.edity.app.market.paperOf
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.tip
 import com.edity.app.shared.Facts
 import com.edity.app.shared.copyText
 import com.edity.app.shared.share
@@ -47,11 +48,11 @@ internal fun OrderResults(desk: OrderDesk, d: OrderView) {
             Hairline()
         }
         if (o.needsSpark) {
-            Take("ยิงแอดจากโพสต์ของครีเอเตอร์", if (o.missesSpark) "ครีเอเตอร์ยังไม่ได้ส่งรหัส ทักขอในแชตได้" else "${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager", if (o.missesSpark) null else "คัดลอกรหัส") { context.copyText(o.sparkCode.orEmpty(), "คัดลอกรหัสแล้ว") }
+            Take("ยิงแอดจากโพสต์ของครีเอเตอร์", if (o.missesSpark) "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") else "${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager", if (o.missesSpark) null else "คัดลอกรหัส") { context.copyText(o.sparkCode.orEmpty(), "คัดลอกรหัสแล้ว") }
             Hairline()
         }
         if (o.editableHandoff == true) {
-            Take("แก้คลิปเองใน Edity", if (o.editableProject == null) "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์ ทักขอในแชตได้" else "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้", null) {}
+            Take("แก้คลิปเองใน Edity", if (o.editableProject == null) "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์" + o.tip(" ทักขอในแชตได้") else "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้", null) {}
             o.editableProject?.let { OpenProject(it, Modifier.padding(bottom = 12.dp)) }
             Hairline()
         }

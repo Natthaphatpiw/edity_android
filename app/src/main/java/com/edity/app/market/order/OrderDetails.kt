@@ -45,6 +45,7 @@ import com.edity.app.market.Folded
 import com.edity.app.market.Points
 import com.edity.app.market.brief
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.closed
 import com.edity.app.shared.copyText
 
 /** The deal behind the conversation: the next step in words, the money, what was sent, what was agreed and everything that travels with it */
@@ -154,6 +155,7 @@ private fun PathCard(o: Order) {
 private fun ContactCard(d: OrderView) {
     EdityCard {
         CardHead("ช่องทางติดต่อ")
+        if (d.order.closed) return@EdityCard Text("แชตของออเดอร์นี้ปิดอยู่ จึงไม่แสดงช่องทางติดต่อ", Modifier.padding(top = 6.dp), style = Type.Sm, color = Palette.Ink2)
         val c = d.contact
         if (c == null) return@EdityCard Text("เปิดให้หลังชำระเงิน ก่อนหน้านั้นคุยในแชตของออเดอร์", Modifier.padding(top = 6.dp), style = Type.Sm, color = Palette.Ink2)
         if (d.isBuyer) {

@@ -25,6 +25,7 @@ import com.edity.app.design.Type
 import com.edity.app.market.Folded
 import com.edity.app.market.NumberedLines
 import com.edity.app.market.adRights
+import com.edity.app.safety.tip
 import com.edity.app.shared.copyText
 
 // What travels with an order besides the clip: a parcel, an ad code, the project file. Each card is there only when the deal has it.
@@ -67,7 +68,7 @@ internal fun SparkCard(desk: OrderDesk, d: OrderView) {
                     Text("ชื่อเมนูอาจต่างไปเล็กน้อยตามรุ่นของ TikTok", Modifier.padding(top = 10.dp), style = Type.Sm, color = Palette.Ink2)
                 }
             } else if (!posted) Text(if (d.canCreator && !d.isBuyer) "ส่งรหัสได้หลังแบรนด์อนุมัติร่างและคุณลงโพสต์แล้ว" else "ครีเอเตอร์จะส่งรหัสให้หลังลงโพสต์จริง แล้วคุณยิงแอดจากโพสต์ของครีเอเตอร์ได้เลย", color = Palette.Ink2)
-            else if (!d.canCreator) Text("รอครีเอเตอร์ส่งรหัส ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้", color = Palette.Ink2)
+            else if (!d.canCreator) Text("รอครีเอเตอร์ส่งรหัส" + o.tip(" ถ้าจำเป็นต้องใช้ด่วน ทักในแชตของออเดอร์นี้ได้"), color = Palette.Ink2)
             if (d.canCreator && posted) PillButton(if (o.missesSpark) "ใส่รหัสโฆษณา" else "ส่งรหัสใหม่", { desk.open(OrderSheet.Spark) }, kind = ButtonKind.Line)
         }
     }

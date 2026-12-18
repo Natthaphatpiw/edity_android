@@ -64,6 +64,9 @@ import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Tab
+import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
 import com.edity.app.shared.Facts
 
 /** One job post. A creator reads the work and sends an offer; whoever posted it sees the offers and picks */
@@ -75,6 +78,9 @@ fun JobDetailScreen(route: MarketRoute.JobDetail) {
     val open = d != null && !d.isOwner && d.job.isOpen && d.mine == null
     Page(
         "ประกาศงาน", onRefresh = page::refresh,
+        actions = if (d == null || d.isOwner) null else ({
+            SafetyMenu(Reportable("job", d.job.id, d.job.title), "รายงานประกาศนี้", OtherPerson(d.job.ownerId, d.job.brandName)) { nav.back() }
+        }),
         bottom = if (!open) null else ({
             PillButton(if (Session.signedIn) "ยื่นข้อเสนอ" else "เข้าสู่ระบบเพื่อยื่นข้อเสนอ", { nav.open(MarketRoute.JobProposal(route.id)) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
         }),

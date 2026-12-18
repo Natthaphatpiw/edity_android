@@ -96,6 +96,27 @@ object Labels {
         "shopee" to "Shopee Video",
         "x" to "X",
     )
+    val reportOutcomes: Map<String, String> = linkedMapOf(
+        "action_taken" to "ผิดกฎ จัดการแล้ว",
+        "no_action" to "ไม่พบว่าผิดกฎ",
+    )
+    val reportReasons: Map<String, String> = linkedMapOf(
+        "scam" to "หลอกลวง หรือชวนโอนเงินนอก Edity",
+        "harassment" to "คุกคาม ดูหมิ่น หรือข่มขู่",
+        "sexual" to "เนื้อหาทางเพศ",
+        "danger" to "รุนแรง อันตราย หรือผิดกฎหมาย",
+        "fake" to "แอบอ้าง หรือให้ข้อมูลเท็จ",
+        "copyright" to "ใช้ผลงานคนอื่นโดยไม่ได้รับอนุญาต",
+        "spam" to "สแปม หรือโพสต์ซ้ำ ๆ",
+        "other" to "เรื่องอื่น",
+    )
+    val reportTargets: Map<String, String> = linkedMapOf(
+        "user" to "ผู้ใช้",
+        "message" to "ข้อความในแชต",
+        "job" to "ประกาศงาน",
+        "service" to "บริการ",
+        "review" to "รีวิว",
+    )
     val reviewTags: Map<String, String> = linkedMapOf(
         "caption" to "แก้ข้อความ/ซับ",
         "pace" to "ตัดให้ไวขึ้น",

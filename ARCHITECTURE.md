@@ -17,6 +17,7 @@ One activity, one Gradle module, Compose without Material. `docs/APPS.md` in the
 | `market/` | jobs, hire, checkout, chats, order room, review room, deal link | D |
 | `hub/`, `employer/` | the creator's and the employer's side | E |
 | `account/` | me, credits, memory, settings, legal texts | F |
+| `safety/` | report and block: `SafetyMenu` (the dots), `ReportFlag`, the two sheets, the blocked list, `Order.closed`. Use these on anything another person wrote | D |
 | `shared/` | pieces two areas need: `PickField`, `DayField`, `TimeField`, `NumberField`, `LinesField`, `PictureField`, `askBeforeLeaving`, `PlanWall` and `CallError`, `PlatformMarks`, `RatingText`, `Facts`, `QrPicture`, `ComplianceHints`, `ClipLibrary`, `share` and `copyText`. Look here before writing one | everybody, one file per piece |
 
 Stay in your package. If `core` or `design` lacks something, add it there in its own small file only when a second owner needs it too; otherwise keep it at home. Never change a signature others use without telling them. No colour, size or text style as a literal in a feature.

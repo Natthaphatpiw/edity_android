@@ -17,6 +17,8 @@ sealed interface AccountRoute : Route {
     @Serializable data object ChangePassword : AccountRoute, NeedsAccount
     @Serializable data object Devices : AccountRoute, NeedsAccount
     @Serializable data object LinkedAccounts : AccountRoute, NeedsAccount
+    /** who this person blocked */
+    @Serializable data object Blocked : AccountRoute, NeedsAccount
     @Serializable data object DeleteAccount : AccountRoute, NeedsAccount
     @Serializable data object Terms : AccountRoute
     @Serializable data object Privacy : AccountRoute

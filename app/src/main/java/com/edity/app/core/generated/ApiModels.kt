@@ -556,11 +556,11 @@ typealias PaymentStatus = String
 object PaymentStatuss {
     const val PAID = "paid"
     const val CANCELLED = "cancelled"
-    const val PENDING = "pending"
     const val REVIEW = "review"
+    const val PENDING = "pending"
     const val REJECTED = "rejected"
     const val EXPIRED = "expired"
-    val all = listOf("paid", "cancelled", "pending", "review", "rejected", "expired")
+    val all = listOf("paid", "cancelled", "review", "pending", "rejected", "expired")
 }
 
 /** one of [PayStatuss], or a newer value this version does not know */
@@ -579,6 +579,7 @@ typealias PictureKind = String
 object PictureKinds {
     const val FOOD = "food"
     const val PERSON = "person"
+    const val OTHER = "other"
     const val PRODUCT = "product"
     const val SCREENSHOT = "screenshot"
     const val CHART = "chart"
@@ -587,8 +588,7 @@ object PictureKinds {
     const val LOGO = "logo"
     const val SCENERY = "scenery"
     const val DOCUMENT = "document"
-    const val OTHER = "other"
-    val all = listOf("food", "person", "product", "screenshot", "chart", "promo", "before-after", "logo", "scenery", "document", "other")
+    val all = listOf("food", "person", "other", "product", "screenshot", "chart", "promo", "before-after", "logo", "scenery", "document")
 }
 
 /** one of [PictureLayouts], or a newer value this version does not know */
@@ -634,6 +634,42 @@ object PlannerStatuss {
     const val READY = "ready"
     const val POSTED = "posted"
     val all = listOf("idea", "script", "shoot", "edit", "ready", "posted")
+}
+
+/** one of [ReportOutcomes], or a newer value this version does not know */
+typealias ReportOutcome = String
+
+object ReportOutcomes {
+    const val ACTION_TAKEN = "action_taken"
+    const val NO_ACTION = "no_action"
+    val all = listOf("action_taken", "no_action")
+}
+
+/** one of [ReportReasons], or a newer value this version does not know */
+typealias ReportReason = String
+
+object ReportReasons {
+    const val SCAM = "scam"
+    const val HARASSMENT = "harassment"
+    const val SEXUAL = "sexual"
+    const val DANGER = "danger"
+    const val FAKE = "fake"
+    const val COPYRIGHT = "copyright"
+    const val SPAM = "spam"
+    const val OTHER = "other"
+    val all = listOf("scam", "harassment", "sexual", "danger", "fake", "copyright", "spam", "other")
+}
+
+/** one of [ReportTargets], or a newer value this version does not know */
+typealias ReportTarget = String
+
+object ReportTargets {
+    const val JOB = "job"
+    const val USER = "user"
+    const val MESSAGE = "message"
+    const val SERVICE = "service"
+    const val REVIEW = "review"
+    val all = listOf("job", "user", "message", "service", "review")
 }
 
 /** one of [ReviewAccessModes], or a newer value this version does not know */
@@ -962,7 +998,7 @@ data class AppSettings(
     /** host of /api/auth */
     val authOrigin: String = "",
     val supportUrl: String = "",
-    /** Google OAuth client ids; one that is missing hides that platform's button */
+    /** Native OAuth client IDs. Browser availability is advertised by the auth host separately. */
     val google: AppSettingsGoogle = AppSettingsGoogle(),
     val features: AppSettingsFeatures = AppSettingsFeatures(),
     val uploads: UploadStatus = UploadStatus(),
@@ -1073,6 +1109,17 @@ data class AssetUnderstandingSilenceReview(
     val end: Double = 0.0,
     val verdict: String = "",
     val reason: String = "",
+)
+
+@Serializable
+data class BlockedPerson(
+    /** of the block, for DELETE /v1/safety/blocks/:id */
+    val id: String = "",
+    val name: String = "",
+    val avatar: String? = null,
+    /** their creator profile's handle, when it is public */
+    val handle: String? = null,
+    val at: String = "",
 )
 
 @Serializable
@@ -2595,6 +2642,10 @@ data class Order(
     /** number of the tax invoice Edity's accounts issued for it, once there is one */
     val taxInvoiceNo: String? = null,
     val campaignId: String? = null,
+    /** one side blocked the other: `messages` is empty and nobody can write; the work itself goes on */
+    val chatClosed: Boolean? = null,
+    /** the block is the viewer's own: DELETE /v1/safety/blocks/:id opens the chat again */
+    val blockId: String? = null,
     val createdAt: String = "",
 )
 
@@ -3119,6 +3170,26 @@ data class ReferralSummary(
 )
 
 @Serializable
+data class ReportAnswer(
+    val ok: Boolean = false,
+    /** the person behind it is blocked now; false when that was not asked for, or there is no account to block (sample profiles) */
+    val blocked: Boolean = false,
+)
+
+@Serializable
+data class ReportRequest(
+    val target: ReportTarget = "",
+    /** user: the id of a creator profile or an account (Order.creatorId, Order.buyerId, JobPost.ownerId). message: OrderMessage.id */
+    val id: String = "",
+    /** with target "message" */
+    val orderId: String? = null,
+    val reason: ReportReason = "",
+    val note: String? = null,
+    /** also block the person behind it */
+    val block: Boolean? = null,
+)
+
+@Serializable
 data class ReviewComment(
     val id: String = "",
     val reviewId: String = "",
@@ -3250,7 +3321,7 @@ data class ReviseResult(
 @Serializable
 data class SavedVideo(
     val video: CreatorVideo = CreatorVideo(),
-    /** only when false: the clip is in the library, but its project was too large to keep with it (over 1,000,000 characters) */
+    /** Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413. */
     val projectSaved: Boolean? = null,
 )
 

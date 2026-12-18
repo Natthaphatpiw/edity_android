@@ -2,6 +2,7 @@ package com.edity.app.market.job
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.AppConfig
 import com.edity.app.core.Waiting
@@ -59,6 +59,10 @@ import com.edity.app.market.order.post
 import com.edity.app.market.top
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.pastEdge
 import com.edity.app.shared.Facts
 import com.edity.app.shared.RatingText
 
@@ -109,6 +113,7 @@ internal fun JobOffers(page: JobPage) {
 @Composable
 private fun OfferRow(p: Proposal, alone: Boolean, busy: Boolean, enabled: Boolean, onWho: () -> Unit, onAccept: () -> Unit) {
     val who = p.creator
+    val name = who?.name?.ifEmpty { null } ?: "ครีเอเตอร์คนนี้"
     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().pressRow(label = "ดูโปรไฟล์", onClick = onWho), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(who?.name ?: "?", null, size = 48.dp)
@@ -123,13 +128,17 @@ private fun OfferRow(p: Proposal, alone: Boolean, busy: Boolean, enabled: Boolea
             }
         }
         SelectionContainer { Text(p.message) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (p.status == "accepted") Tag("รับข้อเสนอนี้แล้ว", tone = TagTone.Good)
-            else PillButton(
-                if (busy) "กำลังสร้างออเดอร์" else if (p.price > 0) "รับข้อเสนอ ไปชำระเงิน" else "รับข้อเสนอ", onAccept,
-                kind = if (alone) ButtonKind.Ink else ButtonKind.Line, enabled = enabled || busy, busy = busy,
-            )
-            Text(thDate(p.createdAt), Modifier.weight(1f), style = Type.Sm, color = Palette.Ink2, align = TextAlign.End)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the date goes under the button where there is no room beside it
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (p.status == "accepted") Tag("รับข้อเสนอนี้แล้ว", tone = TagTone.Good)
+                else PillButton(
+                    if (busy) "กำลังสร้างออเดอร์" else if (p.price > 0) "รับข้อเสนอ ไปชำระเงิน" else "รับข้อเสนอ", onAccept,
+                    kind = if (alone) ButtonKind.Ink else ButtonKind.Line, enabled = enabled || busy, busy = busy,
+                )
+                Text(thDate(p.createdAt), style = Type.Sm, color = Palette.Ink2)
+            }
+            SafetyMenu(Reportable("user", p.creatorId, name), "รายงานครีเอเตอร์คนนี้", OtherPerson(p.creatorId, name), Modifier.pastEdge(), raised = false)
         }
     }
 }

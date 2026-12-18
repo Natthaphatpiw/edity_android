@@ -58,6 +58,9 @@ import com.edity.app.market.pct
 import com.edity.app.market.work.CardSkeletons
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
 import com.edity.app.shared.RatingText
 import com.edity.app.shared.jsonSaver
 import kotlinx.serialization.Serializable
@@ -99,6 +102,9 @@ fun ServiceDetailScreen(route: MarketRoute.ServiceDetail) {
 
     Page(
         "บริการ", onRefresh = page::refresh,
+        actions = if (d == null || d.own) null else ({
+            SafetyMenu(Reportable("service", d.service.id, d.service.title), "รายงานบริการนี้", OtherPerson(d.creator.id, d.creator.name).takeIf { !d.creator.demo }) { nav.back() }
+        }),
         bottom = if (d == null || d.own || chosen == null) null else ({
             hire.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
             if (Session.signedIn) PillButton("จ้าง ${baht(pick.total(chosen, fees, pct))}", { go(d.service, chosen) }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = hire.busy)

@@ -44,6 +44,9 @@ import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -76,7 +79,13 @@ fun CreatorDetailScreen(route: MarketRoute.CreatorDetail) {
     fun packages(d: CreatorPage) = nav.open(MarketRoute.ServiceDetail(pick ?: d.services[0].id))
     Page(
         "ครีเอเตอร์", state = list, onRefresh = page::refresh,
-        actions = { if (d != null && !d.mine) SaveStar(d.card, raised = true) },
+        actions = {
+            if (d != null && !d.mine) {
+                SaveStar(d.card, raised = true)
+                val c = d.creator
+                SafetyMenu(Reportable("user", c.id, c.name), "รายงานโปรไฟล์นี้", OtherPerson(c.id, c.name).takeIf { !c.demo }) { nav.back() }
+            }
+        },
         bottom = if (d == null || d.services.isEmpty() || d.closed || d.mine) null else ({
             if (pick != null || d.services.size == 1) PillButton("ดูแพ็กเกจ", { packages(d) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
             else PillButton("ดูบริการและราคา เริ่มต้น ${baht(d.rate)}", { scope.launch { list.animateScrollToItem(if (d.creator.portfolio.isEmpty()) 1 else 2) } }, Modifier.fillMaxWidth(), size = ButtonSize.Large)

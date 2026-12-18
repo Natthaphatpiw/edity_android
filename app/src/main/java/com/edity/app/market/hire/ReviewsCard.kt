@@ -1,11 +1,13 @@
 package com.edity.app.market.hire
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +36,8 @@ import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.semibold
 import com.edity.app.market.Stars
+import com.edity.app.safety.ReportFlag
+import com.edity.app.safety.Reportable
 import java.util.Locale
 
 private val Sides = listOf<Pair<String, (OrderReviewScores) -> Double>>("ตอบไว" to { it.response }, "บริการ" to { it.service }, "ฝีมือ" to { it.skill }, "คุ้มราคา" to { it.value })
@@ -58,14 +62,17 @@ internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
         }
         (if (all) reviews else reviews.take(First)).forEachIndexed { i, r ->
             if (i > 0) Hairline()
-            Column(Modifier.semantics(mergeDescendants = true) {}.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.buyerName, Modifier.weight(1f, fill = false), style = Type.Base.medium, maxLines = 1)
-                    Stars(r.rating, size = 13.dp)
-                    Spacer(Modifier.weight(0.01f))
-                    Text(thDate(r.at), style = Type.Sm, color = Palette.Ink2)
+            Box {
+                Column(Modifier.semantics(mergeDescendants = true) {}.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.padding(end = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(r.buyerName, Modifier.weight(1f, fill = false), style = Type.Base.medium, maxLines = 1)
+                        Stars(r.rating, size = 13.dp)
+                        Spacer(Modifier.weight(0.01f))
+                        Text(thDate(r.at), style = Type.Sm, color = Palette.Ink2)
+                    }
+                    if (r.text.isNotEmpty()) Text(r.text)
                 }
-                if (r.text.isNotEmpty()) Text(r.text)
+                ReportFlag(Reportable("review", r.id, r.text.ifEmpty { "รีวิวของ ${r.buyerName}" }), "รายงานรีวิวของ ${r.buyerName}", Modifier.align(Alignment.TopEnd).offset(x = 14.dp))
             }
         }
         if (!all && reviews.size > First) PillButton("ดูรีวิวทั้งหมด ${reviews.size} รายการ", { all = true }, kind = ButtonKind.Line)

@@ -74,7 +74,7 @@ fun routeOf(link: Uri): Route? {
             else -> EmployerRoute.EmployerHome
         }
         "account" -> when {
-            id == "settings" -> AccountRoute.Settings
+            id == "settings" -> if (p.getOrNull(2) == "blocked") AccountRoute.Blocked else AccountRoute.Settings
             link.fragment == "orders" -> MarketRoute.Chats
             link.fragment == "memory" -> AccountRoute.Memory
             link.fragment == "templates" -> AccountRoute.MyTemplates

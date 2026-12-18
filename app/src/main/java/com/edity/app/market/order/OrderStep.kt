@@ -12,6 +12,8 @@ import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.PaymentOrder
 import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
+import com.edity.app.safety.stuck
+import com.edity.app.safety.tip
 import java.util.Locale
 
 /** what a button of the order room does */
@@ -55,12 +57,17 @@ internal fun stepOf(d: OrderView, checking: PaymentOrder?, skipsParcel: Boolean)
     val o = d.order
     val auto = o.autoAt?.takeIf { it.isNotEmpty() }?.let { timeLeft(it) }
     val spark = (o.sparkAdsDays ?: 0.0) > 0
+    if (o.stuck) return OrderStep(
+        "ออเดอร์นี้ไปต่อไม่ได้",
+        if (o.blockId != null) "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" else "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
+        links = listOf(open(label("cancel"), OrderSheet.Cancel)),
+    )
     return when (o.status) {
         "awaiting_payment" -> if (d.isBuyer) toPay(d, checking) else waitForPayment(o)
         "in_progress", "revision_requested" -> when {
             // a sample creator's parcel and draft are the buyer's to play, after their own part
             d.isBuyer && o.waitsForParcel && o.trackingNo.isNullOrEmpty() -> OrderStep(
-                "ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ", "กำหนดส่งร่าง ${o.days.whole} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้",
+                "ส่งสินค้าให้ครีเอเตอร์ แล้วใส่เลขพัสดุ", "กำหนดส่งร่าง ${o.days.whole} วันจะเริ่มนับตอนครีเอเตอร์กดว่าได้รับของ" + o.tip(" ที่อยู่จัดส่งคุยกันในแชตของออเดอร์นี้"),
                 main = open("ใส่เลขพัสดุ", OrderSheet.Tracking),
             )
             d.canCreator -> toMake(o, skipsParcel)
@@ -77,14 +84,14 @@ internal fun stepOf(d: OrderView, checking: PaymentOrder?, skipsParcel: Boolean)
         "posted" -> when {
             d.isBuyer -> OrderStep(
                 "เปิดดูโพสต์ แล้วยืนยัน", "ยืนยันแล้ว Safe Pay จะปล่อยเงินให้ครีเอเตอร์" + if (auto != null) " ถ้าไม่ตอบ ระบบจะยืนยันให้เอง $auto" else "",
-                warning = o.owed.takeIf { it.isNotEmpty() }?.let { "ครีเอเตอร์ยังไม่ได้ส่ง$it ทักขอในแชตก่อนยืนยันได้" },
+                warning = o.owed.takeIf { it.isNotEmpty() }?.let { "ครีเอเตอร์ยังไม่ได้ส่ง$it" + o.tip(" ทักขอในแชตก่อนยืนยันได้") },
                 main = open("โพสต์ถูกต้อง ปล่อยเงิน", OrderSheet.Release), beside = o.post?.let { OrderButton("เปิดโพสต์", OrderAct.Show(it)) },
             )
             o.missesSpark && d.canCreator -> OrderStep("ส่งรหัสโฆษณาให้แบรนด์", "งานนี้รวมสิทธิ์ยิงแอด ${o.sparkAdsDays?.whole} วัน แบรนด์ต้องใช้รหัสจาก TikTok ของคุณ", main = open("ใส่รหัสโฆษณา", OrderSheet.Spark))
             else -> OrderStep("ลงโพสต์แล้ว รอแบรนด์ยืนยัน", if (auto != null) "ถ้าแบรนด์ไม่ตอบ ระบบจะยืนยันให้เองและปล่อยเงิน $auto" else "แบรนด์ยืนยันแล้ว เงินจะถูกปล่อยให้คุณ")
         }
         "completed" -> if (d.isBuyer) doneForBuyer(o) else doneForCreator(d)
-        "disputed" -> OrderStep("ทีม Edity กำลังดูเรื่องนี้", if (d.actingAsDemoCreator) "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" else "เงินยังพักไว้จนกว่าจะตัดสิน ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้")
+        "disputed" -> OrderStep("ทีม Edity กำลังดูเรื่องนี้", if (d.actingAsDemoCreator) "นี่คืองานซ้อมกับครีเอเตอร์ตัวอย่าง จึงไม่มีทีมงานมาตัดสิน" else "เงินยังพักไว้จนกว่าจะตัดสิน" + o.tip(" ส่งหลักฐานหรือเล่าเพิ่มในแชตของออเดอร์นี้ได้"))
         else -> OrderStep(Labels.orderStatus[o.status].orEmpty(), o.events.lastOrNull()?.note)
     }
 }
@@ -139,7 +146,7 @@ private fun toReview(o: Order, auto: String?): OrderStep {
         "ดูร่าง แล้วอนุมัติหรือขอแก้",
         (if (o.needsPost == false) "งานนี้ไม่ต้องลงโพสต์ อนุมัติแล้วถือว่าจบงาน และเงินจะถูกปล่อยให้ครีเอเตอร์" else "อนุมัติแล้วครีเอเตอร์จะลงโพสต์จริง") +
             (if (auto != null) " ถ้าไม่ตอบ ระบบจะอนุมัติให้เอง $auto" else "") + "\n" +
-            if (left > 0) "ขอแก้ได้อีก ${left.whole} ครั้ง" else "ขอแก้ครบตามที่ตกลงแล้ว ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต",
+            if (left > 0) "ขอแก้ได้อีก ${left.whole} ครั้ง" else "ขอแก้ครบตามที่ตกลงแล้ว" + o.tip(" ถ้าอยากเพิ่ม คุยกับครีเอเตอร์ในแชต"),
         main = open(label("approve_draft"), OrderSheet.Approve), beside = open("ขอแก้", OrderSheet.Revise, off = left == 0.0),
         links = listOfNotNull(o.draft?.let { OrderButton(if (it.reviewToken == null) "เปิดดูร่าง" else "เปิดดูและปักความเห็นบนคลิป", OrderAct.Show(it)) }),
     )
