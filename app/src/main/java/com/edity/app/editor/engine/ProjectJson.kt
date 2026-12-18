@@ -12,8 +12,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import java.security.MessageDigest
 
 /**
  * Reads and writes the project file. Fields this version does not know (a newer website wrote them) are kept aside by
@@ -45,13 +45,23 @@ object ProjectJson {
         })))
     }
 
-    /** the same work? 30 and 30.0 are one number, and a field that is null says as much as one that is missing */
-    fun same(a: JsonElement?, b: JsonElement?): Boolean = when {
-        a == null || a is JsonNull -> b == null || b is JsonNull
-        a is JsonObject -> b is JsonObject && (a.keys + b.keys).all { same(a[it], b[it]) }
-        a is JsonArray -> b is JsonArray && a.size == b.size && a.indices.all { same(a[it], b[it]) }
-        a is JsonPrimitive -> b is JsonPrimitive && b !is JsonNull && a.isString == b.isString && (a.content == b.content || !a.isString && a.doubleOrNull != null && a.doubleOrNull == b.doubleOrNull)
-        else -> false
+    /** A short name for the [work] of a project: two have the same one when the work in them is the same, whoever wrote them down */
+    fun mark(p: Project): String {
+        val text = StringBuilder().also { spell(work(whole(p)), it) }.toString()
+        return MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    /** every object in the order of its names, without the fields that say nothing */
+    private fun spell(e: JsonElement, to: StringBuilder) {
+        when (e) {
+            is JsonObject -> {
+                to.append('{')
+                for ((k, v) in e.toSortedMap()) if (v !is JsonNull) { to.append(k).append(':'); spell(v, to); to.append(',') }
+                to.append('}')
+            }
+            is JsonArray -> { to.append('['); e.forEach { spell(it, to); to.append(',') }; to.append(']') }
+            is JsonPrimitive -> to.append(e.toString())
+        }
     }
 
     private fun text(o: Map<String, JsonElement>, key: String) = (o[key] as? JsonPrimitive)?.contentOrNull

@@ -93,14 +93,9 @@ private suspend fun openForFixes(nav: Nav, review: ReviewLink, todo: List<Review
     val id = review.videoId?.ifEmpty { null } ?: throw ApiException(404, "ไม่พบคลิปของลิงก์นี้ในคลังวิดีโอ")
     val clip = Api.get<OneVideo>("/v1/hub/videos/$id").video
     // its own project, when every file it uses is on this phone or has an address
-    val project = clip.projectJson?.let(::projectOf)?.takeIf { p -> p.assets.all { it.url.isNotEmpty() || Editor.file(it.id) != null } }
+    val project = clip.projectJson?.let(::projectOf)?.takeIf { p -> Editor.stored(p) == Editor.Stored.Same || p.assets.all { it.url.isNotEmpty() || Editor.file(it.id) != null } }
     val lines = todo.joinToString("\n") { c -> "- วินาทีที่ ${clock(c.timeSec)}${Labels.reviewTags[c.tag]?.let { " ($it)" }.orEmpty()}: ${c.text}" }
     val words = "แก้ตามที่ลูกค้าคอมเมนต์ ${todo.size} จุด\n$lines" + if (project == null) "\n(คลิปนี้เป็นไฟล์ที่เรนเดอร์แล้ว ข้อความเดิมอยู่ในภาพ)" else ""
-    val ready = when {
-        project == null -> Editor.fromVideo(clip.url, clip.title, onProgress = step).id
-        // what was changed since stays
-        Editor.has(project.id) -> project.id
-        else -> Editor.adopt(project, onProgress = step).id
-    }
+    val ready = if (project == null) Editor.fromVideo(clip.url, clip.title, onProgress = step).id else Editor.openKept(project, step)
     nav.openEditor(ready, words)
 }

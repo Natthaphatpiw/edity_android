@@ -11,6 +11,8 @@ internal class CutContext(val order: CutOrder, val clips: List<MediaAsset>, prev
     /** the request being done, as the server knows it */
     var run = AiRun(project.id)
         private set
+    /** the mark of the stored project this one was made from, see `AccountProjects.settle` */
+    var madeFrom: String? = null
     val tier = if (preview) "balanced" else order.tier
     val ids = clips.map { it.id }
     var say: (CutStep) -> Unit = {}

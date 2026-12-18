@@ -88,7 +88,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
         if (!words.isNullOrBlank()) { chat.draft = words; model.panel = EditorPanel.Chat }
     }
     // what น้อง Edity was doing on this project goes on
-    LaunchedEffect(chat) { chat.goOn() }
+    LaunchedEffect(chat) { model.catchUp(); chat.goOn() }
     LaunchedEffect(maker, Session.user?.id) { maker.goOn() }
     SoundBreaks(model)
     GapSheet(model, filler)

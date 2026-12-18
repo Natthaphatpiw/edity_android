@@ -97,7 +97,7 @@ fun ProjectsScreen() {
     NameDialog(named != null, named?.name.orEmpty(), { naming = null }) { name ->
         val id = naming
         naming = null
-        if (id != null) work.run { Editor.project(id)?.let { Editor.save(it.copy(name = name.trim().take(80))) } }
+        if (id != null) work.run { Editor.rename(id, name.trim().take(80)) }
     }
     val gone = cards.find { it.id == dropping }
     AskDialog(

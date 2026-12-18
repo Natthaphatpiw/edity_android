@@ -51,7 +51,7 @@ internal class EditorOpening(private val scope: CoroutineScope, private val id: 
             val away = p.assets.filter { it.source != "upload" && it.source != "placeholder" && it.url.isNotEmpty() && Editor.file(it.id) == null }
             away.forEachIndexed { i, a -> runCatching { Editor.fetch(a) { part = (i + it) / away.size } } }
             if (shelf !== ProjectShelf.current) return@launch
-            model = EditorModel(scope, p)
+            model = EditorModel(scope, p, stored = kept != null)
             shelf.sync.go()
         }
     }

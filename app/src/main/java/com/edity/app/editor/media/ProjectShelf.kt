@@ -14,14 +14,18 @@ import com.edity.app.core.media.within
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.AppJson
 import com.edity.app.editor.ProjectCard
+import com.edity.app.design.Toasts
 import com.edity.app.editor.cloud.FileLine
+import com.edity.app.editor.cloud.Goodbye
 import com.edity.app.editor.cloud.OpenRoom
 import com.edity.app.editor.cloud.ProjectAccount
 import com.edity.app.editor.cloud.ProjectLine
 import com.edity.app.editor.cloud.ProjectSync
 import com.edity.app.editor.cloud.ServerProjects
 import com.edity.app.editor.cloud.Stay
+import com.edity.app.editor.cloud.savedName
 import com.edity.app.editor.engine.ProjectJson
+import com.edity.app.editor.engine.TimelineOps
 import com.edity.app.editor.engine.isImage
 import com.edity.app.editor.engine.length
 import com.edity.app.editor.panels.PictureMaker
@@ -33,7 +37,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -64,7 +67,7 @@ internal object ProjectShelf {
 /** The projects of one account, or of a guest when there is no [account], under [root] */
 internal class AccountProjects(
     val key: String, private val root: File, account: ProjectAccount? = null, scope: CoroutineScope = Core.scope,
-    freeLine: () -> Boolean = { FileLine.free }, onFileGone: (String) -> Unit = { PcmFiles.forget(key, it) },
+    freeLine: () -> Boolean = { FileLine.free }, onFileGone: (String) -> Unit = { PcmFiles.forget(key, it) }, say: (String) -> Unit = { Toasts.show(it) },
 ) {
     val media = AccountMedia(key, File(root, "media"), onFileGone)
     /** what น้อง Edity has not finished, kept beside the projects */
@@ -77,8 +80,8 @@ internal class AccountProjects(
     private val lock = Mutex()
     /** the files as they were read, for the fields this version does not know */
     private val sources = HashMap<String, JsonObject>()
-    /** the work of the project written last, as it was then: drawing a small picture is not a change */
-    private var mark: Pair<String, JsonObject>? = null
+    /** which work lies in a file, by project, once it was looked at: drawing a small picture is not a change */
+    private val marks = HashMap<String, String>()
 
     /** the last changed first */
     var lines by mutableStateOf(readIndex())
@@ -91,7 +94,7 @@ internal class AccountProjects(
     val rooms = ArrayList<OpenRoom>()
     /** somebody worked on a project of this phone */
     var onWork: () -> Unit = {}
-    val sync = ProjectSync(this, account, scope, freeLine)
+    val sync = ProjectSync(this, account, scope, freeLine, say)
 
     val cards: List<ProjectCard> get() = lines.map { ProjectCard(it.id, it.name, it.changed, it.seconds, it.shape, coverOf(it)) }
     fun line(id: String) = lines.find { it.id == id }
@@ -145,14 +148,34 @@ internal class AccountProjects(
     /** the timeline of a project as the account is sent it */
     suspend fun work(id: String): JsonObject? = inLine { load(id)?.let { ProjectJson.work(ProjectJson.whole(it.project, it.source)) } }
 
-    /** Writes a project down. It counts as changed only when the work in it is another: see [ProjectJson.work] */
+    private fun markOf(id: String): String? = if (line(id) == null) null else marks[id] ?: load(id)?.let { ProjectJson.mark(it.project) }?.also { marks[id] = it }
+    /** which work lies here under this id: null when there is none */
+    suspend fun mark(id: String): String? = inLine { markOf(id) }
+
+    /** Writes a project down, over the one with the same id. It counts as changed only when the work in it is another: see [ProjectJson.work] */
     suspend fun write(p: Project, cover: Bitmap? = null): String {
+        put(p, cover, null)
+        return p.id
+    }
+
+    /**
+     * Writes down work that was made from the project marked [from]. When another one lies here by now, because it was worked on in another
+     * place, nothing is written and that one comes back: a project is never overwritten by a copy that was not made from it
+     */
+    suspend fun writeOver(p: Project, from: String): Project? = put(p, null, from)
+
+    private suspend fun put(p: Project, cover: Bitmap?, from: String?): Project? {
+        var newer: Project? = null
         val worked = inLine {
             val had = line(p.id)
             val whole = ProjectJson.whole(p, sources[p.id])
-            val work = ProjectJson.work(whole)
-            val before = if (had == null) null else mark?.takeIf { it.first == p.id }?.second ?: load(p.id)?.let { ProjectJson.work(ProjectJson.whole(it.project, it.source)) }
-            val same = had != null && ProjectJson.same(before, work)
+            val mark = ProjectJson.mark(p)
+            val before = markOf(p.id)
+            val same = before == mark
+            if (from != null && before != null && before != from && !same) {
+                newer = load(p.id)?.project
+                if (newer != null) return@inLine false
+            }
             val now = System.currentTimeMillis()
             val line = (had ?: ProjectLine(p.id)).copy(
                 name = p.name, seconds = p.length, shape = p.aspectRatio, files = filesOf(p), cover = if (cover != null) now else had?.cover ?: 0,
@@ -161,12 +184,26 @@ internal class AccountProjects(
             // first the note that there is something new: a phone that goes off in between sends too much, not too little
             if (line != had) set(line)
             put(ProjectJson.text(whole), file(p.id))
-            mark = p.id to work
+            marks[p.id] = mark
             if (cover != null) coverFile(p.id).outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 82, it) }
             !same
         }
         if (worked) onWork()
-        return p.id
+        return newer
+    }
+
+    /**
+     * Keeps a project as it was when a clip, an order or the AI kept it. The one that lies here under its id wins: it is the answer when it says the
+     * same, and it is only written over when the new one was made [from] it. Otherwise the new one goes on beside it, under an id and a name of its own.
+     */
+    suspend fun settle(p: Project, from: String? = null): Project {
+        val mark = withContext(Dispatchers.Default) { ProjectJson.mark(p) }
+        if (mark(p.id) == mark) return read(p.id) ?: p
+        if (writeOver(p, from.orEmpty()) == null) return p
+        val name = savedName(p.name)
+        // it was opened like this before, and nobody changed it
+        for (l in lines) if (l.name == name) read(l.id)?.let { if (ProjectJson.mark(it.copy(id = p.id, name = p.name)) == mark) return it }
+        return p.copy(id = TimelineOps.id("prj"), name = name).also { write(it) }
     }
 
     suspend fun patch(id: String, change: (ProjectLine) -> ProjectLine) = inLine { line(id)?.let { l -> change(l).let { if (it != l) set(it) } } ?: Unit }
@@ -211,7 +248,7 @@ internal class AccountProjects(
         // the timeline first: a phone that goes off in between takes it in once more
         put(ProjectJson.text(whole), file(cloud.id))
         sources[cloud.id] = whole
-        if (mark?.first == cloud.id) mark = null
+        marks.remove(cloud.id)
         val picture = cloud.thumb?.let { runCatching { Base64.getDecoder().decode(it.substringAfter(',')) }.getOrNull() }
         picture?.let { coverFile(cloud.id).writeBytes(it) }
         val cover = if (picture != null) System.currentTimeMillis() else had?.cover ?: 0
@@ -241,30 +278,38 @@ internal class AccountProjects(
         file(id).delete()
         coverFile(id).delete()
         sources.remove(id)
-        if (mark?.first == id) mark = null
+        marks.remove(id)
     }
 
-    /** takes a project off this phone, with every file nothing else here uses */
-    suspend fun forget(id: String) {
+    /** takes a guest's project off this phone, with every file nothing else here uses */
+    suspend fun forget(id: String) = dropUnused(takeOut(id, null))
+
+    /** takes a project off this phone and writes down [goodbye] with its files, which stay until the account has answered. Returns it with them */
+    suspend fun part(id: String, goodbye: Goodbye): Goodbye = goodbye.copy(files = takeOut(id, goodbye))
+
+    private suspend fun takeOut(id: String, goodbye: Goodbye?): List<String> {
         held.discard(id)
         ToolShelf.discard(PictureMaker.slot(id), tools)
-        val mine = inLine {
-            val files = line(id)?.files.orEmpty() + load(id)?.project?.assets?.map { it.id }.orEmpty()
+        return inLine {
+            val files = (line(id)?.files.orEmpty() + load(id)?.project?.assets?.map { it.id }.orEmpty()).distinct()
+            // the note first: a phone that goes off in between deletes it once more
+            if (goodbye != null) setGone(readGone().filter { it.id != id } + goodbye.copy(files = files))
             set(lines.filter { it.id != id })
             drop(id)
             files
         }
-        dropUnused(mine.distinct())
     }
 
     /** from this phone, and from the account, so from every other device too */
     suspend fun delete(id: String) = sync.delete(id)
 
-    private val strings = ListSerializer(String.serializer())
-    suspend fun gone(): List<String> = inLine { readGone() }
-    private fun readGone() = runCatching { AppJson.decodeFromString(strings, goneList.readText()) }.getOrDefault(emptyList())
-    suspend fun addGone(id: String) = inLine { put(AppJson.encodeToString(strings, (readGone() + id).distinct()), goneList) }
-    suspend fun heard(id: String) = inLine { put(AppJson.encodeToString(strings, readGone() - id), goneList) }
+    private val goodbyes = ListSerializer(Goodbye.serializer())
+    suspend fun gone(): List<Goodbye> = inLine { readGone() }
+    private fun readGone() = runCatching { AppJson.decodeFromString(goodbyes, goneList.readText()) }.getOrDefault(emptyList())
+    private fun setGone(all: List<Goodbye>) = put(AppJson.encodeToString(goodbyes, all), goneList)
+    /** it was deleted here, and the account has it at [version] now */
+    suspend fun stillGone(id: String, version: Long) = inLine { readGone().let { all -> setGone(all.filter { it.id != id } + (all.find { it.id == id } ?: Goodbye(id)).copy(version = version, saveId = null)) } }
+    suspend fun heard(id: String) = inLine { setGone(readGone().filter { it.id != id }) }
 
     /** where the upload of a file is written down while it goes */
     fun uploadNote(assetId: String) = File(root, "uploads/${assetId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.json")
@@ -275,11 +320,12 @@ internal class AccountProjects(
         gaps = lines.mapNotNull { l -> l.files.orEmpty().count { it in away }.takeIf { it > 0 }?.let { l.id to it } }.toMap()
     }
 
-    /** files of [ids] that no project and no unfinished request uses */
-    suspend fun dropUnused(ids: Collection<String>) = withContext(Dispatchers.IO) {
+    /** deletes the files of [ids] that no project and no unfinished request uses, nor another project the account has not answered about: [after] is the one it did */
+    suspend fun dropUnused(ids: Collection<String>, after: Goodbye? = null) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
+        val waits = gone().filter { it.id != after?.id }.flatMapTo(HashSet()) { it.files }
         val used = dir.listFiles { _, n -> n.endsWith(".json") && n != "index.json" }.orEmpty().mapNotNull { runCatching { it.readText() }.getOrNull() } + held.texts() + ToolShelf.texts(tools)
-        ids.filter { id -> used.none { "\"$id\"" in it } }.forEach { media.delete(it); uploadNote(it).delete() }
+        ids.filter { id -> id !in waits && used.none { "\"$id\"" in it } }.forEach { media.delete(it); uploadNote(it).delete() }
     }
 
     private companion object {

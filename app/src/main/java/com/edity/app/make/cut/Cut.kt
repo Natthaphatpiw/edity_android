@@ -18,6 +18,8 @@ import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.editor.Editor
 import com.edity.app.editor.ExportOptions
+import com.edity.app.editor.engine.ProjectJson
+import com.edity.app.editor.engine.hasAll
 import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.shared.shareFile
 import java.io.File
@@ -314,22 +316,33 @@ object Cut {
             phase = Phase.Asking
             wait.await()
         }
+        // a result that is on the phone already may have been worked on since, like any other project
+        if (!preview && (job != Job.Render || w.x.madeFrom == null || w.x.madeFrom == ProjectJson.mark(w.x.project))) catchUp(w)
         (job as? Job.Change)?.let { change(w, it.request) }
         if (job == Job.Whole) whole(w)
         phase = Phase.Rendering
         keep()
         // a free look is only for watching: it never becomes a project
-        if (!preview) project = Editor.adopt(w.x.project).also { w.x.project = it }
+        if (!preview) {
+            project = Editor.adopt(w.x.project, from = w.x.madeFrom).also { w.x.project = it; w.x.madeFrom = ProjectJson.mark(it) }
+            keep()
+        }
         val options = if (preview) ExportOptions(height = 720, small = true, watermark = "ตัวอย่างจาก Edity", seconds = 15.0) else ExportOptions()
         val out = Editor.export(w.x.project, options) { rendered = it }
         file = withContext(Dispatchers.IO) { shareFile("edity-${System.currentTimeMillis().toString(36)}.${out.extension}").also { out.copyTo(it, overwrite = true); out.delete() } }
         if (!preview) w.x.project.templateId?.let { quietly { Api.post<Unit>("/v1/templates/$it/export") } }
     }
 
+    /** The project may have been worked on in the editor since: that one is gone on with, as long as everything this cut needs is in it */
+    private suspend fun catchUp(w: CutWork) {
+        val now = Editor.project(w.x.project.id) ?: return
+        if (!now.hasAll(w.kept.files)) return
+        w.x.project = now
+        w.x.madeFrom = ProjectJson.mark(now)
+    }
+
     private suspend fun change(w: CutWork, request: String) {
         steps = listOf(CutStep(Stage.Revise), CutStep(Stage.Apply))
-        // it may have been worked on in the editor since
-        project?.let { Editor.project(it.id) }?.let { w.x.project = it }
         val said = if (w.made?.plain == true) null else w.revise(request)
         if (said == null) {
             w.next(request)

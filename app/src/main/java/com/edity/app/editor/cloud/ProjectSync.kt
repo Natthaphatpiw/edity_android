@@ -25,7 +25,7 @@ import java.util.UUID
  * A guest has no [account]: then this does nothing. Everything runs in [scope], on one thread.
  */
 @Stable
-internal class ProjectSync(private val shelf: AccountProjects, private val account: ProjectAccount?, private val scope: CoroutineScope, freeLine: () -> Boolean) {
+internal class ProjectSync(private val shelf: AccountProjects, private val account: ProjectAccount?, private val scope: CoroutineScope, freeLine: () -> Boolean, private val say: (String) -> Unit) {
     enum class State { Off, Going, Done, Offline }
 
     var state by mutableStateOf(if (account == null) State.Off else State.Done)
@@ -63,7 +63,7 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
                 files.sendAll()
                 shelf.rooms.lastOrNull()?.let { files.bring(it.id) }
             } catch (_: ApiException) {
-                // no line, or a server that is busy: everything is safe here, and the next round tries again
+                // no line, a server that is busy, or somebody else signed in: everything is safe here, and the next round tries again
                 state = State.Offline
             } finally {
                 round = null
@@ -105,20 +105,39 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
     private fun note(p: CloudProject) { list = listOf(p) + list.filter { it.id != p.id } }
 
     private suspend fun everything(account: ProjectAccount) {
-        for (id in shelf.gone()) {
-            account.delete(id)
-            shelf.heard(id)
-        }
+        for (g in shelf.gone()) each { letGo(account, g) }
         val all = account.all()
-        list = all.items
+        // one that is deleted while this was on its way does not come back for a moment
+        val going = shelf.gone().map { it.id }.toSet()
+        list = all.items.filter { it.id !in going }
         max = all.max.toInt()
         shelf.rooms.toList().forEach { it.writeDown() }
         for (l in shelf.lines) if (l.id == "prj_initial") rename(l)
-        for (id in shelf.lines.map { it.id }) try {
-            one(account, id)
+        for (id in shelf.lines.map { it.id }) each { one(account, id) }
+    }
+
+    /** The account refuses a project for a reason of its own: the others are none the worse for it */
+    private inline fun each(one: () -> Unit) {
+        try { one() } catch (e: ApiException) { if (!e.aboutThisOne) throw e }
+    }
+
+    /** Deleted here, so in the account too. Files only go from this phone after its answer, and never the footage of clips in the library */
+    private suspend fun letGo(account: ProjectAccount, g: Goodbye, mine: Boolean = true) {
+        var version = g.version
+        while (true) try {
+            val inClips = account.delete(g.id, version)
+            shelf.dropUnused(g.files - inClips, after = g)
+            return shelf.heard(g.id)
         } catch (e: ApiException) {
-            // the server will not have this one as it is. The others are none the worse for it
-            if (e.status !in 400..499 || e.needsSignIn || e.status == 408 || e.status == 429) throw e
+            if (e.code != "conflict") throw e
+            val newer = e.newer
+            // the answer to our own save got lost: there is nothing in it that was not known here
+            if (g.saveId != null && newer.saveId == g.saveId && newer.version.toLong() != version) version = newer.version.toLong()
+            else {
+                shelf.heard(g.id)
+                note(newer)
+                return if (mine) say("อีกเครื่องหนึ่งทำงานต่อในโปรเจกต์นี้แล้ว จึงยังไม่ลบ") else Unit
+            }
         }
     }
 
@@ -137,7 +156,7 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
             }
         } else if (version == null && l.base > 0 && isGone(account, l)) {
             val now = shelf.line(id) ?: return
-            if (!now.dirty && room(id) == null) return shelf.forget(id)
+            if (!now.dirty && room(id) == null) return letGo(account, shelf.part(id, Goodbye(id, now.base)), mine = false)
             // it was deleted on another device, but somebody works on it here: with the next change it is a new project
             shelf.patch(id) { it.copy(base = 0, synced = if (it.dirty) null else it.synced) }
         }
@@ -168,8 +187,8 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
             try {
                 val saved = account.save(id, body).project
                 if (shelf.line(id) == null) {
-                    // deleted here while it was on its way
-                    shelf.addGone(id)
+                    // deleted here while it was on its way: this is the version to delete
+                    shelf.stillGone(id, saved.version.toLong())
                     again = true
                     return
                 }
@@ -183,7 +202,7 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
             } catch (e: ApiException) {
                 when {
                     e.code == "conflict" -> {
-                        val newer = AppJson.decodeFromJsonElement(CloudProject.serializer(), e.answer?.get("project") ?: throw e)
+                        val newer = e.newer
                         if (l.saveId != null && newer.saveId == l.saveId) shelf.patch(id) { it.copy(base = newer.version.toLong()) }
                         else {
                             note(newer)
@@ -193,6 +212,8 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
                     // deleted on another device, worked on here since: it is a new project again
                     e.code == "deleted" && l.base > 0 -> shelf.patch(id) { it.copy(base = 0) }
                     e.code == "plan" -> return shelf.patch(id) { it.copy(stay = Stay.Plan, saveId = null) }
+                    // no room for a file; any other time it is the timeline that is too large
+                    e.code == "storage" -> return shelf.patch(id) { it.copy(stay = Stay.Storage, saveId = null) }
                     e.status == 413 -> return shelf.patch(id) { it.copy(stay = Stay.Big, saveId = null) }
                     else -> throw e
                 }
@@ -242,7 +263,6 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
         open?.writeDown()
     }
 
-    private fun copyName(of: String) = of.replace(TAIL, "").take(90) + TAIL
     private fun apart(newer: CloudProject) = "${newer.device.ifEmpty { "อีกเครื่อง" }} แก้โปรเจกต์นี้ไว้ก่อนแล้ว งานบนหน้าจอนี้จึงเก็บแยกเป็นสำเนา"
 
     // ---- what the person does
@@ -252,13 +272,13 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
 
     /** from this phone and from the account, so from every other device too. Without a line the account hears about it later */
     suspend fun delete(id: String) {
-        val l = shelf.line(id)
-        val kept = account != null && (list.any { it.id == id } || l != null && (l.base > 0 || l.saveId != null))
-        if (kept) shelf.addGone(id)
         files.stop(id)
+        if (account == null) return shelf.forget(id)
+        val l = shelf.line(id)
+        // one the account never had is told too: only it knows what the video library needs of it
+        shelf.part(id, Goodbye(id, l?.base ?: list.find { it.id == id }?.version?.toLong() ?: 0, l?.saveId))
         list = list.filter { it.id != id }
-        shelf.forget(id)
-        if (kept) go()
+        go()
     }
 
     suspend fun keepFiles(id: String, on: Boolean) {
@@ -269,7 +289,18 @@ internal class ProjectSync(private val shelf: AccountProjects, private val accou
     private companion object {
         const val SOON = 4000L
         const val MOST = 3_500_000
-        const val TAIL = " (สำเนาจากเครื่องนี้)"
         fun bytes(s: String) = if (s.length > MOST) s.length else s.toByteArray().size
     }
 }
+
+private const val COPY = " (สำเนาจากเครื่องนี้)"
+private const val SAVED = " (รุ่นที่บันทึกไว้)"
+
+/** the name of this phone's work beside a newer version of the same project */
+internal fun copyName(of: String) = of.replace(COPY, "").take(90) + COPY
+/** the name of a project as a clip, an order or the AI kept it, beside what became of it since */
+internal fun savedName(of: String) = of.replace(SAVED, "").take(90) + SAVED
+
+/** about one project only, so a round goes on after it: no lost line, no busy server, no other account */
+internal val ApiException.aboutThisOne get() = status in 400..499 && !needsSignIn && status != 408 && status != 429 && code != "account"
+private val ApiException.newer get() = AppJson.decodeFromJsonElement(CloudProject.serializer(), answer?.get("project") ?: throw this)

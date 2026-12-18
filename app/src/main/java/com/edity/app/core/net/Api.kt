@@ -28,11 +28,11 @@ object Api {
     suspend inline fun <reified T> post(path: String, body: JsonElement = Nothing, vararg query: Pair<String, Any?>, headers: Map<String, String> = emptyMap(), timeout: Long? = null): T =
         read(send("POST", path, body, query.toList(), headers, timeout))
 
-    suspend inline fun <reified T> put(path: String, body: JsonElement = Nothing): T = read(send("PUT", path, body))
+    suspend inline fun <reified T> put(path: String, body: JsonElement = Nothing, headers: Map<String, String> = emptyMap()): T = read(send("PUT", path, body, headers = headers))
 
     suspend inline fun <reified T> patch(path: String, body: JsonElement): T = read(send("PATCH", path, body))
 
-    suspend inline fun <reified T> delete(path: String, body: JsonElement? = null): T = read(send("DELETE", path, body))
+    suspend inline fun <reified T> delete(path: String, body: JsonElement? = null, vararg query: Pair<String, Any?>, headers: Map<String, String> = emptyMap()): T = read(send("DELETE", path, body, query.toList(), headers))
 
     @PublishedApi internal val Nothing: JsonElement = JsonObject(emptyMap())
 

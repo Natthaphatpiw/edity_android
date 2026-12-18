@@ -146,17 +146,17 @@ internal fun OpenProject(raw: Map<String, JsonElement>, modifier: Modifier = Mod
     val work = retain("open project") { LongWork(it) }
     var asking by rememberSaveable { mutableStateOf(false) }
     val project = remember(raw) { projectOf(raw) }
-    fun open() = work.run("กำลังโหลดฟุตเทจ") { step ->
+    /** [sent] the creator's version, also when somebody worked on it here since */
+    fun open(sent: Boolean = false) = work.run("กำลังโหลดฟุตเทจ") { step ->
         val p = project ?: throw ApiException(400, "เปิดโปรเจกต์นี้ไม่ได้ ลองอัปเดตแอปแล้วเปิดใหม่")
-        nav.openEditor(Editor.adopt(p, onProgress = step).id)
+        if (!sent && Editor.stored(p) == Editor.Stored.Changed) asking = true else nav.openEditor(Editor.openKept(p, step))
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // opened before: what was changed since stays, unless the person wants the creator's version again
-        if (work.busy) WorkProgress(work) else PillButton("เปิดโปรเจกต์ใน Edity", { if (project != null && Editor.has(project.id)) asking = true else open() })
+        if (work.busy) WorkProgress(work) else PillButton("เปิดโปรเจกต์ใน Edity", { open() })
         work.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
     }
     AskDialog(
-        asking, { asking = false }, "เปิดโปรเจกต์นี้ไว้แล้ว", "เปิดอันที่แก้ไว้", { asking = false; project?.let { nav.openEditor(it.id) } },
-        text = "ถ้าเอามาแทน สิ่งที่คุณแก้ไว้จะหายไป", cancel = "ยังก่อน",
-    ) { PillButton("เอาฉบับที่ครีเอเตอร์ส่งมาแทน", { asking = false; open() }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, size = ButtonSize.Large) }
+        asking, { asking = false }, "คุณแก้โปรเจกต์นี้ไว้แล้ว", "เปิดอันที่แก้ไว้", { asking = false; project?.let { nav.openEditor(it.id) } },
+        text = "ฉบับที่ครีเอเตอร์ส่งมาจะเปิดแยกเป็นอีกโปรเจกต์ สิ่งที่คุณแก้ไว้อยู่ครบ", cancel = "ยังก่อน",
+    ) { PillButton("เปิดฉบับที่ส่งมา", { asking = false; open(sent = true) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large) }
 }

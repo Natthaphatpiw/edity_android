@@ -27,6 +27,8 @@ internal class FakeAccount(var max: Int = 10) {
 
     val kept = LinkedHashMap<String, Kept>()
     val files = LinkedHashMap<String, ProjectFile>()
+    /** footage that clips of the video library were cut from */
+    var inClips = emptySet<String>()
     var room: ProjectAccount.Room? = ProjectAccount.Room(1_000_000, 1_000_000)
     /** what was asked for, in order: "save prj_1" */
     val calls = ArrayList<String>()
@@ -91,9 +93,11 @@ internal class FakeAccount(var max: Int = 10) {
             return SavedProject(now, if (now.keepFiles) kept.getValue(id).assets.filter { it !in files } else emptyList())
         }
 
-        override suspend fun delete(id: String) {
+        override suspend fun delete(id: String, version: Long): Set<String> {
             begin("delete $id")
+            kept[id]?.let { if (it.project.version.toLong() != version) throw ApiException(409, "อีกเครื่องหนึ่งทำงานต่อในโปรเจกต์นี้แล้ว จึงยังไม่ลบ", "conflict", answer = json("project" to AppJson.encodeToJsonElement(CloudProject.serializer(), view(it)))) }
             kept -= id
+            return inClips
         }
 
         override suspend fun room() = this@FakeAccount.room

@@ -62,6 +62,7 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
         val order: CutOrder, val clips: List<MediaAsset>, val preview: Boolean, val project: Project, val now: Request, val known: Boolean, val holdCards: Boolean,
         val parts: Map<String, JsonElement>, val understanding: JsonElement? = null, val products: List<ConfirmProduct>, val notes: Map<String, JsonObject>,
         val style: StyleDNA? = null, val brief: JsonElement? = null, val preferences: JsonObject? = null, val made: Made? = null,
+        val madeFrom: String? = null,
     ) {
         /** everything it needs on this phone */
         val files get() = order.files + (clips - order.clips.toSet())
@@ -70,13 +71,14 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
     val kept
         get() = Kept(
             x.order, x.clips, preview, x.project, now.copy(), known, holdCards, footage.read, footage.understanding, footage.products, media.kept,
-            style, brief, preferences, made,
+            style, brief, preferences, made, x.madeFrom,
         )
 
     /** goes on with one that was written down */
     constructor(k: Kept, run: AiRun) : this(k.order, k.clips, k.preview) {
         x.begin(run)
         x.project = k.project
+        x.madeFrom = k.madeFrom
         footage.goOn(k.parts, k.understanding, k.products)
         media.kept = k.notes
         now = k.now.copy()

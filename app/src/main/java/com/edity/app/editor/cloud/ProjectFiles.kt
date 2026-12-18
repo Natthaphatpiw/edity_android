@@ -68,7 +68,7 @@ internal class ProjectFiles(
             try {
                 do {
                     again = false
-                    for (l in shelf.lines) if (l.keepFiles && l.base > 0) send(account, l.id)
+                    for (l in shelf.lines) if (l.keepFiles && l.base > 0) try { send(account, l.id) } catch (e: ApiException) { if (!e.aboutThisOne) throw e }
                 } while (again)
             } catch (_: ApiException) {
                 // the next round goes on with it
@@ -100,12 +100,12 @@ internal class ProjectFiles(
                 val size = f.length()
                 if (size > left || size > room.oneFile) { small = true; continue }
                 val paper = UploadNote(shelf.uploadNote(a.id))
-                val url = account.upload(f, a, paper) { part -> scope.launch { if (going) busy(id, true, (sent + size * part) / all) } }
                 try {
+                    val url = account.upload(f, a, paper) { part -> scope.launch { if (going) busy(id, true, (sent + size * part) / all) } }
                     account.keep(a.id, url, a.name)
                 } catch (e: ApiException) {
-                    // offline: the address is still good next time. Otherwise the server has let go of it
-                    if (e.status in 400..499 && !e.needsSignIn) paper.done()
+                    // offline: what was sent is still good next time. Otherwise the server has let go of it
+                    if (e.aboutThisOne) paper.done()
                     if (e.code != "storage") throw e
                     small = true
                     continue

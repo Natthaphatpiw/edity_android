@@ -199,12 +199,11 @@ private fun ClipUses(v: CreatorVideo, shown: Boolean) {
     }
 }
 
-/** The project to open: the one on this phone, the clip's own when every file of it can be had, else the finished clip as one piece */
+/** The project to open: the one on this phone while it still is the clip's own, the clip's own beside it when every file of that can be had, else the finished clip as one piece */
 private suspend fun editable(v: CreatorVideo, step: (Float) -> Unit): String {
     val p = v.projectJson?.let { runCatching { AppJson.decodeFromJsonElement<Project>(JsonObject(it)) }.getOrNull() }
     if (p != null && p.clips.isNotEmpty()) {
-        if (Editor.has(p.id)) return p.id
-        if (p.assets.all { it.url.isNotEmpty() || Editor.file(it.id) != null }) return Editor.adopt(p, onProgress = step).id
+        if (Editor.stored(p) == Editor.Stored.Same || p.assets.all { it.url.isNotEmpty() || Editor.file(it.id) != null }) return Editor.openKept(p, step)
     }
     if (v.hasProject == true) {
         if (p == null || p.clips.isEmpty()) throw com.edity.app.core.net.ApiException(409, "เปิดไทม์ไลน์ไม่ได้ เก็บร่างต้นฉบับไว้แล้วลองอีกครั้ง")

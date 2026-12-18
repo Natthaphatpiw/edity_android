@@ -57,6 +57,8 @@ val Project.length get() = clips.maxOfOrNull { it.end } ?: 0.0
 val Project.main: TimelineTrack get() = tracks.firstOrNull { it.kind == "video" } ?: tracks.firstOrNull() ?: TimelineTrack(id = "", kind = "video")
 val Project.rate get() = if (fps > 0) fps else 30.0
 fun Project.clip(id: String?) = clips.firstOrNull { it.id == id }
+/** is every one of [files] still part of it? */
+fun Project.hasAll(files: List<MediaAsset>) = files.all { asset(it.id) != null }
 fun Project.asset(id: String?) = if (id == null) null else assets.firstOrNull { it.id == id }
 fun Project.track(id: String) = tracks.firstOrNull { it.id == id }
 /** the videos on screen at [t] */

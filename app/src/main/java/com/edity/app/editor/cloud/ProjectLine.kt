@@ -34,6 +34,10 @@ internal data class ProjectLine(
     val dirty get() = changed != synced
 }
 
+/** A project that was deleted here and the account has to hear about: [version] and [saveId] are the last ones this phone had of it. Its [files] wait for the answer, which says what the video library still needs */
+@Serializable
+internal data class Goodbye(val id: String, val version: Long = 0, val saveId: String? = null, val files: List<String> = emptyList())
+
 /** An editor that has a project open, as the sync sees it. All of it on the main thread */
 internal interface OpenRoom {
     val id: String

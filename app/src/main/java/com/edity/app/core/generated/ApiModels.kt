@@ -2069,6 +2069,13 @@ data class DealInvite(
 )
 
 @Serializable
+data class DeletedProject(
+    val ok: Boolean = false,
+    /** asset ids the clips in the video library were cut from: these files stay on the device, so a clip still opens as a project */
+    val inClips: List<String> = emptyList(),
+)
+
+@Serializable
 data class EditApplyAnswer(
     val project: Project = Project(),
     /** 0 = nothing matched */

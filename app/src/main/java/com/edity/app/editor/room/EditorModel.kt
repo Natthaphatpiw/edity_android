@@ -12,7 +12,9 @@ import com.edity.app.core.generated.Project
 import com.edity.app.design.Toasts
 import com.edity.app.editor.Editor
 import com.edity.app.editor.cloud.OpenRoom
+import com.edity.app.editor.cloud.copyName
 import com.edity.app.editor.engine.TimeScale
+import com.edity.app.editor.engine.ProjectJson
 import com.edity.app.editor.engine.TimelineOps
 import com.edity.app.editor.engine.asset
 import com.edity.app.editor.engine.clip
@@ -27,6 +29,8 @@ import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.editor.play.PreviewEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
@@ -37,7 +41,7 @@ import kotlin.math.round
 
 /** The open project and everything the editor's parts share. Every change goes through [commit] or a gesture, so every change can be undone and is saved */
 @Stable
-internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom {
+internal class EditorModel(val scope: CoroutineScope, start: Project, stored: Boolean) : OpenRoom {
     var project by mutableStateOf(start)
         private set
     var selection by mutableStateOf(emptyList<String>())
@@ -85,6 +89,11 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
     private var saver: Job? = null
     private var trailing: Job? = null
     private var unsaved = false
+    /** The project as it lay on the phone when the one on screen was made from it, or was written last. Null while nothing but this room can have written one with its id */
+    private var made: Project? = start.takeIf { stored }
+    private val writing = Mutex()
+    /** the room is closed, and only what was changed is still written down */
+    private var left = false
     /** the last change is not on the phone yet */
     var saving by mutableStateOf(false)
         private set
@@ -212,6 +221,7 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
         val old = project
         project = p
         if (old.assets != p.assets) look()
+        if (left) return
         engine.load(p)
         if (time > p.length) seek(p.length)
     }
@@ -224,30 +234,54 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
 
     fun saveNow() {
         saver?.cancel()
-        if (!unsaved || !worthKeeping) return
-        unsaved = false
+        if (unsaved && worthKeeping) Core.scope.launch { write() }
+    }
+
+    /**
+     * Everything this room writes goes through here, one after the other. The same project may be open in another tab, or have got a name in the list:
+     * when the one on the phone is not the one this was made from, both are kept and the screen goes on with a copy (EDITOR_FORMAT 7.7)
+     */
+    private suspend fun write() = writing.withLock {
+        while (unsaved) {
+            val p = project
+            val from = made
+            unsaved = false
+            val newer = if (from == null) { shelf.write(p); null } else shelf.writeOver(p, withContext(Dispatchers.Default) { ProjectJson.mark(from) })
+            // it got another id meanwhile: that one is still to be written
+            if (project.id != p.id) continue
+            if (newer == null) { made = p; break }
+            goOnAs(TimelineOps.id("prj"), copyName(project.name))
+            say("โปรเจกต์นี้แก้ไว้จากอีกหน้าแล้ว งานบนหน้าจอนี้จึงเก็บแยกเป็นสำเนา")
+        }
+        if (!unsaved) saving = false
+    }
+
+    /** the room is on screen again: when nothing was changed in it, it shows what became of the project since */
+    suspend fun catchUp() {
+        val was = made ?: return
+        if (unsaved || atWork || inGesture) return
         val p = project
-        Core.scope.launch { shelf.write(p); if (!unsaved) saving = false }
+        val now = shelf.read(p.id) ?: return
+        if (withContext(Dispatchers.Default) { ProjectJson.mark(now) != ProjectJson.mark(was) } && !unsaved && !atWork) replace(now, p)
     }
 
     /** for a screen that reads the project from the phone */
     suspend fun saved() {
         endGesture()
         saver?.cancel()
-        unsaved = false
-        if (worthKeeping) shelf.write(project)
-        saving = false
+        if (worthKeeping) write()
     }
 
     /** on the way out the list of projects gets a new picture too */
     private fun leave() {
         shelf.rooms -= this
         endGesture()
+        left = true
         engine.release()
-        val p = project
         if (!worthKeeping) return
         Core.scope.launch {
-            if (unsaved) shelf.write(p)
+            write()
+            val p = project
             if (p.clips.any { it.isMedia }) runCatching { Editor.picture(p, longSide = 480) }.getOrNull()?.let { shelf.cover(p.id, it) }
         }
     }
@@ -258,14 +292,9 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
     override val atWork get() = workers.any { it() }
 
     override suspend fun writeDown(): Project {
-        val p = project
         saver?.cancel()
-        if (unsaved && worthKeeping) {
-            unsaved = false
-            shelf.write(p)
-            if (!unsaved) saving = false
-        }
-        return p
+        if (worthKeeping) write()
+        return project
     }
 
     override fun replace(by: Project, instead: Project): Boolean {
@@ -275,6 +304,7 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
         past.clear()
         future.clear()
         steps++
+        made = by
         show(by)
         select(selection.filter { by.clip(it) != null })
         return true
@@ -285,6 +315,7 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) : OpenRoom
         base = base?.moved()
         past.replaceAll { it.moved() }
         future.replaceAll { it.moved() }
+        made = null
         set(project.moved())
     }
 

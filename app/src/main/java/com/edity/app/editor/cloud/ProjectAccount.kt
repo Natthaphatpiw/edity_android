@@ -3,12 +3,14 @@ package com.edity.app.editor.cloud
 import com.edity.app.core.Core
 import com.edity.app.core.generated.CloudProject
 import com.edity.app.core.generated.CloudProjects
+import com.edity.app.core.generated.DeletedProject
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.PlanState
 import com.edity.app.core.generated.ProjectFile
 import com.edity.app.core.generated.SavedProject
 import com.edity.app.core.media.Picked
 import com.edity.app.core.net.Api
+import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.core.upload.UploadFor
@@ -33,7 +35,8 @@ internal interface ProjectAccount {
     /** the timeline is left out when [have] is the version it is at */
     suspend fun open(id: String, have: Long = 0): CloudDetail
     suspend fun save(id: String, body: JsonObject): SavedProject
-    suspend fun delete(id: String)
+    /** [version] is the one this phone last had, 0 for none: at another one nothing is deleted. Answers the files that clips in the video library were cut from */
+    suspend fun delete(id: String, version: Long): Set<String>
 
     /** null while the server keeps no files */
     suspend fun room(): Room?
@@ -49,13 +52,20 @@ internal interface ProjectAccount {
 @Serializable
 internal data class CloudDetail(val project: CloudProject = CloudProject(), val data: JsonObject? = null, val files: List<ProjectFile> = emptyList())
 
-/** the API, for one person. Once somebody else is signed in it goes silent */
+/** The API, for the person whose projects lie on this phone: every call names them. Once somebody else is signed in it goes silent */
 internal class ServerProjects(private val userId: String) : ProjectAccount {
     private fun path(id: String) = "/v1/projects/" + URLEncoder.encode(id, "UTF-8").replace("+", "%20")
     private suspend fun <T> asUser(call: suspend () -> T): T = withContext(Dispatchers.Default) {
         if (!Session.signedIn || Session.user?.id != userId) throw CancellationException("another account")
-        call()
+        try {
+            call()
+        } catch (e: ApiException) {
+            // the session belongs to somebody else by now: the app has to know who before anything goes on
+            if (e.code == "account") runCatching { Session.refresh() }
+            throw e
+        }
     }
+    private val whose = mapOf("X-Edity-Account" to userId)
 
     override val device get() = if (Core.context.resources.configuration.smallestScreenWidthDp >= 600) "แท็บเล็ต Android" else "Android"
 
@@ -63,16 +73,16 @@ internal class ServerProjects(private val userId: String) : ProjectAccount {
         val items = LinkedHashMap<String, CloudProject>()
         var cursor: String? = null
         while (true) {
-            val page: CloudProjects = Api.get("/v1/projects", "limit" to 100, "cursor" to cursor)
+            val page: CloudProjects = Api.get("/v1/projects", "limit" to 100, "cursor" to cursor, headers = whose)
             page.items.forEach { items.putIfAbsent(it.id, it) }
             cursor = page.nextCursor ?: return@asUser page.copy(items = items.values.toList())
         }
         @Suppress("UNREACHABLE_CODE") error("")
     }
 
-    override suspend fun open(id: String, have: Long): CloudDetail = asUser { Api.get(path(id), "have" to have.takeIf { it > 0 }) }
-    override suspend fun save(id: String, body: JsonObject): SavedProject = asUser { Api.put(path(id), body) }
-    override suspend fun delete(id: String): Unit = asUser { Api.delete(path(id)) }
+    override suspend fun open(id: String, have: Long): CloudDetail = asUser { Api.get(path(id), "have" to have.takeIf { it > 0 }, headers = whose) }
+    override suspend fun save(id: String, body: JsonObject): SavedProject = asUser { Api.put(path(id), body, whose) }
+    override suspend fun delete(id: String, version: Long): Set<String> = asUser { Api.delete<DeletedProject>(path(id), null, "version" to version, headers = whose).inClips.toSet() }
 
     override suspend fun room(): ProjectAccount.Room? = asUser {
         val status: JsonObject = Api.get("/v1/uploads/status")
@@ -88,5 +98,5 @@ internal class ServerProjects(private val userId: String) : ProjectAccount {
         Uploads.send(f.copy(name = of.name.substringBeforeLast('.') + "." + file.extension, type = type), UploadFor.Project, note, onProgress)
     }
 
-    override suspend fun keep(assetId: String, url: String, name: String): Unit = asUser { Api.post("/v1/projects/files", json("assetId" to assetId, "url" to url, "name" to name)) }
+    override suspend fun keep(assetId: String, url: String, name: String): Unit = asUser { Api.post("/v1/projects/files", json("assetId" to assetId, "url" to url, "name" to name), headers = whose) }
 }

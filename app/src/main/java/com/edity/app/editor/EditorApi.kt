@@ -6,7 +6,9 @@ import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.Project
 import com.edity.app.core.media.Picked
 import com.edity.app.core.net.ApiException
+import com.edity.app.design.Toasts
 import com.edity.app.editor.engine.PlainPlace
+import com.edity.app.editor.engine.ProjectJson
 import com.edity.app.editor.engine.TimelineOps
 import com.edity.app.editor.engine.cards
 import com.edity.app.editor.engine.clipsOn
@@ -47,16 +49,22 @@ object Editor {
     /** the projects on this phone, the last changed first. Compose state: a list that shows it follows it */
     val projects: List<ProjectCard> get() = ProjectShelf.current.cards
 
-    /** on this phone, or in the account: either way the editor opens it */
-    fun has(id: String): Boolean = ProjectShelf.current.run { line(id) != null || sync.list.any { it.id == id } }
-
     suspend fun project(id: String): Project? = ProjectShelf.current.read(id)
 
-    /** Keeps a project on the phone, over the one with the same id. Without a [cover] its own first picture is drawn. Returns the id */
+    /** Keeps a project that was made here on the phone, over the one with the same id. One from somewhere else goes through [adopt]. Without a [cover] its own first picture is drawn. Returns the id */
     suspend fun save(project: Project, cover: Bitmap? = null): String {
         val shelf = ProjectShelf.current
         val art = cover ?: if (project.clips.any { it.isMedia } && !shelf.hasCover(project.id)) runCatching { picture(project) }.getOrNull() else null
         return shelf.write(project, art)
+    }
+
+    /** a new name for a project in the list */
+    suspend fun rename(id: String, name: String) {
+        val shelf = ProjectShelf.current
+        while (true) {
+            val p = shelf.read(id) ?: return
+            if (shelf.writeOver(p.copy(name = name), ProjectJson.mark(p)) == null) return
+        }
     }
 
     /** the id of the copy */
@@ -111,8 +119,11 @@ object Editor {
      * A project that came from the server (`/v1/edit/…`, a template, an order's hand-over) made ready for this phone and kept:
      * [files] are its assets by id where the phone has them as picked files, everything with a web address is downloaded.
      * Assets taken with [take] need nothing. Clips whose file cannot be had stay as gaps: the cut is the work, and the file may turn up.
+     *
+     * It never takes the place of a project that was worked on since: then it is kept beside that one, and has another id and name than it came with.
+     * [from] is the `ProjectJson.mark` of the stored project it was made from, when there is one.
      */
-    suspend fun adopt(project: Project, files: Map<String, Picked> = emptyMap(), cover: Bitmap? = null, onProgress: (Float) -> Unit = {}): Project {
+    suspend fun adopt(project: Project, files: Map<String, Picked> = emptyMap(), cover: Bitmap? = null, from: String? = null, onProgress: (Float) -> Unit = {}): Project {
         val assets = ArrayList<MediaAsset>()
         for ((i, a) in project.assets.withIndex()) {
             fun tell(part: Float) = onProgress((i + part) / project.assets.size)
@@ -127,8 +138,31 @@ object Editor {
         }
         // the website gives every fresh page the same id, which cannot be the name of one project
         val p = project.copy(id = project.id.takeUnless { it.isBlank() || it == "prj_initial" } ?: newId("prj"), fps = project.rate, assets = assets)
-        save(p, cover)
-        return p
+        val shelf = ProjectShelf.current
+        val kept = shelf.settle(p, from)
+        if (cover != null || !shelf.hasCover(kept.id)) (cover ?: runCatching { picture(kept) }.getOrNull())?.let { shelf.cover(kept.id, it) }
+        return kept
+    }
+
+    /** how the stored project with the id of [p] stands to it */
+    enum class Stored { None, Same, Changed }
+
+    /** Was the project of a clip or an order worked on since it was kept as [p]? One that is only in the account is brought here for that */
+    suspend fun stored(p: Project): Stored {
+        val shelf = ProjectShelf.current
+        if (shelf.line(p.id) == null) {
+            if (shelf.sync.list.none { it.id == p.id }) return Stored.None
+            try { shelf.sync.bring(p.id) } catch (_: ApiException) { return Stored.Changed }
+        }
+        val mark = shelf.mark(p.id) ?: return Stored.None
+        // what was adopted has the sizes this phone measured in it
+        return if (mark == ProjectJson.mark(p) || mark == ProjectJson.mark(p.copy(fps = p.rate, assets = p.assets.map { if (it.isCard) it else measured(it) }))) Stored.Same else Stored.Changed
+    }
+
+    /** Opens the project a clip or an order kept: the stored one when it still says the same, otherwise it goes on as a project of its own. Returns the id */
+    suspend fun openKept(p: Project, onProgress: (Float) -> Unit = {}): String {
+        if (stored(p) == Stored.Same) return p.id
+        return adopt(p, onProgress = onProgress).id.also { if (it != p.id) Toasts.show("โปรเจกต์นี้แก้ต่อไปแล้ว จึงเปิดรุ่นที่บันทึกไว้แยกให้") }
     }
 
     /** the server does not know what the phone can measure */

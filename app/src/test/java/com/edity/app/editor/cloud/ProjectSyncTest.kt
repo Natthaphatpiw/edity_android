@@ -38,10 +38,12 @@ class ProjectSyncTest {
         val line = server.Line(name)
         private val account = line.takeUnless { guest }
         var wifi = true
+        /** lines said to the person outside an editor */
+        val said = ArrayList<String>()
         var shelf = made()
         init { phones += this }
 
-        private fun made() = AccountProjects("me", root, account, scope, { wifi }, {})
+        private fun made() = AccountProjects("me", root, account, scope, { wifi }, {}, { said += it })
         /** the app was closed and opened again */
         fun restart() { shelf.sync.stop(); shelf = made() }
         suspend fun round() {
@@ -144,12 +146,14 @@ class ProjectSyncTest {
         assertEquals(2, server.version(id))
     }
 
-    @Test fun numbersAndNullsAreComparedByWhatTheyMean() {
-        fun j(s: String) = com.edity.app.core.net.AppJson.parseToJsonElement(s)
-        assertTrue(ProjectJson.same(j("""{"a":30,"b":null,"c":[1.0]}"""), j("""{"a":30.0,"c":[1]}""")))
-        assertFalse(ProjectJson.same(j("""{"a":30}"""), j("""{"a":"30"}""")))
-        assertFalse(ProjectJson.same(j("""{"a":[1,2]}"""), j("""{"a":[2,1]}""")))
-        assertFalse(ProjectJson.same(j("""{"a":0}"""), j("""{}""")))
+    @Test fun theMarkOfAProjectIsItsWorkWhoeverWroteItDown() {
+        fun mark(s: String) = ProjectJson.mark(ProjectJson.read(s).project)
+        val one = mark("""{"id":"p","name":"x","fps":30,"clips":[{"id":"c","type":"text","start":0,"duration":2}]}""")
+        assertEquals(one, mark("""{"clips":[{"type":"text","duration":2.0,"id":"c","start":0.0,"speed":null}],"fps":30.0,"name":"x","id":"p"}"""))
+        assertTrue(one != mark("""{"id":"p","name":"x","fps":30,"clips":[{"id":"c","type":"text","start":1,"duration":2}]}"""))
+        val p = project("x", "ast_1")
+        assertEquals(ProjectJson.mark(p), ProjectJson.mark(p.copy(assets = p.assets.map { it.copy(url = "blob:here", thumbnail = null) })))
+        assertTrue(ProjectJson.mark(p) != ProjectJson.mark(p.copy(name = "y")))
     }
 
     @Test fun whatThisAppDoesNotKnowTravelsAlong() = runBlocking {
@@ -304,6 +308,138 @@ class ProjectSyncTest {
         assertEquals(listOf("แก้ต่อ"), server.names())
     }
 
+    @Test fun filesOfClipsInTheLibraryStayAndTheOthersGoAfterTheAnswer() = runBlocking {
+        server.inClips = setOf("ast_1")
+        val a = Phone()
+        val id = a.shelf.write(project("รีวิว", "ast_1", "ast_2"))
+        fun here(f: String) = a.shelf.media.file(f) != null
+        listOf("ast_1", "ast_2").forEach { a.shelf.media.place(it, "mp4").writeText("film") }
+        a.round()
+        a.line.offline = true
+        a.delete(id)
+        // the project is gone at once, its files wait for the account with the wish, also over a restart
+        assertNull(a.of(id))
+        a.restart()
+        a.round()
+        assertTrue(here("ast_1") && here("ast_2"))
+        assertEquals(Goodbye(id, 1, null, listOf("ast_1", "ast_2")), a.shelf.gone().single())
+        a.line.offline = false
+        a.round()
+        assertTrue(here("ast_1"))
+        assertFalse(here("ast_2"))
+        assertTrue(a.shelf.gone().isEmpty())
+    }
+
+    @Test fun oneTheAccountNeverHadIsAskedAboutToo() = runBlocking {
+        server.max = 0
+        server.inClips = setOf("ast_1")
+        val a = Phone()
+        val id = a.shelf.write(project("รีวิว", "ast_1", "ast_2"))
+        listOf("ast_1", "ast_2").forEach { a.shelf.media.place(it, "mp4").writeText("film") }
+        a.round()
+        assertEquals(Stay.Plan, a.of(id)!!.stay)
+        a.delete(id)
+        assertTrue("delete $id" in server.calls)
+        assertNotNull(a.shelf.media.file("ast_1"))
+        assertNull(a.shelf.media.file("ast_2"))
+    }
+
+    @Test fun aGuestHasNoLibrarySoTheFilesGoAtOnce() = runBlocking {
+        val g = Phone(guest = true)
+        val id = g.shelf.write(project("ของฉัน", "ast_1"))
+        g.shelf.media.place("ast_1", "mp4").writeText("film")
+        g.delete(id)
+        assertNull(g.shelf.media.file("ast_1"))
+        assertTrue(g.shelf.gone().isEmpty())
+    }
+
+    @Test fun aFileTwoDeletedProjectsShareWaitsForBothAnswers() = runBlocking {
+        val (a, b) = Phone("Android") to Phone("iPhone")
+        val one = a.shelf.write(project("หนึ่ง", "ast_1"))
+        val two = a.shelf.write(project("สอง", "ast_1"))
+        a.shelf.media.place("ast_1", "mp4").writeText("film")
+        a.round(); b.round()
+        a.line.offline = true
+        a.delete(one); a.delete(two)
+        withContext(b.main) { b.shelf.sync.bring(two) }
+        b.edit(two) { it.copy(name = "ทำต่อ") }
+        b.round()
+        a.line.offline = false
+        a.round()
+        // the second one comes back, and needs it
+        assertEquals(listOf("ทำต่อ"), server.names())
+        assertNotNull(a.shelf.media.file("ast_1"))
+    }
+
+    @Test fun workedOnElsewhereSinceSoItIsNotDeleted() = runBlocking {
+        val (a, b) = Phone("iPhone") to Phone()
+        val id = a.shelf.write(project("รีวิว", "ast_1"))
+        a.round(); b.round()
+        withContext(b.main) { b.shelf.sync.bring(id) }
+        b.shelf.media.place("ast_1", "mp4").writeText("film")
+        b.line.offline = true
+        b.delete(id)
+        a.edit(id) { it.copy(name = "ทำต่อบนไอโฟน") }
+        a.round()
+        b.line.offline = false
+        b.round()
+        assertEquals(2, server.version(id))
+        assertTrue(b.shelf.gone().isEmpty())
+        assertEquals(listOf("อีกเครื่องหนึ่งทำงานต่อในโปรเจกต์นี้แล้ว จึงยังไม่ลบ"), b.said)
+        // it is in the list again, with its footage still on this phone
+        val back = b.shelf.items().single()
+        assertEquals("ทำต่อบนไอโฟน", back.name)
+        withContext(b.main) { b.shelf.sync.bring(id) }
+        assertEquals("ทำต่อบนไอโฟน", b.name(id))
+        assertNotNull(b.shelf.media.file("ast_1"))
+        // now it knows the newest version, and may delete that
+        b.delete(id)
+        assertTrue(server.kept.isEmpty())
+        assertNull(b.shelf.media.file("ast_1"))
+    }
+
+    @Test fun aVersionOnlySeenInTheListCanBeDeleted() = runBlocking {
+        val (a, b) = Phone("iPhone") to Phone()
+        val id = a.shelf.write(project("รีวิว"))
+        a.round()
+        a.edit(id) { it.copy(name = "สอง") }
+        a.round(); b.round()
+        assertNull(b.of(id))
+        b.delete(id)
+        assertTrue(server.kept.isEmpty())
+    }
+
+    @Test fun ownSaveWithALostAnswerDoesNotStandInTheWayOfDeleting() = runBlocking {
+        val a = Phone()
+        val id = a.shelf.write(project("รีวิว"))
+        a.line.loseAnswers = 1
+        a.round()
+        assertEquals(1, server.version(id))
+        assertEquals(0L, a.of(id)!!.base)
+        a.delete(id)
+        assertTrue(server.kept.isEmpty())
+        assertTrue(a.said.isEmpty() && a.shelf.gone().isEmpty())
+    }
+
+    @Test fun oneWishTheAccountRefusesDoesNotHoldUpTheRound() = runBlocking {
+        val a = Phone()
+        val one = a.shelf.write(project("หนึ่ง"))
+        val two = a.shelf.write(project("สอง"))
+        a.round()
+        a.line.offline = true
+        a.delete(one); a.delete(two)
+        val new = a.shelf.write(project("ใหม่"))
+        a.line.offline = false
+        a.line.meanwhile = { throw com.edity.app.core.net.ApiException(400, "ไม่รับ") }
+        a.round()
+        assertEquals(setOf("หนึ่ง", "ใหม่"), server.names().toSet())
+        assertEquals(listOf(one), a.shelf.gone().map { it.id })
+        // and it does not show in the list meanwhile
+        assertEquals(listOf(new), a.shelf.items().map { it.id })
+        a.round()
+        assertEquals(listOf("ใหม่"), server.names())
+    }
+
     @Test fun deletingWithoutALineIsHeardLater() = runBlocking {
         val a = Phone()
         val id = a.shelf.write(project("รีวิว"))
@@ -427,6 +563,92 @@ class ProjectSyncTest {
         assertNotNull(server.kept[fine])
         assertNull(server.kept[odd])
         assertNotNull(a.of(odd))
+    }
+
+    @Test fun somebodyElseSignedInEndsTheRound() = runBlocking {
+        val a = Phone()
+        a.shelf.write(project("หนึ่ง"))
+        a.shelf.write(project("สอง"))
+        a.round()
+        a.shelf.lines.forEach { l -> a.edit(l.id) { it.copy(name = it.name + " แก้แล้ว") } }
+        val before = a.shelf.lines
+        server.calls.clear()
+        a.line.meanwhile = { a.line.meanwhile = { throw com.edity.app.core.net.ApiException(409, "มีอีกบัญชีเข้าสู่ระบบแล้ว", "account") } }
+        a.round()
+        // the list, the save that was refused, and nothing after it
+        assertEquals(2, server.calls.size)
+        assertEquals(setOf("หนึ่ง", "สอง"), server.names().toSet())
+        assertEquals(before, a.shelf.lines.map { it.copy(saveId = null) })
+        assertEquals(ProjectSync.State.Offline, a.shelf.sync.state)
+    }
+
+    @Test fun noRoomForAFileIsNotATimelineThatIsTooLarge() = runBlocking {
+        for ((code, stay) in listOf("storage" to Stay.Storage, null to Stay.Big)) {
+            val a = Phone()
+            val id = a.shelf.write(project("รีวิว $stay"))
+            a.line.meanwhile = { a.line.meanwhile = { throw com.edity.app.core.net.ApiException(413, "ไม่พอ", code) } }
+            a.round()
+            assertEquals(stay, a.of(id)!!.stay)
+        }
+    }
+
+    // ---- nothing is overwritten by a copy that was not made from it
+
+    @Test fun aSnapshotOfWorkThatWentOnOpensBesideIt() = runBlocking {
+        val a = Phone()
+        val then = project("รีวิว", "ast_1")
+        a.shelf.write(then)
+        // nobody changed it: the stored one is the answer, with its small pictures
+        val bare = then.copy(assets = then.assets.map { it.copy(thumbnail = null) })
+        assertEquals(then, a.shelf.settle(bare))
+        a.edit(then.id) { it.copy(clips = emptyList()) }
+        val kept = a.shelf.settle(bare)
+        assertTrue(kept.id != then.id)
+        assertEquals("รีวิว (รุ่นที่บันทึกไว้)", kept.name)
+        assertEquals(1, a.shelf.read(kept.id)!!.clips.size)
+        assertEquals(0, a.shelf.read(then.id)!!.clips.size)
+        // opened once more it is the same one, until somebody works on that too
+        assertEquals(kept.id, a.shelf.settle(bare).id)
+        a.edit(kept.id) { it.copy(clips = emptyList()) }
+        assertTrue(a.shelf.settle(bare).id !in setOf(kept.id, then.id))
+        assertEquals(3, a.shelf.lines.size)
+    }
+
+    @Test fun aSnapshotOfAProjectThatIsNotHereIsThatProject() = runBlocking {
+        val a = Phone()
+        val p = project("รีวิว")
+        assertEquals(p, a.shelf.settle(p))
+        assertEquals(p, a.shelf.read(p.id))
+    }
+
+    @Test fun whatTheAiMadeTakesThePlaceOfWhatItWasMadeFromOnly() = runBlocking {
+        val a = Phone()
+        val p = project("รีวิว", "ast_1")
+        a.shelf.write(p)
+        val from = a.shelf.mark(p.id)
+        val cut = p.copy(clips = p.clips.map { it.copy(duration = 3.0) })
+        assertEquals(p.id, a.shelf.settle(cut, from).id)
+        assertEquals(3.0, a.shelf.read(p.id)!!.clips.single().duration, 0.0)
+        // it was worked on while the AI made the next one
+        a.edit(p.id) { it.copy(name = "แก้เอง") }
+        val next = a.shelf.settle(cut.copy(clips = cut.clips.map { it.copy(duration = 2.0) }), ProjectJson.mark(cut))
+        assertTrue(next.id != p.id)
+        assertEquals("แก้เอง", a.name(p.id))
+        assertEquals(3.0, a.shelf.read(p.id)!!.clips.single().duration, 0.0)
+    }
+
+    @Test fun aRowIsOnlyWrittenOverByACopyThatWasMadeFromIt() = runBlocking {
+        val a = Phone()
+        val p = project("รีวิว")
+        a.shelf.write(p)
+        val from = ProjectJson.mark(p)
+        assertNull(a.shelf.writeOver(p.copy(name = "ห้องหนึ่ง"), from))
+        // the second room was made from the same one, which is not there any more
+        assertEquals("ห้องหนึ่ง", a.shelf.writeOver(p.copy(name = "ห้องสอง"), from)!!.name)
+        assertEquals("ห้องหนึ่ง", a.name(p.id))
+        // after a restart too, where nothing is remembered
+        a.restart()
+        assertEquals("ห้องหนึ่ง", a.shelf.writeOver(p.copy(name = "ห้องสอง"), from)!!.name)
     }
 
     @Test fun aRoundFollowsTheLastSaveByAFewSeconds() = runBlocking {

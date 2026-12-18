@@ -16,6 +16,7 @@ import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.editor.Editor
+import com.edity.app.editor.engine.hasAll
 import com.edity.app.editor.engine.asset
 import com.edity.app.editor.engine.clipsOn
 import com.edity.app.editor.engine.isImage
@@ -217,8 +218,16 @@ internal class EditorChat(private val scope: CoroutineScope, private val model: 
     /** The project opened: a request that was under way on it goes on, one that stopped is shown with a way to go on */
     suspend fun goOn() {
         if (busy || !Session.signedIn || lines.any { it.result?.held != null } || model.project.id !in shelf.states) return
+        // the same project is open in another tab, and the request goes on there
+        if (model.shelf.rooms.any { it !== model && it.id == model.project.id && it.atWork }) return
         val h = shelf.open(model.project.id) ?: return
         if (busy) return
+        // footage it needs was taken out of the project since: it goes on beside it, on the project as it was
+        if (h.here && h.work != null && !model.project.hasAll(h.work.files)) {
+            val old = model.shelf.settle(h.work.project)
+            shelf.move(model.project.id, old.id)
+            return model.say("คลิปที่ AI ตัดค้างไว้ไม่อยู่ในโปรเจกต์นี้แล้ว งานนั้นแยกไปอยู่ใน “${old.name}”")
+        }
         val state = if (h.here) h.state else HeldState.Lost
         model.panel = EditorPanel.Chat
         if (state.alive) perform(h, resumed = true)
