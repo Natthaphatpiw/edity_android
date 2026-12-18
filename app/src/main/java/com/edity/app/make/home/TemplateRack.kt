@@ -31,8 +31,13 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.press
+import com.edity.app.make.templates.byEdity
+import com.edity.app.make.templates.sample
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
+import com.edity.app.safety.RemovedTag
+import com.edity.app.safety.dimmed
+import com.edity.app.safety.removed
 
 @Composable
 internal fun TemplateRack(templates: Resource<Paged<ClipTemplate>>) {
@@ -49,16 +54,17 @@ internal fun TemplateRack(templates: Resource<Paged<ClipTemplate>>) {
 @Composable
 fun TemplateTile(t: ClipTemplate, modifier: Modifier = Modifier, owned: Boolean = false, onClick: () -> Unit) {
     Column(modifier.press(Corner.field, onClick = onClick)) {
-        NetImage(t.cover, Modifier.fillMaxWidth().aspectRatio(9f / 16f), shape = Corner.field, fill = Palette.N200)
+        NetImage(t.cover, Modifier.fillMaxWidth().aspectRatio(9f / 16f).dimmed(t.removed), shape = Corner.field, fill = Palette.N200)
         Text(t.title, Modifier.padding(top = 8.dp), style = Type.Row.medium, maxLines = 1)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             NumberText("${t.slotCount.whole} ช่อง ${t.duration.whole} วินาที", style = Type.Sm, color = Palette.Ink2)
-            if (t.price <= 0) Text("ฟรี", style = Type.Sm, color = Palette.Ink2)
+            if (t.price <= 0 && !t.removed) Text("ฟรี", style = Type.Sm, color = Palette.Ink2)
         }
-        if (t.price > 0) NumberText(if (owned) "ปลดล็อกแล้ว" else "${(t.creditPrice ?: 12.0).whole} เครดิต", style = Type.Sm.medium)
-        if (t.source == "community") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (t.removed) RemovedTag()
+        else if (t.price > 0) NumberText(if (owned) "ปลดล็อกแล้ว" else "${(t.creditPrice ?: 12.0).whole} เครดิต", style = Type.Sm.medium)
+        if (!t.byEdity) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("@${t.author.handle}", Modifier.weight(1f, fill = false), style = Type.Xs, color = Palette.Ink2, maxLines = 1)
-            SampleTag()
+            if (t.sample) SampleTag()
         }
     }
 }

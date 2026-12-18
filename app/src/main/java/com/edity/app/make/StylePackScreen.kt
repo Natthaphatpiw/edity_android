@@ -50,6 +50,10 @@ import com.edity.app.make.styles.cutWith
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.RemovedNote
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.removed
 import com.edity.app.shared.CallError
 import kotlinx.serialization.Serializable
 
@@ -62,6 +66,8 @@ fun StylePackScreen(route: MakeRoute.StylePack) {
     val nav = LocalNav.current
     val page = resource("pack", route.id, on = "packs") { Api.get<OnePack>("/v1/style-packs/${route.id}").pack }
     val claim = action("claim")
+    val drop = action("drop")
+    var leaving by rememberSaveable { mutableStateOf(false) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
     var paying by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -74,13 +80,17 @@ fun StylePackScreen(route: MakeRoute.StylePack) {
     Page(
         page.data?.title ?: "สไตล์ตัดต่อ",
         onRefresh = page::refresh,
+        actions = page.data?.takeIf { !it.removed && it.authorId != Session.user?.id }?.let { p -> { SafetyMenu(Reportable("style_pack", p.id, p.title), "รายงาน Style Pack นี้", person = null) } },
         bottom = page.data?.let { p ->
             {
                 CallError(claim.error)
+                val own = p.authorId == Session.user?.id
                 when {
+                    // whoever has it keeps it, so one that people have cannot be deleted
+                    own && p.removed -> if (p.sales <= 0) PillButton("ลบ", { leaving = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, size = ButtonSize.Large)
+                    own -> PillButton("แก้ไข", { nav.open(MakeRoute.StyleShare(p.id)) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large)
                     p.owned == true -> PillButton("ใช้ในสตูดิโอ", { nav.cutWith(p) }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
                     !Session.signedIn -> PillButton("เข้าสู่ระบบเพื่อรับสไตล์", { nav.withAccount("รับสไตล์นี้") { } }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
-                    p.authorId == Session.user?.id -> PillButton("แก้ไข", { nav.open(MakeRoute.StyleShare(p.id)) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large)
                     p.price <= 0 -> PillButton(if (claim.busy) "กำลังเก็บ" else "เก็บฟรี", {
                         claim.run {
                             Api.post<Unit>("/v1/style-packs/${p.id}/claim")
@@ -100,6 +110,7 @@ fun StylePackScreen(route: MakeRoute.StylePack) {
     ) {
         loaded(page, skeleton = { Skeleton(Modifier.fillMaxWidth().aspectRatio(9f / 10), Corner.card) }) { p ->
             val both = !p.sampleBefore.isNullOrEmpty() && !p.sampleAfter.isNullOrEmpty()
+            if (p.removed) item(key = "removed") { RemovedNote("style_pack") }
             item(key = "face") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PackFace(p, (if (both) Modifier.fillMaxWidth().aspectRatio(9f / 8) else Modifier.height(380.dp).aspectRatio(9f / 16, matchHeightConstraintsFirst = true)), large = true) { watching = it }
@@ -118,5 +129,6 @@ fun StylePackScreen(route: MakeRoute.StylePack) {
             }
         }
     }
+    page.data?.let { DropPack(it, leaving, { leaving = false }, drop) }
     WatchSample(watching) { watching = null }
 }

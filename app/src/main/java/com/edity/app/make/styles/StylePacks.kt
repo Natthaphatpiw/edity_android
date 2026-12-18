@@ -48,6 +48,9 @@ import com.edity.app.make.cut.sellsHere
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.Nav
+import com.edity.app.safety.RemovedTag
+import com.edity.app.safety.dimmed
+import com.edity.app.safety.removed
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -120,9 +123,9 @@ private fun Shared(mine: MyPacks) = EdityCard {
     mine.made.forEachIndexed { i, p ->
         if (i > 0) Hairline()
         ListRow(
-            p.title, sub = "${if (p.price > 0) baht(p.price) else "ฟรี"} มีคนใช้ ${count(p.sales)} คน", chevron = true, onClick = { nav.open(MakeRoute.StyleShare(p.id)) },
-            media = { if (p.sampleAfter.isNullOrEmpty()) IconTile(DuoIcon.Filter) else SampleFace(p.sampleAfter, Modifier.size(44.dp, 60.dp).clip(Corner.tag)) },
-            trailing = if (p.status == "draft") ({ Tag("ปิดการขายอยู่") }) else null,
+            p.title, sub = "${if (p.price > 0) baht(p.price) else "ฟรี"} มีคนใช้ ${count(p.sales)} คน", chevron = true, onClick = { nav.open(if (p.removed) MakeRoute.StylePack(p.id) else MakeRoute.StyleShare(p.id)) },
+            media = { if (p.sampleAfter.isNullOrEmpty()) IconTile(DuoIcon.Filter) else SampleFace(p.sampleAfter, Modifier.size(44.dp, 60.dp).dimmed(p.removed).clip(Corner.tag)) },
+            trailing = if (p.removed) ({ RemovedTag() }) else if (p.status == "draft") ({ Tag("ปิดการขายอยู่") }) else null,
         )
     }
     PillButton(if (sellsHere) "แบ่งปันหรือขายสไตล์" else "แบ่งปันสไตล์", { nav.open(MakeRoute.StyleShare()) }, Modifier.padding(top = 12.dp), kind = ButtonKind.Line)

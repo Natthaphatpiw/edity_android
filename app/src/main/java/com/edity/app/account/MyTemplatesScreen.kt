@@ -59,6 +59,9 @@ import com.edity.app.make.home.TemplateTile
 import com.edity.app.market.hire.TileGrid
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
+import com.edity.app.safety.RemovedTag
+import com.edity.app.safety.dimmed
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 import kotlinx.serialization.Serializable
 
@@ -138,17 +141,18 @@ private fun OwnTemplate(t: ClipTemplate, onOpen: () -> Unit, onPublish: (Boolean
     var more by remember { mutableStateOf(false) }
     Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).press(Corner.field, onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            NetImage(t.cover, Modifier.size(54.dp, 96.dp), shape = Corner.tile)
+            NetImage(t.cover, Modifier.size(54.dp, 96.dp).dimmed(t.removed), shape = Corner.tile)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(t.title, style = Type.Base.medium, maxLines = 2)
                 Facts(if (t.price > 0) baht(t.price) else "ฟรี", "ใช้แล้ว ${count(t.uses)} ครั้ง")
-                Tag(if (live) "เผยแพร่อยู่" else "ฉบับร่าง", tone = if (live) TagTone.Good else TagTone.Plain)
+                if (t.removed) RemovedTag()
+                else Tag(if (live) "เผยแพร่อยู่" else "ฉบับร่าง", tone = if (live) TagTone.Good else TagTone.Plain)
             }
         }
         Box {
             RoundIconButton("เพิ่มเติม ${t.title}", { more = true }, glyph = Glyph.MoreVertical)
-            Menu(more, { more = false }, listOf(
-                MenuItem(if (live) "เลิกเผยแพร่" else "เผยแพร่", glyph = if (live) Glyph.EyeOff else Glyph.Eye) { onPublish(!live) },
+            Menu(more, { more = false }, listOfNotNull(
+                if (t.removed) null else MenuItem(if (live) "เลิกเผยแพร่" else "เผยแพร่", glyph = if (live) Glyph.EyeOff else Glyph.Eye) { onPublish(!live) },
                 MenuItem("ลบเทมเพลต", glyph = Glyph.Trash, danger = true, onClick = onDelete),
             ))
         }

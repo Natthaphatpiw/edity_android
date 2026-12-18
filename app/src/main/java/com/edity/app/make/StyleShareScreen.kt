@@ -20,6 +20,7 @@ import com.edity.app.core.generated.CreatorVideo
 import com.edity.app.core.generated.StylePack
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.json
+import com.edity.app.core.state.Action
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.state.page
@@ -148,16 +149,24 @@ private fun PackForm(pack: StylePack?) {
             PillButton(if (pack.sales > 0) "หยุดแจกหรือขาย" else "ลบ", { leaving = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, size = ButtonSize.Large)
         }
     }
-    if (pack != null) AskDialog(
-        leaving, { leaving = false; drop.error = null }, if (pack.sales > 0) "หยุดแจกหรือขาย ${pack.title}?" else "ลบ ${pack.title}?", if (pack.sales > 0) "หยุดแจกหรือขาย" else "ลบ",
+    if (pack != null) DropPack(pack, leaving, { leaving = false }, drop)
+}
+
+/** takes one's own style off the shelf for good; whoever has it keeps it */
+@Composable
+internal fun DropPack(pack: StylePack, open: Boolean, onClose: () -> Unit, drop: Action) {
+    val nav = LocalNav.current
+    val sold = pack.sales > 0
+    AskDialog(
+        open, { onClose(); drop.error = null }, if (sold) "หยุดแจกหรือขาย ${pack.title}?" else "ลบ ${pack.title}?", if (sold) "หยุดแจกหรือขาย" else "ลบ",
         {
             drop.run {
                 Api.delete<Unit>("/v1/style-packs/${pack.id}")
-                Toasts.show(if (pack.sales > 0) "หยุดแจกหรือขายแล้ว" else "ลบแล้ว")
+                Toasts.show(if (sold) "หยุดแจกหรือขายแล้ว" else "ลบแล้ว")
                 Changes.tell("packs")
                 nav.back()
             }
         },
-        text = if (pack.sales > 0) "คนที่มีสไตล์นี้แล้วยังใช้ต่อได้" else null, kind = ButtonKind.Delete, cancel = "ไม่ใช่ตอนนี้", busy = drop.busy,
+        text = if (sold) "คนที่มีสไตล์นี้แล้วยังใช้ต่อได้" else null, kind = ButtonKind.Delete, cancel = "ไม่ใช่ตอนนี้", busy = drop.busy,
     ) { CallError(drop.error) }
 }

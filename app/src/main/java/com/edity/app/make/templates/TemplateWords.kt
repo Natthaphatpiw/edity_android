@@ -1,5 +1,6 @@
 package com.edity.app.make.templates
 
+import com.edity.app.core.generated.ClipTemplate
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.TemplateSpec
 
@@ -17,3 +18,9 @@ internal val TemplateSpec.seconds get() = slots.sumOf { it.duration }
 
 /** "3:4" → 0.75 */
 internal fun ratioOf(aspect: String): Float = aspect.split(":").mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 && it[1] > 0 }?.let { it[0] / it[1] } ?: (9f / 16)
+
+/** made by Edity under the name of a sample creator (`cr_…`); what a person publishes carries their account (`usr_…`). isSample in src/lib/templates/mix.ts */
+val ClipTemplate.sample get() = source == "community" && !author.id.startsWith("usr_")
+
+/** made by the team itself, which has no page of its own */
+val ClipTemplate.byEdity get() = author.handle == "edity"

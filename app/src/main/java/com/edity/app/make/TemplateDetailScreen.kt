@@ -60,8 +60,8 @@ import com.edity.app.design.Type
 import com.edity.app.design.Video
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
-import com.edity.app.design.raiseShadow
 import com.edity.app.design.playUnasked
+import com.edity.app.design.raiseShadow
 import com.edity.app.design.rememberVideo
 import com.edity.app.design.windowHeightDp
 import com.edity.app.editor.openEditor
@@ -74,14 +74,20 @@ import com.edity.app.make.home.TemplateTile
 import com.edity.app.make.home.onePerKind
 import com.edity.app.make.templates.ShelfTemplate
 import com.edity.app.make.templates.SlotList
+import com.edity.app.make.templates.byEdity
 import com.edity.app.make.templates.look
 import com.edity.app.make.templates.openTemplate
 import com.edity.app.make.templates.ratioOf
+import com.edity.app.make.templates.sample
 import com.edity.app.make.templates.shelfTemplate
 import com.edity.app.make.templates.song
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
+import com.edity.app.safety.RemovedNote
+import com.edity.app.safety.Reportable
+import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.removed
 import com.edity.app.shared.CallError
 import com.edity.app.shared.ShareLink
 import kotlinx.serialization.json.JsonElement
@@ -120,7 +126,12 @@ fun TemplateDetailScreen(route: MakeRoute.TemplateDetail) {
     Page(
         page.data?.shelf?.template?.title ?: "เทมเพลต",
         onRefresh = page::refresh,
-        actions = page.data?.shelf?.template?.takeIf { it.status == "published" && it.removedAt.isNullOrEmpty() }?.let { t -> { ShareLink("/templates/${t.id}", t.title) } },
+        actions = page.data?.shelf?.template?.takeIf { it.status == "published" && !it.removed }?.let { t ->
+            {
+                ShareLink("/templates/${t.id}", t.title)
+                if (!t.byEdity && t.author.id != Session.user?.id) SafetyMenu(Reportable("template", t.id, t.title), "รายงานเทมเพลตนี้", person = null)
+            }
+        },
         bottom = page.data?.shelf?.let { t ->
             {
                 use.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
@@ -149,6 +160,7 @@ fun TemplateDetailScreen(route: MakeRoute.TemplateDetail) {
     ) {
         loaded(page, skeleton = { DetailBones() }) { d ->
             val t = d.shelf.template
+            if (t.removed) item(key = "removed") { RemovedNote("template") }
             item(key = "film") { Film(t) }
             if (t.description.isNotBlank()) item(key = "about") { Text(t.description, Modifier.padding(horizontal = 4.dp), color = Palette.N700) }
             item(key = "use") { UseCard(d.shelf, use.busy, { open(emptyList()) }, { away = true; nav.open(HubRoute.HubPlan) }) { new -> page.data = Detail(new, d.related) } }
@@ -201,8 +213,8 @@ private fun UseCard(t: ShelfTemplate, busy: Boolean, onEmpty: () -> Unit, onPlan
     Column(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("โดย", Modifier.weight(1f), style = Type.Row, color = Palette.Ink2)
-            Text(if (c.author.handle == "edity") "ทีม Edity" else "@${c.author.handle}", style = Type.Row.medium)
-            if (c.source == "community") SampleTag()
+            Text(if (c.byEdity) "ทีม Edity" else "@${c.author.handle}", style = Type.Row.medium)
+            if (c.sample) SampleTag()
         }
         PairRow("ความยาว", "${c.slotCount.whole} ช่อง ${c.duration.whole} วินาที")
         PairRow("สัดส่วน", if (c.aspectRatio == "3:4") "แนวตั้ง 3:4" else "แนวตั้ง 9:16")
