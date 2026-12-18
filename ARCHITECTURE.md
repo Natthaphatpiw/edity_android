@@ -38,7 +38,7 @@ Every screen of APPS.md already has a route and a file that says `Building(…)`
 @Composable
 fun VideosScreen() {
     val nav = LocalNav.current
-    val videos = resource("videos", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
+    val videos = pages("videos", key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos") }
     Page("คลังวิดีโอ", onRefresh = videos::refresh, bottom = { PillButton("เพิ่มวิดีโอ", { … }, Modifier.fillMaxWidth(), size = ButtonSize.Large) }) {
         loaded(videos) { v ->
             if (v.items.isEmpty()) item { EdityCard { EmptyState("ยังไม่มีวิดีโอ", text = "…", icon = DuoIcon.Video) } }
@@ -62,6 +62,8 @@ fun VideosScreen() {
 ## Talk to the server
 
 `Api.get/post/put/patch/delete<Answer>("/v1/…", json("title" to title))`. The session goes along by itself. Whatever fails is an `ApiException` with a Thai `message` to show as it is; ask it `needsCredits`, `needsPlan`, `needsProfile`, `suspended`, `offline`, or look at `code`. A null in `json()` is left out. Addresses in answers may be relative: `NetImage` and `Video` know, elsewhere use `Hosts.absolute(url)`. Calls to the sign-in host: `Auth.withSession("POST", "/change-password", json(…))`.
+
+**Lists that come in pages.** The server sends every long list as `{ items, total, nextCursor }`, so a screen never has all of it. `pages("name", keys…, key = …, on = …) { page<Row>(it, path, filters…) }` gives a `PagedList`: it shows with `loaded` like a resource, and `moreRows(list)` after the rows in a `Page`, or `MoreRows(list)` at the end of a card, a sheet or a form, reads the next page when its place comes near and offers "โหลดต่อไม่ได้ ลองใหม่" after a failure. When the filters change while the old rows stay, call `restart()`. A first page that came inside another answer goes on with `pagesAfter(…)`. The rules: the number a heading shows is `total` or a count of the server, never the rows on screen; filter, sum and average on the server; a row that may lie further down is read by its id; what needs all rows (the year's file) uses `toTheEnd`. The paging itself is `Pager`, plain Kotlin with tests in `PagerTest`. The messages of an order work the same way backwards (`market/order/Chat.kt`).
 
 **Loading, empty, error.** `loaded(resource)` in a `Page`, `Loaded(resource)` elsewhere: skeleton, then the content, or the reason with "ลองใหม่" (or "เข้าสู่ระบบ"). Old data stays while it loads again. Pass a `skeleton` shaped like the content when it is not plain rows. Empty is your job: `EmptyState` with one action.
 

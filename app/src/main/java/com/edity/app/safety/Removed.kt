@@ -27,9 +27,6 @@ val JobPost.removed get() = !removedAt.isNullOrEmpty()
 val ServiceCard.removed get() = !removedAt.isNullOrEmpty()
 val CreatorService.removed get() = !removedAt.isNullOrEmpty()
 
-/** the ones that count: what was taken down is in no average */
-val List<OrderReview>.standing get() = filter { !it.removed }
-
 /** the same in a word, where a line does not fit */
 const val REMOVED = "ทีม Edity นำออกแล้ว"
 

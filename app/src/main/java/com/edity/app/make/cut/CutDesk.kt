@@ -70,7 +70,7 @@ object CutDesk {
                     if (style != null) follow(style)
                 }
                 from.orderId?.let { id ->
-                    val job = Api.get<OrderBrief>("/v1/market/orders/$id")
+                    val job = Api.get<OrderBrief>("/v1/market/orders/$id", "messages" to 1)
                     if (Session.user?.id != account || job.order.id != id) return@launch
                     note(job.words, "บรีฟงาน \"${job.order.title}\"")
                     change { copy(orderId = job.order.id, follows = from.reference) }

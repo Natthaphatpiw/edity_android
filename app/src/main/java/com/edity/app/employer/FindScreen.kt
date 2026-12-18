@@ -48,7 +48,7 @@ fun FindScreen() {
     val board = if (looks) retain("creators") { scope -> HireBoard(scope, "").apply { show(true); list.reload() } } else null
     if (board != null) {
         KeepFresh(board.list)
-        Debounced(board::question, board.list::reload)
+        Debounced(board::question, board.list::restart)
     }
     Page(
         "หาครีเอเตอร์", onRefresh = board?.let { b -> { b.list.refresh() } },

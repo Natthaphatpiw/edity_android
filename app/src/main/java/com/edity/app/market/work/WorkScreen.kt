@@ -38,8 +38,8 @@ fun WorkScreen(route: MarketRoute.Work) {
     ToTopOnTap(list)
     KeepFresh(jobs.list, "jobs")
     KeepFresh(hire.list, "services")
-    Debounced(jobs::question, jobs.list::reload)
-    Debounced(hire::question, hire.list::reload)
+    Debounced(jobs::question, jobs.list::restart)
+    Debounced(hire::question, hire.list::restart)
 
     Page(
         "งาน", state = list, sky = Sky.Short,

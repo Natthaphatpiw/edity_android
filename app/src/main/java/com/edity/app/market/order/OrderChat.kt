@@ -46,6 +46,7 @@ import com.edity.app.design.PillButton
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
+import com.edity.app.design.moreRows
 import com.edity.app.design.raised
 import com.edity.app.nav.LocalNav
 import com.edity.app.safety.ClosedChat
@@ -71,12 +72,14 @@ internal fun OrderChat(desk: OrderDesk, d: OrderView, pad: PaddingValues, state:
     val context = LocalContext.current
     val me = if (d.party == "creator" || desk.asCreator && d.actingAsDemoCreator) "creator" else "buyer"
     // what happened at the same moment keeps its order: the step first, then what was said about it
-    val lines = remember(o.events, o.messages) { (o.events.map { Line.Done(it) } + o.messages.map { Line.Said(it) }).sortedBy { it.at }.asReversed() }
+    // while older messages are still to come, so are the steps that happened among them
+    val from = if (desk.older.next != null) o.messages.firstOrNull()?.at.orEmpty() else ""
+    val lines = remember(o.events, o.messages, from) { (o.events.filter { it.at >= from }.map { Line.Done(it) } + o.messages.map { Line.Said(it) }).sortedBy { it.at }.asReversed() }
     // written from its end, so it opens there and stays there while the keyboard comes and goes
     LazyColumn(Modifier.fillMaxSize(), state, pad, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top)) {
         item(key = "step") { OrderStepCard(desk, d, Modifier.padding(top = 4.dp)) }
         if (o.closed) item(key = "closed") { ClosedChat(d) }
-        else if (o.messages.all { it.from == "system" }) item(key = "quiet") { Aside("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย") }
+        else if (from.isEmpty() && o.messages.all { it.from == "system" }) item(key = "quiet") { Aside("ยังไม่มีข้อความ ทักไปคุยรายละเอียดได้เลย") }
         items(lines.size, key = { i -> when (val l = lines[i]) { is Line.Said -> l.message.id; is Line.Done -> "${l.at} ${l.event.status} $i" } }) { i ->
             when (val l = lines[i]) {
                 is Line.Done -> EventCard(l.event, o.deliveries.firstOrNull { it.at == l.at }) { desk.show(it, nav, context) }
@@ -88,6 +91,7 @@ internal fun OrderChat(desk: OrderDesk, d: OrderView, pad: PaddingValues, state:
                     }
             }
         }
+        if (from.isNotEmpty()) return@LazyColumn moreRows(desk.older)
         if (d.actingAsDemoCreator) item(key = "demo") { Notice("ครีเอเตอร์คนนี้เป็นโปรไฟล์ตัวอย่าง คุณกดแทนครีเอเตอร์ได้เพื่อลองดูทั้งเส้นทางของงาน ไม่มีการเก็บเงินจริง") }
         item(key = "deal") { DealSummary(d) }
     }

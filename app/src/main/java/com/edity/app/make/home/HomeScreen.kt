@@ -24,9 +24,10 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen() {
-    val jobs = resource("jobs") { Api.get<Paged<JobPost>>("/v1/market/jobs") }
-    val services = resource("services") { Api.get<Paged<ServiceCard>>("/v1/market/services", "sort" to "recommended") }
-    val templates = resource("templates") { Api.get<Paged<ClipTemplate>>("/v1/templates", "sort" to "popular") }
+    val jobs = resource("jobs") { Api.get<Paged<JobPost>>("/v1/market/jobs", "limit" to 6) }
+    val services = resource("services") { Api.get<Paged<ServiceCard>>("/v1/market/services", "sort" to "recommended", "limit" to 3) }
+    // enough to find one of every kind
+    val templates = resource("templates") { Api.get<Paged<ClipTemplate>>("/v1/templates", "sort" to "popular", "limit" to 60) }
     val planner = if (Session.signedIn) resource("planner", on = "planner") { Api.get<PlannerData>("/v1/hub/planner") } else null
 
     val list = rememberLazyListState()

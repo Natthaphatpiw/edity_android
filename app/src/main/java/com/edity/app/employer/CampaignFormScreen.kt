@@ -32,6 +32,7 @@ import com.edity.app.core.generated.UgcPackDef
 import com.edity.app.core.generated.UgcPackOrder
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.await
+import com.edity.app.core.state.Ask
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
@@ -84,16 +85,18 @@ private class FormStart(val plan: EmployerPlanState, val campaign: Campaign? = n
 
 private suspend fun loadForm(pack: String?, id: String?): FormStart = coroutineScope {
     val plan = async { Api.get<EmployerPlanState>("/v1/employer/plan") }
-    val shelf = suspend { Api.get<PackShelf>("/v1/employer/packs") }
     if (id != null) {
         val d = Api.get<CampaignDetail>("/v1/employer/campaigns/$id")
-        val s = if (d.pack == null) null else shelf()
-        FormStart(plan.await(), d.campaign, s?.packs?.firstOrNull { it.id == d.pack?.packId }, s?.orders?.firstOrNull { it.id == d.pack?.id })
+        val p = d.pack
+        val sold = if (p == null) null else packsPage(Ask(limit = 1)).extra.firstOrNull { it.id == p.packId }
+        FormStart(plan.await(), d.campaign, sold, p?.let { UgcPackOrder(id = it.id, packId = it.packId, clipsTotal = it.clipsTotal, clipsUsed = it.clipsUsed, campaignId = id) })
     } else {
         val mine = Api.get<MyEmployer>("/v1/employer/profile").employer
-        val s = if (pack == null) null else shelf()
-        val order = s?.orders?.firstOrNull { it.id == pack }
-        FormStart(plan.await(), pack = s?.packOf(order), order = order, category = mine?.categories?.firstOrNull())
+        var shelf = if (pack == null) null else packsPage(Ask(limit = 50))
+        // a pack opened from an old link can be further down
+        while (shelf != null && shelf.items.none { it.id == pack }) shelf = shelf.then(packsPage(Ask(shelf.next ?: break, 50)), UgcPackOrder::id)
+        val order = shelf?.items?.firstOrNull { it.id == pack }
+        FormStart(plan.await(), pack = shelf?.extra?.firstOrNull { it.id == order?.packId }, order = order, category = mine?.categories?.firstOrNull())
     }
 }
 

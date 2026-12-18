@@ -15,32 +15,27 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
-/**
- * Something loaded from the server and its three states. Old [data] stays while it loads again and when that fails,
- * so a page never goes blank. Show it with [com.edity.app.design.Loaded].
- *
- *     val jobs = resource("jobs", category) { Api.get<Paged<JobPost>>("/v1/market/jobs", "category" to category) }
- */
-@Stable
-class Resource<T : Any>(private val scope: CoroutineScope, start: T? = null, private val load: suspend () -> T) {
-    var data: T? by mutableStateOf(start)
-    var error: ApiException? by mutableStateOf(null)
-        private set
-    var loading by mutableStateOf(true)
-        private set
+/** Something loaded from the server: what [Resource] and [PagedList] have in common, and all that `Loaded` has to know */
+abstract class Loadable<T : Any>(protected val scope: CoroutineScope) {
+    abstract val data: T?
+    abstract val error: ApiException?
+    abstract val loading: Boolean
     private var job: Job? = null
     private var loadedAt = 0L
     private var seen = -1
 
-    init { reload() }
+    /** loads once; true when the answer came */
+    protected abstract suspend fun run(): Boolean
+
+    private suspend fun look() { if (run()) loadedAt = System.currentTimeMillis() }
 
     /** starts again and does not wait: the button "ลองใหม่" */
-    fun reload() { job?.cancel(); job = scope.launch { run() } }
+    fun reload() { job?.cancel(); job = scope.launch { look() } }
 
     /** starts again and waits: pull to refresh */
     suspend fun refresh() {
         job?.cancel()
-        scope.async { run() }.also { job = it }.join()
+        scope.async { look() }.also { job = it }.join()
     }
 
     /** loads again when the page is shown after being away for a minute, or when what it shows has changed since */
@@ -49,17 +44,34 @@ class Resource<T : Any>(private val scope: CoroutineScope, start: T? = null, pri
         seen = version
         if (changed || !loading && System.currentTimeMillis() - loadedAt > 60_000) reload()
     }
+}
 
-    private suspend fun run() {
+/**
+ * Something loaded from the server and its three states. Old [data] stays while it loads again and when that fails,
+ * so a page never goes blank. Show it with [com.edity.app.design.Loaded]. A list that comes in pages is a [PagedList].
+ *
+ *     val job = resource("job", id) { Api.get<JobPage>("/v1/market/jobs/$id") }
+ */
+@Stable
+class Resource<T : Any>(scope: CoroutineScope, start: T? = null, private val load: suspend () -> T) : Loadable<T>(scope) {
+    override var data: T? by mutableStateOf(start)
+    override var error: ApiException? by mutableStateOf(null)
+        private set
+    override var loading by mutableStateOf(true)
+        private set
+
+    init { reload() }
+
+    override suspend fun run(): Boolean {
         loading = true
         try {
             data = load()
             error = null
-            loadedAt = System.currentTimeMillis()
         } catch (e: ApiException) {
             error = e
         }
         loading = false
+        return error == null
     }
 }
 
@@ -72,10 +84,20 @@ class Resource<T : Any>(private val scope: CoroutineScope, start: T? = null, pri
 @Composable
 fun <T : Any> resource(name: String, vararg keys: Any?, start: T? = null, on: String? = null, load: suspend () -> T): Resource<T> {
     val r = retain(name, Session.user?.id, *keys) { scope -> Resource(scope, start, load) }
-    val version = if (on == null) 0 else Changes[on]
-    LaunchedEffect(r, version) { r.see(version) }
-    LaunchedEffect(r, Online.now) { if (Online.now && r.error?.offline == true) r.reload() }
+    StaysFresh(r, on)
     return r
+}
+
+/** loads [of] again after `Changes.tell(on)`, after a minute away, and when the network is back */
+@Composable
+internal fun StaysFresh(of: Loadable<*>, on: String?) {
+    val version = if (on == null) 0 else Changes[on]
+    LaunchedEffect(of, version) { of.see(version) }
+    LaunchedEffect(of, Online.now) {
+        if (!Online.now) return@LaunchedEffect
+        if (of.error?.offline == true) of.reload()
+        else if (of is GoesOn && of.stuck?.offline == true) of.more()
+    }
 }
 
 /** runs a call started by a button: `busy` while it runs, and its error for the line under the button */

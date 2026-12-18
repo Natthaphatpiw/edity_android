@@ -19,10 +19,11 @@ import com.edity.app.core.generated.CreatorMemory
 import com.edity.app.core.generated.CreatorVideo
 import com.edity.app.core.generated.StylePack
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.design.AskDialog
 import com.edity.app.design.ButtonKind
@@ -75,7 +76,7 @@ fun StyleShareScreen(route: MakeRoute.StyleShare) {
 private fun PackForm(pack: StylePack?) {
     val nav = LocalNav.current
     val memory = if (pack == null) resource("memory", on = "memory") { Api.get<CreatorMemory>("/v1/me/memory") } else null
-    val clips = resource("clips", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
+    val clips = pages("clips", key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos") }
     val send = action("send")
     val drop = action("drop")
     var style by rememberSaveable { mutableStateOf("") }

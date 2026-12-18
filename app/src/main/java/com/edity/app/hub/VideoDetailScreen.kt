@@ -30,10 +30,11 @@ import com.edity.app.core.generated.Project
 import com.edity.app.core.generated.ReviewLink
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.AppJson
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
 import com.edity.app.design.BottomSheet
@@ -49,6 +50,7 @@ import com.edity.app.design.Hairline
 import com.edity.app.design.ListRow
 import com.edity.app.design.Menu
 import com.edity.app.design.MenuItem
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Page
 import com.edity.app.design.PillButton
 import com.edity.app.design.RoundIconButton
@@ -94,8 +96,7 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val clip = resource("clip", route.id, on = "videos") { Api.get<OneClip>("/v1/hub/videos/${route.id}").video }
-    val clips = resource("clips", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
-    val reviews = resource("links", on = "reviews") { Api.get<Paged<ReviewLink>>("/v1/reviews/mine") }
+    val reviews = pages("links", route.id, key = ReviewLink::id, on = "reviews") { page<ReviewLink>(it, "/v1/reviews/mine", "video" to route.id) }
     val profile = resource("profile", on = "profile") { Api.get<HubProfile>("/v1/hub/profile") }
     val work = retain("clip work") { LongWork(it) }
     KeepScreenOn(work.busy)
@@ -103,10 +104,13 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
     var renaming by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val v = clip.data
+    // the clip this one was made from, and everything made from the same
+    val root = v?.let { it.parentVideoId ?: it.id }
+    val family = if (root == null) null else pages("family", root, key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos", "family" to root) }
 
     Page(
         v?.title ?: "คลิป",
-        onRefresh = { coroutineScope { launch { clips.refresh() }; launch { reviews.refresh() }; clip.refresh() } },
+        onRefresh = { coroutineScope { launch { family?.refresh() }; launch { reviews.refresh() }; clip.refresh() } },
         actions = v?.let { c ->
             {
                 Box {
@@ -137,11 +141,14 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
                 }
             }
             item("more") { ClipUses(c, shown = profile.data?.creator?.portfolio.orEmpty().any { it.videoUrl == c.url }) }
-            val links = reviews.data?.items.orEmpty().filter { it.videoId == c.id }
-            if (links.isNotEmpty()) item("links") {
-                EdityCard { CardHead("ลิงก์ตรวจงาน"); links.forEachIndexed { i, l -> key(l.id) { if (i > 0) Hairline(); ReviewLinkRow(l) } } }
+            if (reviews.items.isNotEmpty()) item("links") {
+                EdityCard {
+                    CardHead("ลิงก์ตรวจงาน")
+                    reviews.items.forEachIndexed { i, l -> key(l.id) { if (i > 0) Hairline(); ReviewLinkRow(l) } }
+                    MoreRows(reviews)
+                }
             }
-            val kin = family(c, clips.data?.items.orEmpty())
+            val kin = family?.items.orEmpty().filter { it.id != c.id }.sortedBy { it.id != c.parentVideoId }
             if (kin.isNotEmpty()) item("family") {
                 EdityCard {
                     CardHead("คลิปที่มาจากต้นฉบับเดียวกัน")
@@ -152,6 +159,7 @@ fun VideoDetailScreen(route: HubRoute.VideoDetail) {
                             media = { ClipCover(k, Modifier.size(40.dp, 64.dp), Corner.tag) }, onClick = { nav.open(HubRoute.VideoDetail(k.id, route.orderId)) },
                         )
                     }
+                    if (family != null) MoreRows(family)
                 }
             }
         }
@@ -186,12 +194,6 @@ private fun ClipUses(v: CreatorVideo, shown: Boolean) {
         }
         ListRow(if (shown) "โชว์ในโปรไฟล์อยู่" else "โชว์ในโปรไฟล์", sub = "นายจ้างกดเล่นได้ในหน้าโปรไฟล์", icon = DuoIcon.Star, onClick = { nav.open(HubRoute.Portfolio(if (shown) null else v.id)) })
     }
-}
-
-/** the clip this one was made from, and the others made from the same */
-private fun family(v: CreatorVideo, all: List<CreatorVideo>): List<CreatorVideo> {
-    val root = v.parentVideoId ?: v.id
-    return all.filter { it.id == v.parentVideoId } + all.filter { it.id != v.id && it.parentVideoId == root }
 }
 
 /** The project to open: the one on this phone, the clip's own when every file of it can be had, else the finished clip as one piece */

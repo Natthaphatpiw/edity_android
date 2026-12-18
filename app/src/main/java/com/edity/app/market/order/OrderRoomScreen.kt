@@ -94,7 +94,7 @@ fun OrderRoomScreen(route: MarketRoute.OrderRoom) {
     }
     LaunchedEffect(desk) { while (true) { delay(45_000); desk.look() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { desk.lookSoon() }
-    LaunchedEffect(d.order.messages.size) { ChatReads.read(d.order) }
+    LaunchedEffect(d.order.messages.lastOrNull()?.id) { ChatReads.read(d.order) }
 
     val chat = rememberLazyListState()
     val details = rememberLazyListState()

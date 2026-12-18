@@ -2,6 +2,7 @@ package com.edity.app.hub.money
 
 import com.edity.app.core.generated.FinanceSummary
 import com.edity.app.core.generated.PayStatuss
+import com.edity.app.core.generated.Payout
 import com.edity.app.hub.PlainDigits
 import com.edity.app.hub.csvFile
 import com.edity.app.hub.planner.day
@@ -13,13 +14,13 @@ import kotlin.math.roundToLong
 
 private class YearLine(val day: String, val payer: String, val taxId: String, val what: String, val gross: Double, val pct: Double, val wht: Double, val doc: String)
 
-/** the year as a spreadsheet: a summary per payer, then every line */
-fun yearFile(f: FinanceSummary): File {
+/** the year as a spreadsheet: a summary per payer, then every line. [payouts] are all of the year, not only the page that came with [f] */
+fun yearFile(f: FinanceSummary, payouts: List<Payout>): File {
     val year = f.year.toInt()
     val own = f.items.filter { it.pay == PayStatuss.PAID }.map {
         YearLine(it.moneyDay, it.brand.ifEmpty { "ไม่ระบุผู้จ่าย" }, it.clientTaxId.orEmpty(), it.title, it.amount, it.whtPct ?: 0.0, it.withheld, if (it.hasTaxDoc) "มีแล้ว" else if ((it.whtPct ?: 0.0) > 0) "ยังไม่มี" else "")
     }
-    val edity = f.payouts.filter { it.year == year }.map {
+    val edity = payouts.filter { it.year == year }.map {
         YearLine(Books.day(it.paidAt), "Edity", "", it.label, it.netThb, if (it.whtThb > 0 && it.netThb > 0) (it.whtThb / it.netThb * 100).roundToLong().toDouble() else 0.0, it.whtThb, if (it.whtThb > 0) "ขอจาก Edity" else "")
     }
     val thai = Collator.getInstance(Locale.forLanguageTag("th-TH"))

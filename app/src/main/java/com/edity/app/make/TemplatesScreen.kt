@@ -24,9 +24,10 @@ import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.StylePack
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
 import com.edity.app.core.session.Session
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.design.ChipRow
 import com.edity.app.design.Corner
@@ -34,7 +35,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
-import com.edity.app.design.NumberText
+import com.edity.app.design.HowMany
 import com.edity.app.design.Page
 import com.edity.app.design.Palette
 import com.edity.app.design.RoundIconButton
@@ -47,6 +48,7 @@ import com.edity.app.design.Star
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
+import com.edity.app.design.moreRows
 import com.edity.app.design.semibold
 import com.edity.app.design.windowWidthDp
 import com.edity.app.make.cut.sellsHere
@@ -78,14 +80,14 @@ fun TemplatesScreen(route: MakeRoute.Templates) {
         asked = words.trim()
     }
     // the list on screen stays until the one for the new choice is there
-    val shelf = resource("templates", on = "templates") { templateShelf(sort, category.takeIf { it != "all" }, asked) }
+    val shelf = pages("templates", key = { it: ShelfTemplate -> it.template.id }, on = "templates") { templateShelf(it, sort, category.takeIf { it != "all" }, asked) }
     var shown by rememberSaveable { mutableStateOf("") }
     val query = "$sort|$category|$asked"
     LaunchedEffect(query) {
-        if (shown != query && shown.isNotEmpty()) shelf.reload()
+        if (shown != query && shown.isNotEmpty()) shelf.restart()
         shown = query
     }
-    val packs = resource("packs", on = "packs") { Api.get<Paged<StylePack>>("/v1/style-packs") }
+    val packs = pages("packs", key = StylePack::id, on = "packs") { page<StylePack>(it, "/v1/style-packs", "others" to 1, "usable" to if (sellsHere) null else 1) }
     val mine = if (Session.signedIn) resource("my-packs", on = "packs") { Api.get<MyPacks>("/v1/style-packs/mine") } else null
     val list = rememberLazyListState()
     val columns = if (windowWidthDp >= 560) 3 else 2
@@ -103,7 +105,7 @@ fun TemplatesScreen(route: MakeRoute.Templates) {
 }
 
 private fun LazyListScope.templates(
-    shelf: Resource<List<ShelfTemplate>>, words: String, onWords: (String) -> Unit, sort: String, onSort: (String) -> Unit,
+    shelf: PagedList<ShelfTemplate, Unit>, words: String, onWords: (String) -> Unit, sort: String, onSort: (String) -> Unit,
     category: String, onCategory: (String) -> Unit, columns: Int, onMake: (String) -> Unit,
 ) {
     item(key = "find") {
@@ -112,24 +114,25 @@ private fun LazyListScope.templates(
             ChipRow(listOf("all" to "ทั้งหมด") + Labels.templateCategories.toList(), category, onCategory)
         }
     }
-    loaded(shelf, skeleton = { TileBones(columns) }) { all ->
+    loaded(shelf, skeleton = { TileBones(columns) }) { (all, total) ->
         if (all.isEmpty()) {
             item { EdityCard { EmptyState("ยังไม่มีเทมเพลตแบบนี้", text = "ลองให้ AI วางเทมเพลตจากไอเดียของคุณดู", icon = DuoIcon.Templates, action = "สร้างเทมเพลตด้วย AI") { onMake(words.trim()) } } }
             return@loaded
         }
         item(key = "count") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                NumberText("${all.size} เทมเพลต", style = Type.Sm, color = Palette.Ink2)
+                HowMany(total, "เทมเพลต")
                 PickPill("เรียงตาม", ShelfOrders.filter { sellsHere || it.first != "paid" }, sort, onSort)
             }
         }
         tiles(all.take(columns * 2), columns)
         item(key = "own clip") { FromOwnClip() }
         tiles(all.drop(columns * 2), columns)
+        moreRows(shelf)
     }
 }
 
-private fun LazyListScope.tiles(all: List<ShelfTemplate>, columns: Int) = items(all.chunked(columns), key = { row -> row.joinToString { it.template.id } }) { row ->
+private fun LazyListScope.tiles(all: List<ShelfTemplate>, columns: Int) = items(all.chunked(columns), key = { row -> row.first().template.id }) { row ->
     val nav = LocalNav.current
     Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         row.forEach { t -> TemplateTile(t.template, Modifier.weight(1f), t.owned) { nav.open(MakeRoute.TemplateDetail(t.template.id)) } }

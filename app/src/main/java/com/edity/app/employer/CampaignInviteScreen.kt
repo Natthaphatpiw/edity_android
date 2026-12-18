@@ -29,8 +29,12 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
+import com.edity.app.core.state.Rows
 import com.edity.app.core.state.action
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
+import com.edity.app.core.state.rows
 import com.edity.app.core.upload.text
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonSize
@@ -39,7 +43,9 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.Loaded
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Page
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
@@ -90,11 +96,11 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
     val category = chosen ?: campaign?.category.orEmpty()
     var asked by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(words) { if (words.trim() != asked) { delay(350); asked = words.trim() } }
-    val people = if (campaign == null) null else resource("people", from, if (from == From.Search) asked else "", if (from == From.Search) category else "") {
+    val people = if (campaign == null) null else pages("people", from, if (from == From.Search) asked else "", if (from == From.Search) category else "", key = CreatorCard::id) {
         when (from) {
-            From.Match -> matched
-            From.Saved -> Api.get<Paged<CreatorCard>>("/v1/employer/saved").items
-            From.Search -> Api.get<Paged<CreatorCard>>("/v1/market/creators", "open" to "1", "q" to asked.ifEmpty { null }, "category" to category.ifEmpty { null }).items
+            From.Match -> Rows(matched, matched.size, null, Unit)
+            From.Saved -> Api.get<Paged<CreatorCard>>("/v1/employer/saved").rows
+            From.Search -> page<CreatorCard>(it, "/v1/market/creators", "open" to 1, "q" to asked.ifEmpty { null }, "category" to category.ifEmpty { null })
         }
     }
     val there = one.data?.members.orEmpty().map { it.creatorId }.toSet()
@@ -116,6 +122,12 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
     ) {
         loaded(one, { EdityCard { SkeletonRows(5) } }) {
             item("head") { Text("เลือกได้หลายคนแล้วชวนพร้อมกัน ยังไม่เสียเงินจนกว่าจะกดจ้าง", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.N700) }
+            item("note") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextArea(note, { note = it }, label = "ข้อความถึงครีเอเตอร์ (ไม่บังคับ)", placeholder = "เช่น ชอบคลิปรีวิวครัวของคุณมาก", help = "ส่งไปพร้อมบรีฟและค่าจ้างของแคมเปญ", minLines = 2, maxLines = 5, maxLength = 300)
+                    if (picked.any { it.demo }) Text("ครีเอเตอร์ตัวอย่างตอบรับทันที มีไว้ให้ซ้อมใช้ระบบ ไม่มีเงินจริง", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.Ink2)
+                }
+            }
             item("from") { ChipRow(listOfNotNull(From.Search to "ค้นหา", From.Saved to "ที่เก็บไว้", if (matched.isEmpty()) null else From.Match to "ผล AI Match ล่าสุด"), from, { from = it }) }
             if (from == From.Search) item("search") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,9 +137,10 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
             }
             item("people") {
                 EdityCard(padding = PaddingValues(horizontal = 18.dp, vertical = 4.dp)) {
-                    if (people != null) Loaded(people, skeleton = { SkeletonRows(5) }) { list ->
+                    if (people != null) Loaded(people, skeleton = { SkeletonRows(5) }) { (list) ->
                         if (list.isEmpty()) EmptyState(if (from == From.Saved) "ยังไม่ได้เก็บใครไว้" else "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น", text = if (from == From.Saved) null else "ลองเปลี่ยนคำหรือเลือกทุกหมวด", icon = if (from == From.Saved) DuoIcon.Star else DuoIcon.Search)
                         Column {
+                            HowMany(people.total, "คน", Modifier.padding(top = 10.dp, bottom = 2.dp))
                             list.forEachIndexed { i, c ->
                                 key(c.id) {
                                     if (i > 0) Hairline()
@@ -135,14 +148,9 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
                                     InviteRow(c, on, inside = c.id in there, enabled = on || picked.size < Most) { picked = if (on) picked.filter { it.id != c.id } else picked + c }
                                 }
                             }
+                            MoreRows(people)
                         }
                     }
-                }
-            }
-            item("note") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextArea(note, { note = it }, label = "ข้อความถึงครีเอเตอร์ (ไม่บังคับ)", placeholder = "เช่น ชอบคลิปรีวิวครัวของคุณมาก", help = "ส่งไปพร้อมบรีฟและค่าจ้างของแคมเปญ", minLines = 2, maxLines = 5, maxLength = 300)
-                    if (picked.any { it.demo }) Text("ครีเอเตอร์ตัวอย่างตอบรับทันที มีไว้ให้ซ้อมใช้ระบบ ไม่มีเงินจริง", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.Ink2)
                 }
             }
         }

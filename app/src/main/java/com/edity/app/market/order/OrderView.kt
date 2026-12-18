@@ -7,6 +7,7 @@ import com.edity.app.core.Hosts
 import com.edity.app.core.generated.CreatorProfile
 import com.edity.app.core.generated.Order
 import com.edity.app.core.generated.OrderDelivery
+import com.edity.app.core.generated.PageInfo
 import com.edity.app.core.upload.address
 import com.edity.app.design.TagTone
 import com.edity.app.market.WrittenBrief
@@ -31,6 +32,8 @@ data class OrderView(
     val creator: CreatorProfile? = null,
     val brief: OrderBrief? = null,
     val contact: OrderContact? = null,
+    /** the messages before the ones in [order] */
+    val messagesPage: PageInfo? = null,
 ) {
     val isBuyer get() = party == "buyer"
     val canCreator get() = party == "creator" || actingAsDemoCreator

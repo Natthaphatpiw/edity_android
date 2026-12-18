@@ -32,10 +32,11 @@ import com.edity.app.core.media.pickMedia
 import com.edity.app.core.media.videoInfo
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Paged
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.Resource
 import com.edity.app.core.state.action
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
 import com.edity.app.design.AskDialog
@@ -49,6 +50,7 @@ import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
 import com.edity.app.design.LinkButton
 import com.edity.app.design.ListRow
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.NumberText
@@ -64,6 +66,7 @@ import com.edity.app.design.Toasts
 import com.edity.app.design.Type
 import com.edity.app.design.kept
 import com.edity.app.design.loaded
+import com.edity.app.design.moreRows
 import com.edity.app.design.tabular
 import com.edity.app.employer.campaign.name
 import com.edity.app.hub.deals.message
@@ -95,8 +98,8 @@ import kotlinx.serialization.json.JsonElement
 fun VideosScreen(links: Boolean = false, orderId: String? = null) {
     val nav = LocalNav.current
     var showLinks by rememberSaveable { mutableStateOf(links) }
-    val clips = resource("clips", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
-    val reviews = resource("links", on = "reviews") { Api.get<Paged<ReviewLink>>("/v1/reviews/mine") }
+    val clips = pages("clips", key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos") }
+    val reviews = pages("links", key = ReviewLink::id, on = "reviews") { page<ReviewLink>(it, "/v1/reviews/mine") }
     val plan = resource("plan", on = "videos") { Api.get<PlanState>("/v1/hub/plan") }
     val work = retain("upload") { LongWork(it) }
     KeepScreenOn(work.busy)
@@ -129,17 +132,19 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
             }
         }
         item("storage") { StorageCard(plan) }
-        item("side") { Segmented(listOf(false to counted("คลิป", clips.data?.items?.size), true to counted("ลิงก์ตรวจงาน", reviews.data?.items?.size)), showLinks, { showLinks = it }) }
+        item("side") { Segmented(listOf(false to counted("คลิป", clips.total), true to counted("ลิงก์ตรวจงาน", reviews.total)), showLinks, { showLinks = it }) }
         if (!showLinks) loaded(clips, { TilesSkeleton(across) }) { page ->
             if (page.items.isEmpty()) item("none") {
                 EdityCard { EmptyState("ยังไม่มีคลิปในคลัง", text = "ตัดคลิปเสร็จแล้วกด “เก็บเข้าคลังวิดีโอ” หรืออัปโหลดคลิปที่มีอยู่แล้ว", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { nav.open(MakeRoute.Studio()) }) }
             }
             tiles(page.items, across, { it.id }) { v, m -> ClipTile(v, m, onLong = { more = v.id }) { nav.open(HubRoute.VideoDetail(v.id, orderId)) } }
+            moreRows(clips)
         } else loaded(reviews, { EdityCard { SkeletonRows(4) } }) { page ->
             item("links") {
                 EdityCard(padding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) {
                     if (page.items.isEmpty()) EmptyState("ยังไม่มีลิงก์ตรวจงาน", text = "เปิดคลิปในคลังแล้วกด “ส่งลิงก์ให้ลูกค้าตรวจ”", icon = DuoIcon.Link)
                     page.items.forEachIndexed { i, l -> key(l.id) { if (i > 0) Hairline(); ReviewLinkRow(l) } }
+                    MoreRows(reviews)
                 }
             }
         }
@@ -150,18 +155,18 @@ fun VideosScreen(links: Boolean = false, orderId: String? = null) {
         Hairline()
         ListRow("ไฟล์", sub = "MP4 MOV หรือ WebM", icon = DuoIcon.Folder, onClick = { from = false; files() })
     }
-    val v = kept(clips.data?.items?.firstOrNull { it.id == more })
-    BottomSheet(more != null, { more = null }, v?.title) {
+    val v = kept(clips.items.firstOrNull { it.id == more })
+    BottomSheet(more != null && v != null, { more = null }, v?.title) {
         if (v == null) return@BottomSheet
         ListRow(if (orderId == null) "ส่งลิงก์ให้ลูกค้าตรวจ" else "ส่งร่างให้ผู้จ้างตรวจ", icon = DuoIcon.ChatCheck, onClick = { more = null; nav.open(HubRoute.ReviewLinkNew(v.id, orderId = orderId)) })
         Hairline()
         ListRow("โชว์ในโปรไฟล์", icon = DuoIcon.Star, onClick = { more = null; nav.open(HubRoute.Portfolio(v.id)) })
         PillButton("ลบคลิปนี้", { more = null; deleting = v.id }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Danger)
     }
-    DeleteClip(clips.data?.items?.firstOrNull { it.id == deleting }, { deleting = null })
+    DeleteClip(clips.items.firstOrNull { it.id == deleting }, { deleting = null })
 }
 
-private fun counted(name: String, n: Int?) = if (n != null && n > 0) "$name $n" else name
+private fun counted(name: String, n: Int) = if (n > 0) "$name $n" else name
 
 /** says why not before any byte is sent */
 private suspend fun upload(f: Picked, plan: PlanState?, step: (Float) -> Unit) {

@@ -25,7 +25,6 @@ import com.edity.app.safety.blockable
 import com.edity.app.safety.chats
 import com.edity.app.safety.closed
 import com.edity.app.safety.removed
-import com.edity.app.safety.standing
 import com.edity.app.safety.stuck
 import com.edity.app.safety.stuckText
 import com.edity.app.safety.them
@@ -112,11 +111,6 @@ class SafetyTest {
     @Test fun aPostTakenDownIsNotOpen() {
         assertTrue(AppJson.decodeFromString<JobPost>("""{"id":"j1","status":"open"}""").isOpen)
         assertFalse(AppJson.decodeFromString<JobPost>("""{"id":"j1","status":"open",$gone}""").isOpen)
-    }
-
-    @Test fun aReviewTakenDownCountsInNoAverage() {
-        val all = AppJson.decodeFromString<List<OrderReview>>("""[{"id":"r1","rating":1,$gone},{"id":"r2","rating":5}]""")
-        assertEquals(listOf("r2"), all.standing.map { it.id })
     }
 
     @Test fun anOrderWhoseSourceWentCanOnlyBeCalledOff() {

@@ -19,11 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,8 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.edity.app.core.generated.Sound
 import com.edity.app.core.media.forResult
 import com.edity.app.core.media.pickFiles
+import com.edity.app.core.state.pages
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.ChipRow
@@ -55,6 +55,7 @@ import com.edity.app.design.Spinner
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
+import com.edity.app.design.moreRows
 import com.edity.app.design.press
 import com.edity.app.design.tabular
 import com.edity.app.editor.ShelfSound
@@ -62,8 +63,8 @@ import com.edity.app.editor.engine.TimeScale
 import com.edity.app.editor.room.EditorModel
 import com.edity.app.editor.room.add
 import com.edity.app.editor.room.bring
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** The shelf of sounds: the ones in the app, then the ones online, one's own files and one's own voice */
 @Composable
@@ -73,15 +74,24 @@ internal fun SoundPanel(model: EditorModel) {
     var category by rememberSaveable(kind) { mutableStateOf("") }
     val ear = remember { SoundTaste() }
     val voice = remember(model) { VoiceRecorder(model) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(kind) { ear.stop(); SoundShelf.load(kind) }
+    LaunchedEffect(kind) { ear.stop() }
     LaunchedEffect(model.playing) { if (model.playing) ear.stop() }
     DisposableEffect(Unit) { onDispose { ear.stop(); voice.stop() } }
 
-    val lines by remember(kind) { derivedStateOf { SoundLine.all(kind) } }
-    val used = SoundLine.groups.getValue(kind).filter { g -> lines.any { it.category == g.first } }
     val needle = words.trim().lowercase(Locale.ROOT)
-    val shown = lines.filter { (category.isEmpty() || it.category == category) && it.fits(needle) }
+    val online = pages("sounds", kind, key = Sound::id) { soundsPage(it, kind, category, needle) }
+    var asked by remember(kind) { mutableStateOf(category to needle) }
+    LaunchedEffect(category, needle) {
+        if (asked == category to needle) return@LaunchedEffect
+        delay(280)
+        asked = category to needle
+        online.restart()
+    }
+    val inApp = remember(kind) { SoundLine.inApp(kind) }
+    val used = SoundLine.groups.getValue(kind).filter { g -> g.first in online.data?.extra.orEmpty() || inApp.any { it.category == g.first } }
+    val own = inApp.filter { (category.isEmpty() || it.category == category) && it.fits(needle) }
+    val found = remember(online.data) { online.items.map(SoundLine::of) }
+    val shown = own + found
 
     ToolPanel("เสียง", model, scrolls = false) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -92,20 +102,22 @@ internal fun SoundPanel(model: EditorModel) {
                     Segmented(listOf("music" to "เพลงประกอบ", "sfx" to "เสียงเอฟเฟกต์"), kind, { kind = it })
                     SearchField(words, { words = it }, placeholder = if (kind == "music") "ค้นหาเพลง เช่น ชิล, piano" else "ค้นหาเสียง เช่น ป๊อป, coin")
                     if (used.size > 1) ChipRow(listOf("" to "ทั้งหมด") + used, category, { category = if (category == it) "" else it })
+                    if (online.data != null && shown.isNotEmpty()) PanelHint("${own.size + online.total} เสียง")
                 }
             }
             items(shown, key = { "${kind}-${it.sound.id}" }) { l ->
                 SoundRow(l, ear.playing == l.sound.id, onPlay = { model.pause(); ear.toggle(l.sound) }) { model.buzz(); ear.stop(); model.add(l.sound) }
             }
+            moreRows(online)
             item(key = "foot") {
-                val failed = SoundShelf.hasFailed(kind)
-                val waits = SoundShelf.of(kind) == null && !failed
+                val failed = online.error != null && !online.loading
+                val waits = online.data == null && !failed
                 Column {
-                    if (shown.isEmpty() && !waits) PanelHint("ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น")
+                    if (shown.isEmpty() && !waits && !failed) PanelHint("ไม่พบเสียงที่ตรงกับที่ค้นหา ลองคำอื่นหรือเลือกหมวดอื่น")
                     if (waits) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Spinner(size = 16.dp); PanelHint("กำลังโหลดคลังเสียงเพิ่มเติม") }
                     if (failed) {
                         PanelHint("โหลดคลังเสียงเพิ่มเติมไม่ได้ ตอนนี้แสดงเฉพาะเสียงที่มากับแอป")
-                        LinkButton("ลองอีกครั้ง", { scope.launch { SoundShelf.load(kind) } })
+                        LinkButton("ลองอีกครั้ง", { online.reload() })
                     }
                 }
             }

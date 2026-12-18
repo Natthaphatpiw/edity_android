@@ -31,11 +31,11 @@ import com.edity.app.core.generated.Order
 import com.edity.app.core.media.Picked
 import com.edity.app.core.media.pickMedia
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
+import com.edity.app.core.state.page
 import com.edity.app.core.state.retain
 import com.edity.app.core.upload.UploadFor
 import com.edity.app.core.upload.Uploads
@@ -45,7 +45,9 @@ import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EmptyState
+import com.edity.app.design.HowMany
 import com.edity.app.design.Loaded
+import com.edity.app.design.MoreRows
 import com.edity.app.design.NetImage
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
@@ -81,7 +83,7 @@ internal fun ClipSheet(desk: OrderDesk, o: Order) {
     var note by rememberSaveable { mutableStateOf("") }
     var protect by rememberSaveable { mutableStateOf(true) }
     val work = retain("clip to review") { LongWork(it) }
-    val clips = retain("clips to send") { Resource(it) { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") } }
+    val clips = retain("clips to send") { PagedList(it, CreatorVideo::id) { ask -> page<CreatorVideo>(ask, "/v1/hub/videos") } }
     LaunchedEffect(open) { if (open) clips.reload() }
     val add = pickMedia(ActivityResultContracts.PickVisualMedia.VideoOnly) { list ->
         list.firstOrNull()?.let { f ->
@@ -97,7 +99,7 @@ internal fun ClipSheet(desk: OrderDesk, o: Order) {
             }
         }
     }
-    val clip = clips.data?.items?.firstOrNull { it.id == picked }
+    val clip = clips.items.firstOrNull { it.id == picked }
 
     fun send() = clip?.let { v ->
         work.run("กำลังเตรียมคลิป") { step ->
@@ -125,7 +127,10 @@ internal fun ClipSheet(desk: OrderDesk, o: Order) {
         Loaded(clips, skeleton = { SkeletonRows(3) }) { page ->
             if (page.items.isEmpty()) EmptyState("ยังไม่มีคลิปในคลัง", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { desk.close(); nav.open(MakeRoute.Studio(orderId = o.id)) })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HowMany(page.total, "คลิป")
                 page.items.forEach { v -> ClipRow(v, v.id == picked, enabled = !work.busy) { picked = v.id } }
+                // with a clip picked the next thing is the message below, so the list waits to be asked
+                if (clip == null) MoreRows(clips) else if (clips.next != null && !work.busy) PillButton("ดูคลิปเพิ่ม", { clips.more() }, kind = ButtonKind.Line, busy = clips.adding)
                 if (!work.busy) PillButton("อัปโหลดคลิป", add, kind = ButtonKind.Line, icon = DuoIcon.Upload)
             }
         }

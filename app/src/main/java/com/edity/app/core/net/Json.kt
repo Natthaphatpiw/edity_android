@@ -38,6 +38,6 @@ private fun element(v: Any?): JsonElement = when (v) {
     else -> error("json() takes plain values; turn ${v::class.java.simpleName} into JSON with asJson()")
 }
 
-/** every list the server sends: `{ items, total }`. There are no further pages */
+/** one page of a list: [total] is how many rows there are in all, [nextCursor] leads to the next page and is null on the last one */
 @Serializable
-data class Paged<T>(val items: List<T> = emptyList(), val total: Double = 0.0)
+data class Paged<T>(val items: List<T> = emptyList(), val total: Double = 0.0, val nextCursor: String? = null)

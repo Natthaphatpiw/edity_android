@@ -19,8 +19,8 @@ import com.edity.app.core.format.baht
 import com.edity.app.core.format.count
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.StylePack
-import com.edity.app.core.net.Paged
 import com.edity.app.core.session.Session
+import com.edity.app.core.state.PagedList
 import com.edity.app.core.state.Resource
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
@@ -29,6 +29,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.IconTile
 import com.edity.app.design.ListRow
 import com.edity.app.design.NumberText
@@ -40,6 +41,7 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
+import com.edity.app.design.moreRows
 import com.edity.app.design.press
 import com.edity.app.make.TileBones
 import com.edity.app.make.cut.sellsHere
@@ -59,7 +61,7 @@ internal const val PACK_SHARE = 75
 internal fun Nav.cutWith(pack: StylePack) = open(MakeRoute.Studio(reference = true, styleId = pack.id))
 
 /** the style half of the template shelf */
-internal fun LazyListScope.stylePacks(packs: Resource<Paged<StylePack>>, mine: Resource<MyPacks>?, columns: Int) {
+internal fun LazyListScope.stylePacks(packs: PagedList<StylePack, Unit>, mine: Resource<MyPacks>?, columns: Int) {
     item(key = "about") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val nav = LocalNav.current
@@ -69,8 +71,7 @@ internal fun LazyListScope.stylePacks(packs: Resource<Paged<StylePack>>, mine: R
             }
         }
     }
-    loaded(packs, skeleton = { TileBones(columns) }) { page ->
-        val others = page.items.filter { it.authorId != Session.user?.id && (sellsHere || it.price <= 0 || it.owned == true) }
+    loaded(packs, skeleton = { TileBones(columns) }) { (others, total) ->
         if (others.isEmpty()) item(key = "none") {
             val nav = LocalNav.current
             EdityCard {
@@ -79,13 +80,15 @@ internal fun LazyListScope.stylePacks(packs: Resource<Paged<StylePack>>, mine: R
                 }
             }
         }
-        items(others.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
+        else item(key = "count") { HowMany(total, "สไตล์") }
+        items(others.chunked(columns), key = { row -> row.first().id }) { row ->
             val nav = LocalNav.current
             Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { p -> PackTile(p, Modifier.weight(1f)) { nav.open(MakeRoute.StylePack(p.id)) } }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        moreRows(packs)
     }
     if (mine != null) item(key = "mine") { Shared(mine.data ?: MyPacks()) }
 }

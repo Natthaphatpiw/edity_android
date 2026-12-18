@@ -23,6 +23,8 @@ import com.edity.app.core.generated.CreditSummary
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.session.Session
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
@@ -30,6 +32,7 @@ import com.edity.app.design.CardHead
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Hairline
 import com.edity.app.design.Loaded
+import com.edity.app.design.MoreRows
 import com.edity.app.design.NumberText
 import com.edity.app.design.Page
 import com.edity.app.design.PairRow
@@ -46,9 +49,6 @@ import com.edity.app.nav.AccountRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import kotlin.math.abs
-import kotlinx.serialization.Serializable
-
-@Serializable private class History(val entries: List<CreditEntry> = emptyList())
 
 private const val FirstEntries = 8
 
@@ -56,7 +56,7 @@ private const val FirstEntries = 8
 @Composable
 fun CreditsScreen() {
     val summary = resource("credits", on = "credits") { Api.get<CreditSummary>("/v1/credits") }
-    val history = resource("history", on = "credits") { Api.get<History>("/v1/credits/history") }
+    val history = pages("history", key = CreditEntry::id, on = "credits") { page<CreditEntry>(it, "/v1/credits/history") }
     var all by rememberSaveable { mutableStateOf(false) }
     Page("เครดิต", onRefresh = { summary.refresh(); history.refresh(); try { Session.refresh() } catch (_: ApiException) { } }) {
         loaded(summary, skeleton = { CardSkeletons(190.dp) }) { s ->
@@ -64,8 +64,11 @@ fun CreditsScreen() {
             item(key = "prices") { CreditPrices(s) }
             item(key = "history") {
                 EdityCard {
-                    CardHead("ประวัติการใช้", Modifier.padding(bottom = 4.dp))
-                    Loaded(history, skeleton = { SkeletonRows(4) }) { h -> Entries(h.entries, all) { all = true } }
+                    CardHead(if (history.total > 0) "ประวัติการใช้ ${number(history.total.toDouble())}" else "ประวัติการใช้", Modifier.padding(bottom = 4.dp))
+                    Loaded(history, skeleton = { SkeletonRows(4) }) { (rows, total) ->
+                        Entries(rows, total, all) { all = true }
+                        if (all) MoreRows(history)
+                    }
                 }
             }
         }
@@ -122,7 +125,7 @@ private fun prices(s: CreditSummary): List<Pair<String, String>> {
 }
 
 @Composable
-private fun Entries(rows: List<CreditEntry>, all: Boolean, onAll: () -> Unit) {
+private fun Entries(rows: List<CreditEntry>, total: Int, all: Boolean, onAll: () -> Unit) {
     if (rows.isEmpty()) return Text("ยังไม่มีรายการ ให้ AI ตัดคลิปแรกแล้วจะเห็นว่าใช้ไปกี่เครดิต", style = Type.Sm, color = Palette.Ink2)
     Column {
         (if (all) rows else rows.take(FirstEntries)).forEachIndexed { i, r ->
@@ -135,7 +138,7 @@ private fun Entries(rows: List<CreditEntry>, all: Boolean, onAll: () -> Unit) {
                 NumberText(r.amount, style = Type.Base.medium, color = if (r.credits > 0) Palette.Good else if (r.free) Palette.Ink2 else Palette.Ink)
             }
         }
-        if (!all && rows.size > FirstEntries) PillButton("ดูทั้งหมด ${rows.size} รายการ", onAll, Modifier.padding(top = 6.dp), kind = ButtonKind.Line)
+        if (!all && total > FirstEntries) PillButton("ดูทั้งหมด $total รายการ", onAll, Modifier.padding(top = 6.dp), kind = ButtonKind.Line)
     }
 }
 

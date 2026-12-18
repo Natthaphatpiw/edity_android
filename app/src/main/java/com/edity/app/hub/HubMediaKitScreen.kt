@@ -101,7 +101,7 @@ fun HubMediaKitScreen(brands: Boolean = false) {
     LaunchedEffect(s) { if (s?.kit != null && !dirty) { saved = s.kit.config; draft = saved } }
     val leave = askBeforeLeaving(dirty && !previewing)
     val save = action("save kit")
-    val fresh = radar.data?.inquiries.orEmpty().count { it.status == "new" }
+    val fresh = radar.data?.inquiriesNew?.toInt() ?: 0
 
     val preview = if (previewing) s?.shown(draft) else null
     if (preview != null) return KitPreview(preview) { previewing = false }

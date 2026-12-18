@@ -922,6 +922,39 @@ object UserStatuss {
 }
 
 @Serializable
+data class AIJob(
+    val id: String = "",
+    /** a stage name ("plan", "revise"…), "upload" (the hand-off of a clip), "image" or "hooks" */
+    val kind: String = "",
+    val status: String = "",
+    val runId: String? = null,
+    val step: String? = null,
+    val projectId: String? = null,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    /** the result is kept until then */
+    val expiresAt: String = "",
+    /** where the finished result is: GET this path, as often as needed, at no cost */
+    val resultPath: String? = null,
+    /** whole credits taken for it; 0 while it runs and when it failed */
+    val credits: Double = 0.0,
+    /** nothing was taken from the account (trial account, free preview) */
+    val free: Boolean = false,
+    val error: String? = null,
+    val errorStatus: Double? = null,
+)
+
+@Serializable
+data class AIJobList(
+    /** newest first */
+    val jobs: List<AIJob> = emptyList(),
+    /** days a result is kept */
+    val keepDays: Double = 0.0,
+    /** pass as `before` for the next page; missing on the last one */
+    val nextBefore: String? = null,
+)
+
+@Serializable
 data class AppCatalog(
     /** also the ETag: send it back as If-None-Match and an unchanged catalog answers 304 */
     val version: String = "",
@@ -1143,7 +1176,11 @@ data class BrandViewRadar(
     val inquiries30d: Double = 0.0,
     val recentEvents: List<BrandViewRadarRecentEvent>? = null,
     val topTargets: List<BrandViewRadarTopTarget>? = null,
+    /** what waits for an answer first; the first page of GET /v1/mediakit/hub/inquiries */
     val inquiries: List<MediaInquiry> = emptyList(),
+    val inquiriesPage: PageInfo = PageInfo(),
+    /** how many wait for an answer */
+    val inquiriesNew: Double = 0.0,
 )
 
 @Serializable
@@ -2272,8 +2309,11 @@ data class FinanceSummary(
     val byMonth: List<FinanceSummaryByMonth> = emptyList(),
     val byBrand: List<FinanceSummaryByBrand> = emptyList(),
     val taxInfo: CreatorTaxInfo = CreatorTaxInfo(),
-    /** what Edity owes or has paid this account */
+    /** what Edity owes now and what it paid in `year`, newest first; the first page of GET /v1/hub/finance/payouts?year= */
     val payouts: List<Payout> = emptyList(),
+    val payoutsPage: PageInfo = PageInfo(),
+    /** what Edity paid into the account in `year`, after tax */
+    val fromEdityThb: Double = 0.0,
 )
 
 @Serializable
@@ -2671,6 +2711,18 @@ data class Order(
 )
 
 @Serializable
+data class OrderCounts(
+    /** the next step is theirs */
+    val waiting: Double = 0.0,
+    /** running, and the next step is the other side's or Edity's */
+    val moving: Double = 0.0,
+    /** completed, cancelled or refunded, with nothing left to hand over */
+    val done: Double = 0.0,
+    val buying: Double = 0.0,
+    val selling: Double = 0.0,
+)
+
+@Serializable
 data class OrderDelivery(
     val at: String = "",
     val kind: String = "",
@@ -2721,6 +2773,16 @@ data class OrderReviewScores(
 )
 
 @Serializable
+data class OrdersPage(
+    val counts: OrderCounts = OrderCounts(),
+    val items: List<Order> = emptyList(),
+    /** null when there is nothing after this page */
+    val nextCursor: String? = null,
+    /** how many there are in all, on every page */
+    val total: Double = 0.0,
+)
+
+@Serializable
 data class OverlayClipInfo(
     /** one line a creator can read: what this clip shows (< 60 chars, no emoji) */
     val description: String = "",
@@ -2736,6 +2798,14 @@ data class OverlayClipInfo(
     val suggestedMoment: String = "",
     /** optional placement/usage instruction typed by the user on upload (highest priority!) */
     val userPrompt: String? = null,
+)
+
+@Serializable
+data class PageInfo(
+    /** null when there is nothing after this page */
+    val nextCursor: String? = null,
+    /** how many there are in all, on every page */
+    val total: Double = 0.0,
 )
 
 @Serializable

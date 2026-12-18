@@ -37,12 +37,12 @@ fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** the same count in a row of text */
+/** the same count in a row of text. [orMore] when only so many could be counted: "30+" */
 @Composable
-fun CountMark(count: Int, modifier: Modifier = Modifier) {
+fun CountMark(count: Int, modifier: Modifier = Modifier, orMore: Boolean = false) {
     if (count <= 0) return
     val side = maxOf(22.dp, with(LocalDensity.current) { 19.sp.toDp() }) // stays round in large text
     Box(modifier.background(Palette.Alert, Corner.pill).sizeIn(minWidth = side, minHeight = side).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(if (count > 99) "99+" else "$count", style = Type.Xs.semibold.tabular, color = Color.White)
+        Text(if (count > 99) "99+" else if (orMore) "$count+" else "$count", style = Type.Xs.semibold.tabular, color = Color.White)
     }
 }

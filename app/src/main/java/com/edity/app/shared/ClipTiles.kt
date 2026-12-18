@@ -40,15 +40,16 @@ import com.edity.app.core.format.clock
 import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.CreatorVideo
 import com.edity.app.core.media.frameAt
-import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
-import com.edity.app.core.state.resource
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EmptyState
+import com.edity.app.design.HowMany
 import com.edity.app.design.InkPress
 import com.edity.app.design.Loaded
+import com.edity.app.design.MoreRows
 import com.edity.app.design.NetImage
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
@@ -111,17 +112,19 @@ fun TilesSkeleton(across: Int) = Row(horizontalArrangement = Arrangement.spacedB
 @Composable
 fun ClipPicker(open: Boolean, onClose: () -> Unit, title: String, pick: (CreatorVideo) -> Unit) {
     BottomSheet(open, onClose, title) {
-        val clips = resource("clip picker", on = "videos") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
+        val clips = pages("clip picker", key = CreatorVideo::id, on = "videos") { page<CreatorVideo>(it, "/v1/hub/videos") }
         val across = tilesAcross()
         Loaded(clips, skeleton = { TilesSkeleton(across) }) { page ->
             if (page.items.isEmpty()) EmptyState("ยังไม่มีคลิปในคลัง", text = "อัปโหลดหรือตัดคลิปก่อน แล้วกลับมาเลือกที่นี่", icon = DuoIcon.Video)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                HowMany(page.total, "คลิป")
                 page.items.chunked(across).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { v -> ClipTile(v, Modifier.weight(1f)) { onClose(); pick(v) } }
                         repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+                MoreRows(clips)
             }
         }
     }

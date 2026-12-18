@@ -4,37 +4,27 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.edity.app.core.Core
 import com.edity.app.core.generated.Sound
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.ApiException
+import com.edity.app.core.state.Ask
+import com.edity.app.core.state.Rows
 import com.edity.app.editor.ShelfSound
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.util.Locale
 
-/** The online half of the shelf, asked for once while the app is open */
-internal object SoundShelf {
-    /** the server answers `{ items, total }`, like every other list */
-    @Serializable private class Answer(val items: List<Sound> = emptyList())
-    private val sounds = mutableStateMapOf<String, List<Sound>>()
-    private val failed = mutableStateMapOf<String, Boolean>()
+@Serializable
+private class SoundPage(val items: List<Sound> = emptyList(), val total: Double = 0.0, val nextCursor: String? = null, val categories: List<String> = emptyList())
 
-    fun of(kind: String): List<Sound>? = sounds[kind]
-    fun hasFailed(kind: String) = failed[kind] == true
+/** The online half of the shelf: what fits the words and the group that was picked. With it come the groups that hold anything at all */
+internal suspend fun soundsPage(ask: Ask, kind: String, category: String, words: String): Rows<Sound, List<String>> =
+    Api.get<SoundPage>("/v1/sounds", "kind" to kind, "category" to category.ifEmpty { null }, "q" to words.ifEmpty { null }, *ask.query).let { Rows(it.items, it.total.toInt(), it.nextCursor, it.categories) }
 
-    suspend fun load(kind: String) {
-        if (kind in sounds) return
-        failed -= kind
-        try { sounds[kind] = Api.get<Answer>("/v1/sounds", "kind" to kind).items } catch (_: ApiException) { failed[kind] = true }
-    }
-}
-
-/** a line of the list: the sound, its group, what is written under its name and what a search finds it by */
-internal class SoundLine(val sound: ShelfSound, val category: String, val note: String, private val hay: String) {
+/** a line of the list: the sound, its group, what is written under its name and, for the app's own, what a search finds it by */
+internal class SoundLine(val sound: ShelfSound, val category: String, val note: String, private val hay: String = "") {
     fun fits(words: String) = words.isEmpty() || words in hay
 
     companion object {
@@ -48,17 +38,15 @@ internal class SoundLine(val sound: ShelfSound, val category: String, val note: 
             "product_reveal" to "ambient-hit", "beauty" to "ding", "transition" to "whoosh", "impact" to "impact", "comedy" to "comedy", "ui" to "click",
         )
 
-        fun all(kind: String): List<SoundLine> {
-            val names = groups.getValue(kind).toMap()
-            val order = groups.getValue(kind).map { it.first }
-            val mine = (if (kind == "music") ShelfSound.music else ShelfSound.effects).map { s ->
-                SoundLine(s, own[s.category] ?: own[s.id] ?: "", s.use.replace(" · ", ", "), "${s.label} ${s.use} ${s.tags.joinToString(" ")}".lowercase(Locale.ROOT))
-            }
-            val online = SoundShelf.of(kind).orEmpty().map { s ->
-                val note = listOfNotNull(names[s.category], s.author, s.sourceName, s.licence).filter { it.isNotBlank() }.joinToString(", ")
-                SoundLine(ShelfSound.of(s), s.category, note, "${s.label} ${s.title} ${s.tags.joinToString(" ")} ${names[s.category].orEmpty()} ${s.author}".lowercase(Locale.ROOT))
-            }
-            return mine + online.sortedBy { l -> order.indexOf(l.category).let { if (it < 0) 99 else it } }
+        /** the sounds that came with the app */
+        fun inApp(kind: String): List<SoundLine> = (if (kind == "music") ShelfSound.music else ShelfSound.effects).map { s ->
+            SoundLine(s, own[s.category] ?: own[s.id] ?: "", s.use.replace(" · ", ", "), "${s.label} ${s.use} ${s.tags.joinToString(" ")}".lowercase(Locale.ROOT))
+        }
+
+        /** a sound of the server, which looked through the words itself */
+        fun of(s: Sound): SoundLine {
+            val group = groups[s.kind]?.firstOrNull { it.first == s.category }?.second
+            return SoundLine(ShelfSound.of(s), s.category, listOfNotNull(group, s.author, s.sourceName, s.licence).filter { it.isNotBlank() }.joinToString(", "))
         }
     }
 }

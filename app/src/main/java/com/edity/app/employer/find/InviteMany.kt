@@ -14,11 +14,10 @@ import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.Campaign
 import com.edity.app.core.generated.CreatorCard
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
-import com.edity.app.core.state.resource
+import com.edity.app.core.state.pages
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.ChipFlow
@@ -31,6 +30,7 @@ import com.edity.app.design.Text
 import com.edity.app.employer.PlanLimit
 import com.edity.app.employer.campaign.ended
 import com.edity.app.employer.campaign.name
+import com.edity.app.employer.campaignsPage
 import com.edity.app.hub.planner.open
 import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
@@ -48,8 +48,8 @@ private class InviteDone(val campaign: String, val invited: Int, val missed: Int
 @Composable
 internal fun InviteMany(open: Boolean, onClose: () -> Unit, creators: List<CreatorCard>) {
     val nav = LocalNav.current
-    val list = if (open) resource("my campaigns", on = "campaigns") { Api.get<Paged<Campaign>>("/v1/employer/campaigns") } else null
-    val campaigns = list?.data?.items?.filter { !it.ended }
+    val list = if (open) pages("my campaigns", key = Campaign::id, on = "campaigns") { campaignsPage(it, open = true) } else null
+    val campaigns = list?.data?.items
     var target by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable(creators.map { it.id }) { mutableStateOf(creators.map { it.id }) }
     var done by remember { mutableStateOf<InviteDone?>(null) }
@@ -83,7 +83,7 @@ internal fun InviteMany(open: Boolean, onClose: () -> Unit, creators: List<Creat
                 if (campaigns.isNullOrEmpty()) Text("สร้างแคมเปญก่อน แล้วชวนคนในรายชื่อนี้ได้เลย รายชื่อยังอยู่ตอนกลับมา", color = Palette.Ink2)
                 else Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     Labelled("คนที่จะชวน") { ChipFlow(creators.map { it.id to it.name }, { it in picked }, { picked = if (it in picked) picked - it else picked + it }) }
-                    PickField("แคมเปญ", campaigns.map { it.id to it.title }, to, { target = it })
+                    PickField("แคมเปญ", campaigns.map { it.id to it.title }, to, { target = it }, more = list)
                 }
             }
         }

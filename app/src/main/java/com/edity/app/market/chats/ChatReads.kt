@@ -11,6 +11,8 @@ import java.time.Instant
 
 /** Until when each conversation was read on this phone. The server keeps no such mark, so what came before the app was first opened counts as read */
 object ChatReads {
+    /** a list of orders carries only this many of the newest messages of each */
+    const val InList = 30
     private var from by Store.text("chat.from", "")
     private var kept by Store.json<Map<String, String>>("chat.reads")
     private val seen = mutableStateMapOf<String, String>()

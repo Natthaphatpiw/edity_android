@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,10 +28,12 @@ import com.edity.app.core.generated.OrderStatuss
 import com.edity.app.core.generated.ReviewLink
 import com.edity.app.core.media.shareText
 import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
+import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
 import com.edity.app.design.ButtonKind
@@ -62,6 +65,9 @@ import com.edity.app.hub.video.LinkGateFields
 import com.edity.app.hub.video.roomAddress
 import com.edity.app.market.LongWork
 import com.edity.app.market.WorkProgress
+import com.edity.app.market.order.OneVideo
+import com.edity.app.market.order.OrderView
+import com.edity.app.market.order.ordersPage
 import com.edity.app.market.order.reviewCopy
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
@@ -87,12 +93,18 @@ private data class MadeLink(val review: ReviewLink)
 @Composable
 fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
     val nav = LocalNav.current
-    val clips = resource("clips") { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") }
-    val reviews = resource("links", on = "reviews") { Api.get<Paged<ReviewLink>>("/v1/reviews/mine") }
-    val orders = resource("orders", on = "orders") { Api.get<Paged<Order>>("/v1/market/orders") }
+    // a clip that is gone is an answer too: the list stays empty
+    val clip = resource("clip", route.videoId) {
+        try { listOf(Api.get<OneVideo>("/v1/hub/videos/${route.videoId}").video) } catch (e: ApiException) { if (e.status == 404) emptyList() else throw e }
+    }
+    // the links that can take another round
+    val links = pages("links", key = ReviewLink::id, on = "reviews") { page<ReviewLink>(it, "/v1/reviews/mine", "open" to 1) }
+    // the job this was opened for, or the jobs of this account at the step where a draft is expected
+    val asked = route.orderId?.let { id -> resource("order", id, on = "orders") { Api.get<OrderView>("/v1/market/orders/$id", "messages" to 1) } }
+    val jobs = if (asked != null) null else pages("orders", key = Order::id, on = "orders") { ordersPage(it, "side" to "creator", "state" to "drafting") }
     val work = retain("make link") { LongWork(it) }
     KeepScreenOn(work.busy)
-    val v = clips.data?.items?.firstOrNull { it.id == route.videoId }
+    val v = clip.data?.firstOrNull()
     var order by rememberSaveable { mutableStateOf(route.orderId.orEmpty()) }
     var replace by rememberSaveable { mutableStateOf(route.replace.orEmpty()) }
     var title by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,24 +114,23 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
     var made by rememberSaveable(stateSaver = jsonSaver<ReviewLink?>()) { mutableStateOf(null) }
     val leave = askBeforeLeaving(work.busy, "งานนี้ยังไม่เสร็จ", "หยุดและปิด", "ทำต่อ")
 
-    // only jobs this account works on, at the step where a draft is expected
-    val jobs = orders.data?.items.orEmpty().filter { it.buyerId != Session.user?.id && it.status in setOf(OrderStatuss.IN_PROGRESS, OrderStatuss.REVISION_REQUESTED) }
-    val open = reviews.data?.items.orEmpty().filter { it.orderId == null && !it.released }
-
-    val selected = jobs.firstOrNull { it.id == order }
+    val selected = if (asked == null) jobs?.items?.firstOrNull { it.id == order }
+    else asked.data?.order?.takeIf { it.id == order && it.buyerId != Session.user?.id && it.status in setOf(OrderStatuss.IN_PROGRESS, OrderStatuss.REVISION_REQUESTED) }
+    // the link this was opened to renew can be further down the list
+    LaunchedEffect(links.data, replace) { if (replace.isNotEmpty() && links.items.none { it.id == replace }) links.more() }
     val canSend = order.isEmpty() || selected != null
-    fun make(clip: CreatorVideo) {
+    fun make(v: CreatorVideo) {
         if (!canSend || (route.orderId != null && order != route.orderId)) return
         if (order.isEmpty() && replace.isEmpty()) {
             gate = gate.copy(asked = true)
             if (!gate.ok(false)) return
         }
         work.run("กำลังเตรียมคลิป") { step ->
-            val copy = if (protect) reviewCopy(clip, work::say, step) else null
+            val copy = if (protect) reviewCopy(v, work::say, step) else null
             work.say("กำลังสร้างลิงก์")
-            val base = json("videoId" to clip.id, "previewUrl" to copy, "unprotected" to if (protect) null else true, "note" to note.trim().ifEmpty { null })
+            val base = json("videoId" to v.id, "previewUrl" to copy, "unprotected" to if (protect) null else true, "note" to note.trim().ifEmpty { null })
             made = if (replace.isNotEmpty()) Api.post<MadeLink>("/v1/reviews/$replace/version", base, timeout = 60).review
-            else Api.post<MadeLink>("/v1/reviews", JsonObject(base + json("title" to title?.trim()?.ifEmpty { null }.let { it ?: clip.title }) + if (order.isEmpty()) gate.fields else json("orderId" to order)), timeout = 60).review
+            else Api.post<MadeLink>("/v1/reviews", JsonObject(base + json("title" to title?.trim()?.ifEmpty { null }.let { it ?: v.title }) + if (order.isEmpty()) gate.fields else json("orderId" to order)), timeout = 60).review
             Changes.tell("reviews", "orders")
         }
     }
@@ -135,7 +146,7 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
             }
         }),
     ) {
-        Loaded(clips, skeleton = { EdityCard { SkeletonRows(3) } }) {
+        Loaded(clip, skeleton = { EdityCard { SkeletonRows(3) } }) {
             if (v == null) return@Loaded EdityCard { EmptyState("ไม่พบคลิปนี้แล้ว", text = "อาจถูกลบออกจากคลังไปแล้ว", icon = DuoIcon.Video) }
             Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
                 EdityCard {
@@ -143,17 +154,17 @@ fun ReviewLinkNewScreen(route: HubRoute.ReviewLinkNew) {
                         ClipCover(v, Modifier.size(54.dp, 96.dp), Corner.tile)
                         Column(Modifier.weight(1f)) { Text(v.title, style = Type.Base.medium); Facts(v.variantLabel, clock(v.duration)) }
                     }
-                    if (route.orderId != null) {
+                    if (asked != null) {
                         val text = when {
                             selected != null -> "ส่งให้งาน ${selected.title} (${selected.buyerName})"
-                            orders.data != null -> "งานนี้ยังส่งร่างไม่ได้ หรือคุณไม่มีสิทธิ์ส่งร่างให้งานนี้"
-                            orders.error != null -> "ตรวจสอบออเดอร์ไม่ได้ กรุณากลับไปแล้วลองอีกครั้ง"
+                            asked.data != null || asked.error?.status in setOf(403, 404) -> "งานนี้ยังส่งร่างไม่ได้ หรือคุณไม่มีสิทธิ์ส่งร่างให้งานนี้"
+                            asked.error != null -> "ตรวจสอบออเดอร์ไม่ได้ กรุณากลับไปแล้วลองอีกครั้ง"
                             else -> "กำลังตรวจสอบออเดอร์"
                         }
                         Text(text, modifier = Modifier.padding(top = 16.dp), style = Type.Base)
-                    } else if (jobs.isNotEmpty()) PickField("ส่งให้งานไหน", listOf("" to "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง") + jobs.map { it.id to "${it.title} (${it.buyerName})" }, order, { order = it; replace = "" }, Modifier.padding(top = 18.dp), enabled = !work.busy)
+                    } else if (jobs != null && jobs.items.isNotEmpty()) PickField("ส่งให้งานไหน", listOf("" to "ไม่ผูกกับออเดอร์ ส่งลิงก์เอง") + jobs.items.map { it.id to "${it.title} (${it.buyerName})" }, order, { order = it; replace = "" }, Modifier.padding(top = 18.dp), enabled = !work.busy, more = jobs)
                     if (order.isNotEmpty()) TextArea(note, { note = it }, Modifier.padding(top = 18.dp), label = "ข้อความถึงผู้จ้าง", placeholder = "เช่น แก้ราคาและซับตามที่ขอแล้ว", enabled = !work.busy, minLines = 3, maxLines = 8, maxLength = 1000)
-                    else if (open.isNotEmpty()) PickField("ลิงก์", listOf("" to "สร้างลิงก์ใหม่") + open.map { it.id to "อัปเดตลิงก์เดิม: ${it.title} (รอบที่ ${it.round.toInt() + 1})" }, replace, { replace = it }, Modifier.padding(top = 18.dp), enabled = !work.busy)
+                    else if (links.items.isNotEmpty()) PickField("ลิงก์", listOf("" to "สร้างลิงก์ใหม่") + links.items.map { it.id to "อัปเดตลิงก์เดิม: ${it.title} (รอบที่ ${it.round.toInt() + 1})" }, replace, { replace = it }, Modifier.padding(top = 18.dp), enabled = !work.busy, more = links)
                 }
                 if (order.isEmpty() && replace.isEmpty()) EdityCard {
                     EdityTextField(title ?: v.title, { title = it }, Modifier.padding(bottom = 18.dp), label = "ชื่อที่ลูกค้าเห็น", enabled = !work.busy, maxLength = 120)

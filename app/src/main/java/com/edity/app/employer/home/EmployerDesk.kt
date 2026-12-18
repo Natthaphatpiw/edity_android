@@ -15,12 +15,14 @@ import com.edity.app.core.generated.Campaign
 import com.edity.app.core.generated.EmployerOverview
 import com.edity.app.core.generated.EmployerProfile
 import com.edity.app.core.generated.Order
+import com.edity.app.core.generated.OrderCounts
 import com.edity.app.core.generated.OrderStatuss
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.await
+import com.edity.app.core.state.Ask
 import com.edity.app.core.state.Changes
+import com.edity.app.core.state.Rows
 import com.edity.app.core.state.resource
 import com.edity.app.core.upload.text
 import com.edity.app.design.CardHead
@@ -36,6 +38,7 @@ import com.edity.app.design.loaded
 import com.edity.app.employer.campaign.CampaignRow
 import com.edity.app.employer.campaign.ended
 import com.edity.app.employer.campaign.name
+import com.edity.app.employer.campaignsPage
 import com.edity.app.employer.find.BriefBox
 import com.edity.app.employer.ordersIBuy
 import com.edity.app.hub.me.waiting
@@ -49,14 +52,14 @@ import com.edity.app.nav.Route
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** What the first screen reads. A part that could not be read leaves the others standing. [orders] null: the list did not load, the overview's count still says that work is waiting */
-internal class DeskFacts(val overview: EmployerOverview, val campaigns: List<Campaign>, val orders: List<Order>?)
+/** What the first screen reads. A part that could not be read leaves the others standing. [orders] are the first that wait for the employer; null: they did not load, the overview's count still says that work is waiting */
+internal class DeskFacts(val overview: EmployerOverview, val campaigns: Rows<Campaign, Int>, val orders: Rows<Order, OrderCounts>?)
 
 private suspend fun loadDesk(): DeskFacts = coroutineScope {
-    val campaigns = async { try { Api.get<Paged<Campaign>>("/v1/employer/campaigns").items } catch (_: ApiException) { emptyList() } }
-    val orders = async { try { ordersIBuy() } catch (_: ApiException) { null } }
+    val campaigns = async { try { campaignsPage(Ask(), open = true) } catch (_: ApiException) { Rows(emptyList(), 0, null, 0) } }
+    val orders = async { try { ordersIBuy(Ask(limit = Shown), "waiting") } catch (_: ApiException) { null } }
     val overview = Api.get<EmployerOverview>("/v1/employer/overview")
-    DeskFacts(overview, campaigns.await().filter { !it.ended }, orders.await())
+    DeskFacts(overview, campaigns.await(), orders.await())
 }
 
 private class DeskLine(val id: String, val icon: DuoIcon, val title: String, val text: String, val to: Route, val count: Int = 0)
@@ -66,15 +69,14 @@ private const val Shown = 4
 /** what the work is waiting on the employer for, most pressing first */
 private fun DeskFacts.waiting(): List<DeskLine> = buildList {
     if (orders != null) {
-        val mine = orders.filter { it.employerNext.mine }
-        mine.take(Shown).forEach { o ->
+        orders.items.forEach { o ->
             val icon = when (o.status) { OrderStatuss.AWAITING_PAYMENT -> DuoIcon.Wallet; OrderStatuss.DRAFT_SUBMITTED -> DuoIcon.Play; OrderStatuss.POSTED -> DuoIcon.Screen; else -> DuoIcon.Box }
             add(DeskLine(o.id, icon, "${o.title} กับ ${o.creatorName}", o.employerNext.text, MarketRoute.OrderRoom(o.id)))
         }
-        if (mine.size > Shown) add(DeskLine("more", DuoIcon.Receipt, "ออเดอร์อื่นที่รอคุณ", "รอชำระ ตรวจร่าง หรือยืนยันโพสต์", EmployerRoute.EmployerOrders, mine.size - Shown))
+        if (orders.total > orders.items.size) add(DeskLine("more", DuoIcon.Receipt, "ออเดอร์อื่นที่รอคุณ", "รอชำระ ตรวจร่าง หรือยืนยันโพสต์", EmployerRoute.EmployerOrders, orders.total - orders.items.size))
     } else if (overview.ordersToDo > 0) add(DeskLine("orders", DuoIcon.Receipt, "ออเดอร์รอคุณ", "รอชำระ ตรวจร่าง หรือยืนยันโพสต์ งานจะเดินต่อเมื่อคุณตอบ", EmployerRoute.EmployerOrders, overview.ordersToDo.toInt()))
     if (overview.proposalsNew > 0) add(DeskLine("offers", DuoIcon.Chat, "ข้อเสนอใหม่", "ครีเอเตอร์บอกราคาและวันส่งงานมาแล้ว เลือกคนที่ชอบได้เลย", EmployerRoute.MyJobs, overview.proposalsNew.toInt()))
-    campaigns.filter { (it.memberCount ?: 0.0) > 0 && (it.hiredCount ?: 0.0) == 0.0 }.forEach {
+    campaigns.items.filter { (it.memberCount ?: 0.0) > 0 && (it.hiredCount ?: 0.0) == 0.0 }.forEach {
         add(DeskLine(it.id, DuoIcon.Users, "“${it.title}” ยังไม่ได้จ้างใคร", "มีครีเอเตอร์ในรายชื่อ ${(it.memberCount ?: 0.0).toInt()} คน เปิดดูว่าใครพร้อมรับงานแล้ว", EmployerRoute.Campaign(it.id)))
     }
 }
@@ -88,7 +90,7 @@ internal fun EmployerDesk(employer: EmployerProfile) {
     var seen by rememberSaveable { mutableIntStateOf(changes) }
     LaunchedEffect(changes) { if (changes != seen) { seen = changes; desk.reload() } }
     val lines = desk.data?.waiting().orEmpty()
-    val running = desk.data?.campaigns.orEmpty()
+    val running = desk.data?.campaigns?.items.orEmpty()
 
     Page(
         employer.name.ifEmpty { "สำหรับนายจ้าง" }, onRefresh = { desk.refresh() },
@@ -97,7 +99,7 @@ internal fun EmployerDesk(employer: EmployerProfile) {
         loaded(desk, { EdityCard { SkeletonRows(3) } }) {
             if (lines.isNotEmpty()) item("todo") {
                 EdityCard {
-                    CardHead("รอคุณอยู่", action = if (it.orders.isNullOrEmpty()) null else ({ MoreLink({ nav.open(EmployerRoute.EmployerOrders) }, "ออเดอร์ทั้งหมด") }))
+                    CardHead("รอคุณอยู่", action = if ((it.orders?.extra?.buying ?: 0.0) == 0.0) null else ({ MoreLink({ nav.open(EmployerRoute.EmployerOrders) }, "ออเดอร์ทั้งหมด") }))
                     lines.forEachIndexed { i, l -> key(l.id) { if (i > 0) Hairline(); ListRow(l.title, sub = l.text, icon = l.icon, badge = l.count, onClick = { nav.open(l.to) }) } }
                 }
             }
@@ -130,7 +132,7 @@ internal fun EmployerDesk(employer: EmployerProfile) {
                 CardHead("ดูแลงาน")
                 Manage("ออเดอร์", o?.ordersActive, "รายการที่กำลังเดินอยู่", EmployerRoute.EmployerOrders)
                 Manage("ประกาศงาน", o?.jobsOpen, "ประกาศที่เปิดรับข้อเสนอ", EmployerRoute.MyJobs)
-                Manage("แคมเปญ", running.size.toDouble(), "แคมเปญที่เปิดอยู่", EmployerRoute.Campaigns)
+                Manage("แคมเปญ", desk.data?.campaigns?.total?.toDouble(), "แคมเปญที่เปิดอยู่", EmployerRoute.Campaigns)
                 Manage("ครีเอเตอร์ที่เก็บไว้", o?.saved, "คน", EmployerRoute.Saved)
                 Manage("แพ็กเกจ", null, "", EmployerRoute.EmployerPlan)
                 ListRow("ข้อมูลนายจ้าง", onClick = { nav.open(EmployerRoute.EmployerProfile) })

@@ -2,10 +2,12 @@ package com.edity.app.make.templates
 
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.ClipTemplate
-import com.edity.app.core.net.Api
+import com.edity.app.core.state.Ask
+import com.edity.app.core.state.PageSize
+import com.edity.app.core.state.Rows
+import com.edity.app.core.state.page
 import com.edity.app.make.cut.at
 import com.edity.app.make.cut.flag
-import com.edity.app.make.cut.list
 import com.edity.app.make.cut.read
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.home.SameTake
@@ -22,13 +24,14 @@ internal class ShelfTemplate(val template: ClipTemplate, val owned: Boolean, val
 
 internal fun JsonElement?.shelfTemplate(): ShelfTemplate? = read<ClipTemplate>()?.let { ShelfTemplate(it, at("owned").flag == true, at("saved").flag == true) }
 
-/** the whole list; every template carries all its slots, so it is read off the main thread */
-internal suspend fun templateShelf(sort: String, category: String?, words: String): List<ShelfTemplate> {
-    val all = Api.get<JsonElement>("/v1/templates", "sort" to sort, "category" to category, "q" to words.ifEmpty { null })
+/** one page of the shelf; every template carries all its slots, so it is read off the main thread */
+internal suspend fun templateShelf(ask: Ask, sort: String, category: String?, words: String): Rows<ShelfTemplate, Unit> {
+    // without sales, what would have to be bought is not shown
+    val all = page<JsonElement>(ask, "/v1/templates", "sort" to sort, "category" to category, "q" to words.ifEmpty { null }, "usable" to if (sellsHere) null else 1)
     return withContext(Dispatchers.Default) {
-        // without sales, what would have to be bought is not shown
-        val open = all.at("items").list.mapNotNull { it.shelfTemplate() }.filter { sellsHere || !it.locked }
-        if (sort == "recommended") mixed(open) else open
+        val open = all.items.mapNotNull { it.shelfTemplate() }
+        // page by page, so that a template keeps its place when several pages are read again in one go
+        Rows(if (sort == "recommended") open.chunked(PageSize).flatMap(::mixed) else open, all.total, all.next, Unit)
     }
 }
 
