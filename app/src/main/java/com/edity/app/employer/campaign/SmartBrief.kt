@@ -63,7 +63,7 @@ internal fun SmartBrief(open: Boolean, onClose: () -> Unit, d: CampaignDraft, fi
                     "productName" to name, "goal" to d.goal, "category" to d.category, "targetAudience" to ask.audience.trim(), "keyPoints" to CampaignDraft.linesOf(ask.points).joinToString(", "),
                     "evergreen" to d.evergreen, "threeHooks" to d.threeHooks, "sparkAdsDays" to d.sparkAdsDays, "editableHandoff" to d.editableHandoff,
                 ),
-                timeout = 90_000,
+                timeout = 90,
             ).draft
             Session.refreshCredits()
         }

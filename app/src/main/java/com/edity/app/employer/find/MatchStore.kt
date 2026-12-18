@@ -20,7 +20,7 @@ object MatchStore {
     /** of the account that is signed in now */
     val last get() = kept?.takeIf { it.uid == Session.user?.id }
 
-    suspend fun find(r: MatchRequest) = keep(Kept(Session.user?.id.orEmpty(), r, Api.post("/v1/employer/match", r.asJson(), timeout = 90_000)))
+    suspend fun find(r: MatchRequest) = keep(Kept(Session.user?.id.orEmpty(), r, Api.post("/v1/employer/match", r.asJson(), timeout = 90)))
 
     fun clear() = keep(null)
 

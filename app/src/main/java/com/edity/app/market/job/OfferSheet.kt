@@ -110,7 +110,7 @@ internal class OfferDraft(private val jobId: String, start: OfferWords) {
     suspend fun coach() {
         val own = words.message.trim()
         // what is already typed tells the AI the angle the creator wants
-        val a = Api.post<Advice>("/v1/ai-tools/proposal-coach", json("jobId" to jobId, "angle" to own.take(400)), timeout = 90_000)
+        val a = Api.post<Advice>("/v1/ai-tools/proposal-coach", json("jobId" to jobId, "angle" to own.take(400)), timeout = 90)
         if (a.message.isBlank()) throw ApiException(502, "AI ยังร่างให้ไม่ได้ ลองอีกครั้ง")
         before = words.message.takeIf { own.isNotEmpty() }
         words = words.copy(message = a.message.take(2000))

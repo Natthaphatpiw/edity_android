@@ -52,7 +52,8 @@ fun WorkScreen(route: MarketRoute.Work) {
                 searching = !searching
                 if (!searching) { jobs.q = ""; hire.q = "" }
             }, glyph = if (searching) Glyph.Close else null, icon = if (searching) null else DuoIcon.Search)
-            RoundIconButton("ลงประกาศงาน", { nav.open(MarketRoute.JobNew()) }, glyph = Glyph.Plus, ink = true)
+            // the feed of jobs has its own line to write in
+            if (hiring) RoundIconButton("ลงประกาศงาน", { nav.open(MarketRoute.JobNew()) }, glyph = Glyph.Plus, ink = true)
         },
     ) {
         item(key = "side") { Segmented(listOf(false to "รับงาน", true to "จ้างงาน"), hiring, { hiring = it }) }

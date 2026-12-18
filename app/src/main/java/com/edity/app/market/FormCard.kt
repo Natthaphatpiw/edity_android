@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.media.openLink
 import com.edity.app.design.CardHead
@@ -51,13 +52,19 @@ internal fun FormCard(title: String, modifier: Modifier = Modifier, sub: String?
 @Composable
 internal fun Folded(title: String, modifier: Modifier = Modifier, sub: String? = null, open: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var shown by rememberSaveable { mutableStateOf(open) }
+    Folded(title, shown, { shown = it }, modifier, sub, content = content)
+}
+
+/** the same where the page opens it too, to show what is wrong inside */
+@Composable
+internal fun Folded(title: String, shown: Boolean, onShown: (Boolean) -> Unit, modifier: Modifier = Modifier, sub: String? = null, style: TextStyle = Type.Base.medium, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier) {
         Row(
-            Modifier.fillMaxWidth().pressRow { shown = !shown }.semantics { stateDescription = if (shown) "เปิดอยู่" else "ปิดอยู่" }.heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().pressRow { onShown(!shown) }.semantics { stateDescription = if (shown) "เปิดอยู่" else "ปิดอยู่" }.heightIn(min = 48.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                Text(title, style = Type.Base.medium)
+                Text(title, style = style)
                 if (sub != null) Text(sub, style = Type.Sm, color = Palette.Ink2)
             }
             Icon(if (shown) Glyph.Up else Glyph.Down, size = 18.dp, tint = Palette.Ink2)

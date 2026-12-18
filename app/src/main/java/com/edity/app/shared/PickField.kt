@@ -1,6 +1,7 @@
 package com.edity.app.shared
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,17 +67,23 @@ fun <K> PickSheet(open: Boolean, onClose: () -> Unit, title: String, options: Li
     BottomSheet(open, onClose, title, help) {
         options.forEachIndexed { i, (key, name) ->
             if (i > 0) Hairline()
-            Row(
-                Modifier.fillMaxWidth().pressRow(role = Role.RadioButton) { onClose(); onPick(key) }.semantics { selected = key == value }.heightIn(min = 54.dp).padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(name, Modifier.weight(1f), style = if (key == value) Type.Base.medium else Type.Base)
-                if (key == value) Tick()
-            }
+            PickRow(name, key == value, { onClose(); onPick(key) })
         }
         if (more != null) MoreRows(more)
     }
+}
+
+/** one choice of several as a row, in a sheet or inside a card: the picked one has the tick */
+@Composable
+fun PickRow(name: String, picked: Boolean, onPick: () -> Unit, sub: String? = null) = Row(
+    Modifier.fillMaxWidth().pressRow(role = Role.RadioButton, onClick = onPick).semantics { selected = picked }.heightIn(min = 54.dp).padding(vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(name, style = if (picked) Type.Base.medium else Type.Base)
+        if (sub != null) Text(sub, style = Type.Sm, color = Palette.Ink2)
+    }
+    if (picked) Tick()
 }
 
 /** a small pill that changes one thing in place: the step of a clip, whether the money is in */

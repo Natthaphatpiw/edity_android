@@ -1,7 +1,6 @@
 package com.edity.app.shared
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,9 +16,9 @@ import com.edity.app.design.EdityTextField
 fun NumberField(label: String?, value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier, suffix: String? = null, placeholder: String = "0", help: String? = null, error: String? = null, max: Double = 100_000_000.0, enabled: Boolean = true, ime: ImeAction = ImeAction.Next, check: Check? = null, asked: Boolean = false) {
     var typed by rememberSaveable { mutableStateOf(if (value == 0.0) "" else value.whole) }
     // the form may change the value by itself: a template, an answer of the AI
-    LaunchedEffect(value) { if ((typed.toDoubleOrNull() ?: 0.0) != value) typed = if (value == 0.0) "" else value.whole }
+    val shown = if ((typed.toDoubleOrNull() ?: 0.0) == value) typed else if (value == 0.0) "" else value.whole
     EdityTextField(
-        typed,
+        shown,
         {
             val digits = it.filter(Char::isDigit).trimStart('0').take(9)
             val n = digits.toDoubleOrNull() ?: 0.0

@@ -1,10 +1,14 @@
 package com.edity.app.market.work
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -23,6 +28,7 @@ import com.edity.app.core.format.count
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
+import com.edity.app.core.session.Session
 import com.edity.app.core.state.PagedList
 import com.edity.app.core.state.page
 import com.edity.app.design.Avatar
@@ -37,10 +43,12 @@ import com.edity.app.design.Hairline
 import com.edity.app.design.HowMany
 import com.edity.app.design.ListRow
 import com.edity.app.design.LocalSide
+import com.edity.app.design.Palette
 import com.edity.app.design.Skeleton
 import com.edity.app.design.Space
 import com.edity.app.design.Tag
 import com.edity.app.design.TagTone
+import com.edity.app.design.Text
 import com.edity.app.design.bleed
 import com.edity.app.design.loaded
 import com.edity.app.design.moreRows
@@ -76,6 +84,7 @@ internal data class MyJobPosts(val posted: List<JobPost> = emptyList(), val offe
 internal data class MyOffer(val id: String = "", val price: Double = 0.0, val days: Double = 0.0, val status: String = "", val job: JobPost = JobPost())
 
 internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav: Nav, onAnswer: (JobPost) -> Unit, onOffers: () -> Unit) {
+    item(key = "ask") { AskForCreators { nav.open(MarketRoute.JobNew()) } }
     item(key = "job-filters") {
         val state = rememberLazyListState()
         LazyRow(Modifier.bleed(), state, PaddingValues(start = LocalSide.current, end = LocalSide.current, top = 2.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -104,6 +113,15 @@ internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav:
             JobPostCard(job, { nav.open(MarketRoute.JobDetail(job.id)) }, { onAnswer(job) })
         }
         moreRows(board.list)
+    }
+}
+
+/** where a post starts, in the place people look for it: a line to write in */
+@Composable
+private fun AskForCreators(onClick: () -> Unit) = EdityCard(padding = PaddingValues(12.dp), onClick = onClick, label = "ลงประกาศงาน") {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Session.user?.let { Avatar(it.name, it.image, size = 40.dp) }
+        Text("กำลังหาครีเอเตอร์แบบไหน", Modifier.weight(1f).background(Palette.N100, Corner.pill).heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp), color = Palette.Ink2)
     }
 }
 
