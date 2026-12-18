@@ -12,6 +12,7 @@ import com.edity.app.core.net.AppJson
 import com.edity.app.core.session.Invite
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.ScreenStore
+import com.edity.app.design.Undo
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -160,6 +161,12 @@ class Nav(saved: String? = null) {
     fun leaveStart() {
         state = state.copy(stacks = state.stacks.mapValues { (_, stack) -> stack.filter { it.route !is StartRoute } })
     }
+
+    /**
+     * Something was just taken away on the screen in front: offers it back for a moment, and sends [forGood] when the
+     * time is up or the person goes elsewhere. After closing a screen call this last: `nav.back(); nav.offerUndo(…)`.
+     */
+    fun offerUndo(said: String, back: () -> Unit, forGood: suspend () -> Unit) = Undo.offer(said, top.id, back, forGood)
 
     /** the button "ออกจากระบบ" */
     fun signOut() {

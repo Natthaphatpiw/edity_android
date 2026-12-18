@@ -16,10 +16,13 @@ import kotlinx.coroutines.coroutineScope
 object Waiting {
     var counts by mutableStateOf(WaitingCounts())
         private set
+    /** asked for, and answered. Until then the counts below are null, so that the first answer does not look like news */
+    private var known by mutableStateOf(false)
     /** orders where it is this person's turn, as a creator or as an employer: the chat tab */
-    val orders get() = (counts.hub + counts.employerOrders).toInt()
+    val orders get() = (counts.hub + counts.employerOrders).toInt().takeIf { known }
+    val invites get() = counts.invites.toInt().takeIf { known }
     /** everything: the bell */
-    val total get() = (counts.hub + counts.employer + counts.invites + counts.inquiries).toInt()
+    val total get() = (counts.hub + counts.employer + counts.invites + counts.inquiries).toInt().takeIf { known }
     private var askedAt = 0L
     /** a server from before /v1/me/waiting: the two overviews say the same */
     private var old = false
@@ -31,16 +34,17 @@ object Waiting {
         askedAt = t
         try {
             val current = if (old) fromOverviews() else Api.get<WaitingCounts>("/v1/me/waiting")
-            if (token == Session.apiToken) counts = current
+            if (token == Session.apiToken) { counts = current; known = true }
         } catch (e: ApiException) {
             if (token != Session.apiToken) return
             if (e.status != 404) { askedAt = 0; return }
             old = true
-            runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) counts = it }
+            runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) { counts = it; known = true } }
         }
     }
 
     internal fun clear() {
+        known = false
         counts = WaitingCounts()
         askedAt = 0
     }

@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
  *
  * [bottom] stays in place under the scrolling [content]: the sheet's one ink button.
  * [scroll] false when the content is a list that scrolls by itself.
+ * [onRefresh] for a sheet of things from the server: pulling its content down loads again, and it closes by its upper edge.
  */
 @NonSkippableComposable
 @Composable
@@ -74,9 +75,10 @@ fun BottomSheet(
     help: String? = null,
     scroll: Boolean = true,
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    InOverlay(open) { gone -> SheetBody(open, onClose, gone, title, help, scroll, bottom, content) }
+    InOverlay(open) { gone -> SheetBody(open, onClose, gone, title, help, scroll, bottom, onRefresh, content) }
 }
 
 @Composable
@@ -88,6 +90,7 @@ private fun SheetBody(
     help: String?,
     scroll: Boolean,
     bottom: (@Composable ColumnScope.() -> Unit)?,
+    onRefresh: (suspend () -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val close by rememberUpdatedState(onClose)
@@ -176,10 +179,13 @@ private fun SheetBody(
                     }
                     RoundIconButton("ปิด", { close() }, glyph = Glyph.Close, size = 44.dp)
                 }
-                Column(
-                    Modifier.weight(1f, fill = false).then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = Space.text).padding(top = 6.dp, bottom = if (bottom == null) 20.dp else 8.dp),
-                    content = content,
-                )
+                val inside = rememberScrollState()
+                RefreshBox(onRefresh, { inside.value == 0 }, 0.dp, Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                    Column(
+                        (if (scroll) Modifier.verticalScroll(inside) else Modifier).padding(horizontal = Space.text).padding(top = 6.dp, bottom = if (bottom == null) 20.dp else 8.dp),
+                        content = content,
+                    )
+                }
                 if (bottom != null) Column(Modifier.fillMaxWidth().padding(horizontal = Space.text).padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
             }
         }

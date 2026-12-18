@@ -14,7 +14,7 @@ import com.edity.app.design.EdityTextField
 
 /** A whole number. Zero shows as an empty field, so nobody has to delete it first */
 @Composable
-fun NumberField(label: String?, value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier, suffix: String? = null, placeholder: String = "0", help: String? = null, error: String? = null, max: Double = 100_000_000.0, enabled: Boolean = true, ime: ImeAction = ImeAction.Next) {
+fun NumberField(label: String?, value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier, suffix: String? = null, placeholder: String = "0", help: String? = null, error: String? = null, max: Double = 100_000_000.0, enabled: Boolean = true, ime: ImeAction = ImeAction.Next, check: Check? = null, asked: Boolean = false) {
     var typed by rememberSaveable { mutableStateOf(if (value == 0.0) "" else value.whole) }
     // the form may change the value by itself: a template, an answer of the AI
     LaunchedEffect(value) { if ((typed.toDoubleOrNull() ?: 0.0) != value) typed = if (value == 0.0) "" else value.whole }
@@ -26,5 +26,6 @@ fun NumberField(label: String?, value: Double, onChange: (Double) -> Unit, modif
             if (n <= max) { typed = digits; onChange(n) }
         },
         modifier, label = label, placeholder = placeholder, help = help, error = error, enabled = enabled, keyboard = KeyboardType.Number, ime = ime, suffix = suffix,
+        check = check, asked = asked,
     )
 }

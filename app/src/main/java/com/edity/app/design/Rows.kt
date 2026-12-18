@@ -30,7 +30,7 @@ fun ListRow(
     icon: DuoIcon? = null,
     media: (@Composable () -> Unit)? = null,
     value: String? = null,
-    badge: Int = 0,
+    badge: Int? = 0,
     chevron: Boolean? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,

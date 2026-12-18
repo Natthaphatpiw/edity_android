@@ -20,7 +20,7 @@ import com.edity.app.design.Hairline
 import com.edity.app.design.OptionCard
 import com.edity.app.design.SearchField
 import com.edity.app.design.Slider
-import com.edity.app.design.Stepper
+import com.edity.app.design.StepperRow
 import com.edity.app.design.SwitchRow
 import com.edity.app.design.TextArea
 
@@ -66,5 +66,5 @@ private fun Choices() = Column(verticalArrangement = Arrangement.spacedBy(12.dp)
     OptionCard("Lite", tier == "lite", { tier = "lite" }, text = "เร็วและประหยัด", foot = "ราว 8 เครดิตต่อคลิป")
     Slider(size, { size = it }, "ขนาด", valueText = "${size.toInt()}%")
     Slider(20f, {}, "ปิดอยู่", enabled = false)
-    Stepper(n, { n = it }, "จำนวนคลิป", range = 1..6, unit = "คลิป")
+    StepperRow("จำนวนคลิป", n, { n = it }, 1..30, "คลิป", help = "กดค้างเพื่อให้ตัวเลขวิ่งต่อเอง")
 }

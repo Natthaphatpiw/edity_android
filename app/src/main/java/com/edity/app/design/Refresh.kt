@@ -25,6 +25,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -33,14 +34,16 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Pull down at the top to load again. [Page] uses it; TalkBack gets the same thing as an action ("โหลดใหม่") */
+/** Pull down at the top to load again. [Page] uses it, and a [BottomSheet] that loads; TalkBack gets the same thing as an action ("โหลดใหม่") */
 @Composable
-internal fun RefreshBox(onRefresh: (suspend () -> Unit)?, atTop: () -> Boolean, below: Dp, content: @Composable () -> Unit) {
-    if (onRefresh == null) return Box(Modifier.fillMaxSize()) { content() }
+internal fun RefreshBox(onRefresh: (suspend () -> Unit)?, atTop: () -> Boolean, below: Dp, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable () -> Unit) {
+    if (onRefresh == null) return Box(modifier) { content() }
     val refresh by rememberUpdatedState(onRefresh)
     val top by rememberUpdatedState(atTop)
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
     val pull = remember { Animatable(0f) }
+    val felt = remember { booleanArrayOf(false) }
     var busy by remember { mutableStateOf(false) }
     val full = with(LocalDensity.current) { 72.dp.toPx() }
 
@@ -60,6 +63,7 @@ internal fun RefreshBox(onRefresh: (suspend () -> Unit)?, atTop: () -> Boolean, 
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (busy || available.y >= 0 || pull.value <= 0f) return Offset.Zero
                 val take = available.y.coerceAtLeast(-pull.value)
+                if (pull.value + take < full) felt[0] = false
                 scope.launch { pull.snapTo(pull.value + take) }
                 return Offset(0f, take)
             }
@@ -67,17 +71,20 @@ internal fun RefreshBox(onRefresh: (suspend () -> Unit)?, atTop: () -> Boolean, 
                 if (busy || available.y <= 0 || source != NestedScrollSource.UserInput || !top()) return Offset.Zero
                 // the further it is pulled, the harder it gets
                 val next = (pull.value + available.y * 0.5f * (1f - pull.value / (full * 2.2f))).coerceAtMost(full * 1.6f)
+                // the finger feels where it may let go, each time it gets there
+                if (next >= full != felt[0]) { felt[0] = next >= full; if (felt[0]) view.feelReady() }
                 scope.launch { pull.snapTo(next) }
                 return Offset(0f, available.y)
             }
             override suspend fun onPreFling(available: Velocity): Velocity {
+                felt[0] = false
                 if (busy || pull.value <= 0f) return Velocity.Zero
                 if (pull.value >= full) run() else scope.launch { pull.animateTo(0f, Motion.normal()) }
                 return available
             }
         }
     }
-    Box(Modifier.fillMaxSize().nestedScroll(nested).semantics { customActions = listOf(CustomAccessibilityAction("โหลดใหม่") { run(); true }) }) {
+    Box(modifier.nestedScroll(nested).semantics { customActions = listOf(CustomAccessibilityAction("โหลดใหม่") { run(); true }) }) {
         content()
         val part = (pull.value / full).coerceIn(0f, 1f)
         if (part > 0f) Box(

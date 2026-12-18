@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Something loaded from the server: what [Resource] and [PagedList] have in common, and all that `Loaded` has to know */
@@ -100,21 +101,32 @@ internal fun StaysFresh(of: Loadable<*>, on: String?) {
     }
 }
 
-/** runs a call started by a button: `busy` while it runs, and its error for the line under the button */
+/** runs a call started by a button: `busy` while it runs, `done` for a moment after it went well, and its error for the line under the button */
 @Stable
 class Action(private val scope: CoroutineScope) {
     var busy by mutableStateOf(false)
         private set
+    /** the tick on the button, or the word beside the switch. Show it only where the screen stays after saving */
+    var done by mutableStateOf(false)
+        private set
     var error: ApiException? by mutableStateOf(null)
+    private var fading: Job? = null
 
     /** a second tap while the first call runs does nothing */
-    fun run(block: suspend () -> Unit) {
+    fun run(block: suspend () -> Unit) = run(BUTTON, block)
+
+    /** [shows] is how long `done` lasts, in milliseconds */
+    fun run(shows: Long, block: suspend () -> Unit) {
         if (busy) return
         busy = true
+        fading?.cancel()
+        done = false
         error = null
         scope.launch {
             try {
                 block()
+                done = true
+                fading = scope.launch { delay(shows); done = false }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -123,6 +135,12 @@ class Action(private val scope: CoroutineScope) {
                 busy = false
             }
         }
+    }
+
+    companion object {
+        /** how long a button shows its tick, and a switch its word */
+        const val BUTTON = 1000L
+        const val WORD = 1500L
     }
 }
 

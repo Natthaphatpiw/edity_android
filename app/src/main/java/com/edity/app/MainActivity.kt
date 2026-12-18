@@ -12,9 +12,10 @@ import androidx.activity.viewModels
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
-import com.edity.app.core.session.Session
 import com.edity.app.core.session.GoogleSignIn
+import com.edity.app.core.session.Session
 import com.edity.app.core.store.Store
+import com.edity.app.design.Undo
 import com.edity.app.nav.Nav
 import com.edity.app.nav.StartRoute
 
@@ -55,6 +56,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         GoogleSignIn.returnedToApp()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // what was taken away goes for good when the app is left; the phone may close it any time now
+        if (!isChangingConfigurations) Undo.settle()
     }
 
     override fun onSaveInstanceState(out: Bundle) {

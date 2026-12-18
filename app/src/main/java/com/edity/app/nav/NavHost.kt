@@ -24,6 +24,7 @@ import com.edity.app.core.state.LocalScreenStore
 import com.edity.app.design.Motion
 import com.edity.app.design.Palette
 import com.edity.app.design.PredictiveBack
+import com.edity.app.design.Undo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -49,6 +50,7 @@ fun NavHost(nav: Nav, screen: @Composable (Entry) -> Unit) {
         }
     }
     LaunchedEffect(top.id) {
+        Undo.at(top.id)
         stage.show(top)
         nav.sweep().forEach(holder::removeState)
     }

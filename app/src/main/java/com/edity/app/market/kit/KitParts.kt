@@ -52,11 +52,11 @@ import com.edity.app.design.press
 import com.edity.app.design.pressRow
 import com.edity.app.design.semibold
 import com.edity.app.market.ClipOverlay
-import com.edity.app.market.isSecureLink
 import com.edity.app.market.order.post
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.Facts
+import com.edity.app.shared.isSecureLink
 import kotlinx.coroutines.flow.drop
 
 /** upright clips, the first one large when the creator chose that layout */

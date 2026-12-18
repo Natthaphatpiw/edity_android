@@ -45,8 +45,8 @@ import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.market.ClipOverlay
-import com.edity.app.market.isSecureLink
 import com.edity.app.market.order.post
+import com.edity.app.shared.isSecureLink
 
 /** One piece of work: a clip that plays when the creator keeps the file with Edity, else a cover and the way to the post */
 @Composable

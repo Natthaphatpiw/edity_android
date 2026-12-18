@@ -1,7 +1,10 @@
 package com.edity.app.design
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,11 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
@@ -37,9 +40,18 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modifie
     Box(
         modifier
             .clip(Corner.pill)
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = label },
+            .flips(checked, enabled, onChange)
+            .semantics { contentDescription = label }
+            .heightIn(min = 48.dp),
+        contentAlignment = Alignment.Center,
     ) { SwitchKnob(checked, enabled) }
+}
+
+/** what every switch does to the finger */
+@Composable
+private fun Modifier.flips(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit): Modifier {
+    val view = LocalView.current
+    return toggleable(checked, enabled = enabled, role = Role.Switch) { view.feelSwitch(it); onChange(it) }
 }
 
 @Composable
@@ -51,19 +63,33 @@ private fun SwitchKnob(checked: Boolean, enabled: Boolean) {
     }
 }
 
-/** a setting that is on or off: name, one line of help, the switch */
+/**
+ * A setting that is on or off: name, one line of help, the switch. One that saves by itself passes [saved] for the
+ * moment after the server took it ([com.edity.app.core.state.Action.done]); one in a form with a save button does not
+ */
 @Composable
-fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true) {
+fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, saved: Boolean = false) {
     Row(
-        modifier.fillMaxWidth().clip(Corner.field).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(vertical = 8.dp),
+        modifier.fillMaxWidth().clip(Corner.field).flips(checked, enabled, onChange).heightIn(min = 56.dp).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = Type.Base.medium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = Type.Base.medium)
+                SavedWord(saved)
+            }
             if (sub != null) Text(sub, style = Type.Sm, color = Palette.Ink2)
         }
         SwitchKnob(checked, enabled)
+    }
+}
+
+/** "บันทึกแล้ว" beside a switch for a moment. It stands in the line of the name, so the help below does not wrap anew */
+@Composable
+fun SavedWord(shown: Boolean, modifier: Modifier = Modifier) {
+    AnimatedVisibility(shown, modifier, enter = fadeIn(Motion.quick()), exit = fadeOut(Motion.quick())) {
+        Text("บันทึกแล้ว", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.Sm, color = Palette.Ink2, maxLines = 1)
     }
 }
 
@@ -111,15 +137,5 @@ fun OptionCard(title: String, selected: Boolean, onClick: () -> Unit, modifier: 
 fun Tick(modifier: Modifier = Modifier, done: Boolean = true) {
     Box(modifier.size(22.dp).background(if (done) Palette.Ink else Palette.N200, Corner.pill), contentAlignment = Alignment.Center) {
         Icon(Glyph.Check, size = 14.dp, tint = Color.White, weight = 3f)
-    }
-}
-
-/** a whole number with a minus and a plus */
-@Composable
-fun Stepper(value: Int, onChange: (Int) -> Unit, label: String, modifier: Modifier = Modifier, range: IntRange = 0..99, unit: String = "") {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton("ลด$label", { onChange(value - 1) }, glyph = Glyph.Minus, enabled = value > range.first, size = 44.dp)
-        NumberText(if (unit.isEmpty()) "$value" else "$value $unit", Modifier.widthIn(min = 52.dp).semantics { contentDescription = "$label $value $unit" }, align = TextAlign.Center)
-        RoundIconButton("เพิ่ม$label", { onChange(value + 1) }, glyph = Glyph.Plus, enabled = value < range.last, size = 44.dp)
     }
 }

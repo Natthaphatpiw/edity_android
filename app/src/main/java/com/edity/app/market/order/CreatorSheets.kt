@@ -57,10 +57,10 @@ import com.edity.app.market.NumberedLines
 import com.edity.app.market.WrittenBrief
 import com.edity.app.market.adRights
 import com.edity.app.market.brief
-import com.edity.app.market.isSecureLink
 import com.edity.app.market.pasted
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
+import com.edity.app.shared.isSecureLink
 
 @Composable
 internal fun PostSheet(desk: OrderDesk, o: Order) {

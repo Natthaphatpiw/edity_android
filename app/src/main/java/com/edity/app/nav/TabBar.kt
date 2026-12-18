@@ -54,6 +54,7 @@ import com.edity.app.design.floatShadow
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.raiseShadow
+import com.edity.app.design.rememberBump
 
 /** how much of a tab's first screen lies under the bar */
 internal val TabBarSpace = 84.dp
@@ -113,7 +114,7 @@ private fun Capsule(nav: Nav, fit: Fit) {
 }
 
 @Composable
-private fun Place(tab: Tab, current: Boolean, count: Int, fit: Fit, modifier: Modifier, onClick: () -> Unit) {
+private fun Place(tab: Tab, current: Boolean, count: Int?, fit: Fit, modifier: Modifier, onClick: () -> Unit) {
     val fill by animateColorAsState(if (current) Palette.Ink else Palette.Card, Motion.normal())
     Box(modifier) {
         Row(
@@ -123,7 +124,7 @@ private fun Place(tab: Tab, current: Boolean, count: Int, fit: Fit, modifier: Mo
                 .press(Corner.pill, role = Role.Tab, onInk = current, onClick = onClick)
                 .semantics {
                     selected = current
-                    contentDescription = if (count > 0) "${tab.label} รอคุณ $count รายการ" else tab.label
+                    contentDescription = if (count != null && count > 0) "${tab.label} รอคุณ $count รายการ" else tab.label
                 }
                 .height(fit.round)
                 .widthIn(min = fit.round)
@@ -139,6 +140,6 @@ private fun Place(tab: Tab, current: Boolean, count: Int, fit: Fit, modifier: Mo
                 autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 10.dp.toSp() }, maxFontSize = Type.Row.fontSize, stepSize = 0.5.sp),
             )
         }
-        if (count > 0) CountBadge(count, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-5).dp))
+        CountBadge(count ?: 0, Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-5).dp), rememberBump(count))
     }
 }

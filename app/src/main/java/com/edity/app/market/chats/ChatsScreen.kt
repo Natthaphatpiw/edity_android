@@ -74,8 +74,8 @@ import com.edity.app.nav.Nav
 import com.edity.app.nav.ToTopOnTap
 import com.edity.app.safety.chats
 import com.edity.app.safety.withoutChat
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
+import java.util.Locale
 import kotlin.math.max
 
 private enum class Side(val state: String? = null, val side: String? = null) { All, Waiting(state = "waiting"), Take(side = "creator"), Hire(side = "buyer") }
@@ -223,8 +223,8 @@ private fun chatTime(iso: String): String {
 @Composable
 private fun Invites(onClick: () -> Unit) {
     // only what the next screen holds: messages from the media kit have their own line on "ฉัน"
-    val n = Waiting.counts.invites.toInt()
+    val n = Waiting.invites
     EdityCard(Modifier.padding(bottom = 10.dp), padding = PaddingValues(horizontal = Space.card, vertical = 4.dp)) {
-        ListRow("คำเชิญและลิงก์ลูกค้า", sub = if (n > 0) "มี $n คำชวนใหม่จากแบรนด์" else "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", icon = DuoIcon.Deal, badge = n, onClick = onClick)
+        ListRow("คำเชิญและลิงก์ลูกค้า", sub = if (n != null && n > 0) "มี $n คำชวนใหม่จากแบรนด์" else "แบรนด์ที่ชวนคุณ และข้อเสนอที่คุณส่งให้ลูกค้าเอง", icon = DuoIcon.Deal, badge = n, onClick = onClick)
     }
 }

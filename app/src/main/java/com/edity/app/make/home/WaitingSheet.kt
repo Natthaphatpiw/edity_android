@@ -2,6 +2,7 @@ package com.edity.app.make.home
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.Waiting
@@ -29,7 +30,8 @@ internal fun WaitingSheet(open: Boolean, onClose: () -> Unit) {
         Wait(c.invites, HubRoute.Deals, DuoIcon.Megaphone, "มีคนชวนทำงาน ${c.invites.toInt()} งาน", "ตอบรับหรือปฏิเสธในดีลและคำเชิญ"),
         Wait(c.inquiries, HubRoute.HubMediaKit, DuoIcon.Chat, "ข้อความใหม่จากมีเดียคิท ${c.inquiries.toInt()} ข้อความ", "แบรนด์ติดต่อมาผ่านหน้ามีเดียคิทของคุณ"),
     ).filter { it.count > 0 }
-    BottomSheet(open, onClose, title = "รอคุณอยู่") {
+    LaunchedEffect(open) { if (open) Waiting.refresh(now = true) }
+    BottomSheet(open, onClose, title = "รอคุณอยู่", onRefresh = { Waiting.refresh(now = true) }) {
         if (rows.isEmpty()) Text("ตอนนี้ไม่มีอะไรรอ เมื่อมีงานส่งมา มีคนเสนองาน หรือถึงตาคุณในออเดอร์ จะขึ้นที่นี่", Modifier.padding(bottom = 12.dp), color = Palette.Ink2)
         rows.forEachIndexed { i, row ->
             if (i > 0) Hairline()

@@ -15,13 +15,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -30,8 +37,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
 
-class MenuItem(val text: String, val icon: DuoIcon? = null, val glyph: Glyph? = null, val danger: Boolean = false, val onClick: () -> Unit)
+/**
+ * [said] is for an item whose work is done at once and cannot be seen, copying: it turns into a tick and these words,
+ * and the menu closes a moment later. [onHeld] is for what is lost for good: the finger holds the item until its ring
+ * is full ("กดค้างเพื่อลบคลิปนี้"), while [onClick] opens the question for everybody who cannot hold; [label] is its name there.
+ */
+class MenuItem(
+    val text: String, val icon: DuoIcon? = null, val glyph: Glyph? = null, val danger: Boolean = false,
+    val said: String? = null, val label: String? = null, val onHeld: (() -> Unit)? = null, val onClick: () -> Unit,
+) {
+    companion object {
+        /** puts words on the clipboard and says so in its own place */
+        @Composable
+        fun copy(text: String, copies: () -> String): MenuItem {
+            val context = LocalContext.current
+            return MenuItem(text, glyph = Glyph.Copy, said = Copied.SAID) { context.toClipboard(copies()) }
+        }
+    }
+}
 
 /** A small menu under the control it is written next to: put both in one Box. Picking an item closes it */
 @Composable
@@ -59,16 +84,32 @@ fun Menu(open: Boolean, onClose: () -> Unit, items: List<MenuItem>) {
                     .verticalScroll(rememberScrollState())
                     .padding(8.dp),
             ) {
-                items.forEach { item ->
+                // counted, because the menu is written anew while it is open
+                var told by remember { mutableIntStateOf(-1) }
+                LaunchedEffect(told) { if (told >= 0) { delay(Copied.SHOWS); onClose() } }
+                items.forEachIndexed { i, item ->
+                    val said = item.said.takeIf { told == i }
+                    val holding = rememberHolding()
                     Row(
-                        Modifier.fillMaxWidth().press(Corner.field) { onClose(); item.onClick() }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (item.onHeld != null) Modifier.holds(holding, Corner.field, item.label ?: item.text, onAsk = { onClose(); item.onClick() }) { onClose(); item.onHeld.invoke() }
+                                else Modifier.press(Corner.field, enabled = told < 0) { if (item.said == null) onClose() else told = i; item.onClick() },
+                            )
+                            .then(if (said != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val tint = if (item.danger) Palette.Bad else Palette.Ink
                         if (item.icon != null) Duo(item.icon, size = 22.dp)
-                        if (item.glyph != null) Icon(item.glyph, size = 20.dp, tint = tint)
-                        Text(item.text, color = tint)
+                        if (item.glyph != null) {
+                            if (item.onHeld != null) HoldMark(holding, item.glyph, tint, 26.dp)
+                            else Icon(if (said != null) Glyph.Check else item.glyph, size = 20.dp, tint = tint, weight = if (said != null) 2.6f else 2f)
+                        }
+                        Text(said ?: item.text, color = tint)
                     }
                 }
             }

@@ -13,10 +13,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -35,7 +40,11 @@ enum class ButtonSize(internal val height: Dp, internal val side: Dp, internal v
     Small(40.dp, 16.dp, Type.Sm.semibold),
 }
 
-/** A pill. Add `Modifier.fillMaxWidth()` for a page's main action. [busy] shows a turning ring and holds further taps: change the words as well ("กำลังบันทึก") */
+/**
+ * A pill. Add `Modifier.fillMaxWidth()` for a page's main action. [busy] shows a turning ring and holds further taps:
+ * change the words as well ("กำลังบันทึก"). [done] is the moment after it went well: a tick and [doneText], for a
+ * button that stays on the screen. A page that closes by itself says it in a toast instead.
+ */
 @Composable
 fun PillButton(
     text: String,
@@ -48,8 +57,29 @@ fun PillButton(
     icon: DuoIcon? = null,
     glyph: Glyph? = null,
     leading: (@Composable () -> Unit)? = null,
+    done: Boolean = false,
+    doneText: String = "บันทึกแล้ว",
 ) {
-    val dark = kind == ButtonKind.Ink || kind == ButtonKind.Delete
+    Pill(
+        if (done) doneText else text, modifier, kind, size, enabled || done, busy,
+        press = Modifier.press(Corner.pill, enabled = enabled && !busy && !done, onInk = kind.dark, onClick = onClick)
+            .then(if (done) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
+        mark = when {
+            done -> ({ Icon(Glyph.Check, size = if (size == ButtonSize.Small) 18.dp else 20.dp, weight = 2.6f) })
+            leading != null -> leading
+            icon != null -> ({ Duo(icon, size = if (size == ButtonSize.Small) 18.dp else 22.dp, invert = kind.dark) })
+            glyph != null -> ({ Icon(glyph, size = if (size == ButtonSize.Small) 18.dp else 20.dp) })
+            else -> null
+        },
+    )
+}
+
+/** How every pill looks, whatever pressing it means. One that will say [instead] for a moment ([swapped]) is as wide as the longer of the two all the time */
+@Composable
+internal fun Pill(
+    text: String, modifier: Modifier, kind: ButtonKind, size: ButtonSize, enabled: Boolean, busy: Boolean, press: Modifier, mark: (@Composable () -> Unit)?,
+    instead: String? = null, swapped: Boolean = false,
+) {
     val off = !enabled && kind == ButtonKind.Ink
     val tint = if (off) Palette.Muted else kind.tint
     val fill = kind.fill
@@ -64,7 +94,7 @@ fun PillButton(
                     else -> Modifier
                 },
             )
-            .press(Corner.pill, enabled = enabled && !busy, onInk = dark, onClick = onClick)
+            .then(press)
             .then(if (busy) Modifier.semantics { stateDescription = "กำลังทำ" } else Modifier)
             .heightIn(min = size.height)
             .padding(horizontal = size.side, vertical = 6.dp),
@@ -72,16 +102,19 @@ fun PillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalTint provides tint) {
-            when {
-                busy -> Spinner(size = 18.dp, color = tint)
-                leading != null -> leading()
-                icon != null -> Duo(icon, size = if (size == ButtonSize.Small) 18.dp else 22.dp, invert = dark)
-                glyph != null -> Icon(glyph, size = if (size == ButtonSize.Small) 18.dp else 20.dp)
+            if (busy) Spinner(size = 18.dp, color = tint) else mark?.invoke()
+            val style = if (kind.dark || kind == ButtonKind.Sky) size.style else size.style.medium
+            if (instead == null) Text(text, style = style, maxLines = 2, align = TextAlign.Center)
+            else Box(contentAlignment = Alignment.Center) {
+                val away = Modifier.alpha(0f).clearAndSetSemantics { }
+                Text(text, if (swapped) away else Modifier, style = style, maxLines = 2, align = TextAlign.Center)
+                Text(instead, if (swapped) Modifier else away, style = style, maxLines = 1, align = TextAlign.Center)
             }
-            Text(text, style = if (kind == ButtonKind.Ink || kind == ButtonKind.Delete || kind == ButtonKind.Sky) size.style else size.style.medium, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
+
+internal val ButtonKind.dark get() = this == ButtonKind.Ink || this == ButtonKind.Delete
 
 private val ButtonKind.fill: Color?
     get() = when (this) {
@@ -112,7 +145,10 @@ fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** The round 48dp button of the top bar and of tools. [label] is what TalkBack reads; [badge] is a waiting count */
+/**
+ * The round 48dp button of the top bar and of tools. [label] is what TalkBack reads; [badge] is a waiting count, null
+ * while it is not known yet. When the count goes up the badge jumps, and a bell tips over once
+ */
 @Composable
 fun RoundIconButton(
     label: String,
@@ -123,19 +159,22 @@ fun RoundIconButton(
     ink: Boolean = false,
     enabled: Boolean = true,
     size: Dp = 48.dp,
-    badge: Int = 0,
+    badge: Int? = 0,
 ) {
+    val bump = rememberBump(badge)
     Box(modifier.then(if (enabled) Modifier else Modifier.alpha(0.45f))) {
         Box(
             (if (ink) Modifier.raiseShadow(Corner.pill).background(Palette.Ink, Corner.pill) else Modifier.raised(Corner.pill))
                 .press(Corner.pill, enabled = enabled, onInk = ink, onClick = onClick)
-                .semantics { contentDescription = if (badge > 0) "$label มี $badge เรื่องรอคุณ" else label }
+                .semantics { contentDescription = if (badge != null && badge > 0) "$label มี $badge เรื่องรอคุณ" else label }
                 .size(size),
             contentAlignment = Alignment.Center,
         ) {
-            if (icon != null) Duo(icon, size = size * 0.46f, invert = ink)
-            else if (glyph != null) Icon(glyph, size = size * 0.46f, tint = if (ink) Color.White else Palette.Ink)
+            Box(if (icon == DuoIcon.Bell) Modifier.graphicsLayer { rotationZ = bump.tilt } else Modifier) {
+                if (icon != null) Duo(icon, size = size * 0.46f, invert = ink)
+                else if (glyph != null) Icon(glyph, size = size * 0.46f, tint = if (ink) Color.White else Palette.Ink)
+            }
         }
-        CountBadge(badge, Modifier.align(Alignment.TopEnd))
+        CountBadge(badge ?: 0, Modifier.align(Alignment.TopEnd), bump)
     }
 }

@@ -1,7 +1,7 @@
 package com.edity.app.design
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,15 +17,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +49,11 @@ import androidx.compose.ui.unit.dp
 /**
  * A field with its label above, and under it one line: the error if there is one, else [help].
  * White on the ground, grey inside a card. [maxLength] cuts typing off and is counted only in [TextArea].
+ *
+ * [check] says what is wrong with a text, null when nothing is. Nobody is told off while they begin to type: it speaks
+ * up once the field was left with something in it, and from then on while typing. [asked] is for after the button was
+ * pressed: then it speaks at once, about an empty field too. The rules live in `shared/Checks.kt`. [error] is for what
+ * only the server or the rest of the form can know, and wins.
  */
 @Composable
 fun EdityTextField(
@@ -64,12 +73,16 @@ fun EdityTextField(
     prefix: String? = null,
     suffix: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    check: ((String) -> String?)? = null,
+    asked: Boolean = false,
 ) {
     val secret = keyboard == KeyboardType.Password || keyboard == KeyboardType.NumberPassword
     var open by rememberSaveable { mutableStateOf(false) }
-    Labelled(label, modifier, help, error) {
+    val judge = rememberJudge(value)
+    val wrong = error ?: judge.of(value, check, asked)
+    Labelled(label, modifier.then(judge.watch), help, wrong) {
         FieldBox(
-            value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, error, enabled,
+            value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, wrong, enabled,
             options = KeyboardOptions(if (keyboard == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, autoCorrectEnabled = keyboard == KeyboardType.Text, keyboardType = keyboard, imeAction = ime),
             onIme = onIme,
             autofill = autofill,
@@ -84,7 +97,35 @@ fun EdityTextField(
     }
 }
 
-/** Several lines of text. With [maxLength] the count shows under the field */
+/** calls [onLeft] when the last of the fields inside loses the cursor: for a rule that two of them share */
+@Composable
+internal fun Modifier.leaves(onLeft: () -> Unit): Modifier {
+    val inside = remember { booleanArrayOf(false) }
+    return onFocusChanged { f -> if (inside[0] && !f.hasFocus) onLeft(); inside[0] = f.hasFocus }
+}
+
+/** when a field may speak up about what is in it. Plain, so that it can be tested */
+internal fun speaksUp(value: String, left: Boolean, asked: Boolean) = asked || left && value.isNotBlank()
+
+/** remembers that a field was left with something in it */
+private class Judge(private val left: MutableState<Boolean>, now: () -> String) {
+    private var inside = false
+    val watch = Modifier.onFocusChanged { f ->
+        if (inside && !f.hasFocus && now().isNotBlank()) left.value = true
+        inside = f.hasFocus
+    }
+
+    fun of(value: String, check: ((String) -> String?)?, asked: Boolean) = if (check != null && speaksUp(value, left.value, asked)) check(value) else null
+}
+
+@Composable
+private fun rememberJudge(value: String): Judge {
+    val left = rememberSaveable { mutableStateOf(false) }
+    val now by rememberUpdatedState(value)
+    return remember { Judge(left) { now } }
+}
+
+/** Several lines of text. With [maxLength] the count shows under the field. [check] and [asked] as in [EdityTextField] */
 @Composable
 fun TextArea(
     value: String,
@@ -98,11 +139,15 @@ fun TextArea(
     minLines: Int = 3,
     maxLines: Int = 10,
     maxLength: Int = Int.MAX_VALUE,
+    check: ((String) -> String?)? = null,
+    asked: Boolean = false,
 ) {
     val count = if (maxLength == Int.MAX_VALUE) null else "${value.length}/$maxLength"
-    Labelled(label, modifier, help, error, count) {
+    val judge = rememberJudge(value)
+    val wrong = error ?: judge.of(value, check, asked)
+    Labelled(label, modifier.then(judge.watch), help, wrong, count) {
         FieldBox(
-            value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, error, enabled,
+            value, { onChange(it.take(maxLength)) }, label ?: placeholder, placeholder, wrong, enabled,
             options = KeyboardOptions(KeyboardCapitalization.Sentences),
             minLines = minLines, maxLines = maxLines,
         )
@@ -161,12 +206,6 @@ private fun FieldBox(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
-    val focused by source.collectIsFocusedAsState()
-    val edge = when {
-        error != null -> Palette.Bad
-        focused -> Palette.Ink
-        else -> Color.Transparent
-    }
     CompositionLocalProvider(LocalTextSelectionColors provides Selection) {
         BasicTextField(
             value, onChange,
@@ -187,7 +226,7 @@ private fun FieldBox(
             cursorBrush = SolidColor(Palette.Ink),
         ) { inner ->
             Row(
-                Modifier.raised(shape).border(1.5.dp, edge, shape).heightIn(min = FieldHeight).padding(start = 16.dp, end = if (trailing == null) 16.dp else 6.dp),
+                Modifier.raised(shape).focusEdge(source, shape, wrong = error != null).heightIn(min = FieldHeight).padding(start = 16.dp, end = if (trailing == null) 16.dp else 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = if (maxLines == 1) Alignment.CenterVertically else Alignment.Top,
             ) {
@@ -200,6 +239,13 @@ private fun FieldBox(
             }
         }
     }
+}
+
+/** the edge of the field that is being typed in, red when something is wrong with it. For the few fields that are drawn by themselves as well */
+@Composable
+internal fun Modifier.focusEdge(source: InteractionSource, shape: Shape, wrong: Boolean = false): Modifier {
+    val focused by source.collectIsFocusedAsState()
+    return border(1.5.dp, if (wrong) Palette.Bad else if (focused) Palette.Ink else Color.Transparent, shape)
 }
 
 @Composable

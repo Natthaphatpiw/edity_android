@@ -47,7 +47,6 @@ import com.edity.app.design.medium
 import com.edity.app.design.semibold
 import com.edity.app.market.Fact
 import com.edity.app.market.PersonName
-import com.edity.app.market.isSecureLink
 import com.edity.app.market.top
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
@@ -55,6 +54,7 @@ import com.edity.app.safety.REMOVED
 import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 import com.edity.app.shared.RatingText
+import com.edity.app.shared.isSecureLink
 import java.util.Locale
 
 @Composable
