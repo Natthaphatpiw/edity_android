@@ -29,6 +29,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.IconTile
 import com.edity.app.design.ListRow
 import com.edity.app.design.NumberText
@@ -70,7 +71,7 @@ internal fun LazyListScope.stylePacks(packs: PagedList<StylePack, Unit>, mine: R
             }
         }
     }
-    loaded(packs, skeleton = { TileBones(columns) }) { (others) ->
+    loaded(packs, skeleton = { TileBones(columns) }) { (others, total) ->
         if (others.isEmpty()) item(key = "none") {
             val nav = LocalNav.current
             EdityCard {
@@ -79,6 +80,7 @@ internal fun LazyListScope.stylePacks(packs: PagedList<StylePack, Unit>, mine: R
                 }
             }
         }
+        else item(key = "count") { HowMany(total, "สไตล์") }
         items(others.chunked(columns), key = { row -> row.first().id }) { row ->
             val nav = LocalNav.current
             Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -45,6 +45,7 @@ import com.edity.app.design.ButtonSize
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EmptyState
+import com.edity.app.design.HowMany
 import com.edity.app.design.Loaded
 import com.edity.app.design.MoreRows
 import com.edity.app.design.NetImage
@@ -126,6 +127,7 @@ internal fun ClipSheet(desk: OrderDesk, o: Order) {
         Loaded(clips, skeleton = { SkeletonRows(3) }) { page ->
             if (page.items.isEmpty()) EmptyState("ยังไม่มีคลิปในคลัง", icon = DuoIcon.Video, action = "ตัดคลิปแรก", onAction = { desk.close(); nav.open(MakeRoute.Studio(orderId = o.id)) })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HowMany(page.total, "คลิป")
                 page.items.forEach { v -> ClipRow(v, v.id == picked, enabled = !work.busy) { picked = v.id } }
                 // with a clip picked the next thing is the message below, so the list waits to be asked
                 if (clip == null) MoreRows(clips) else if (clips.next != null && !work.busy) PillButton("ดูคลิปเพิ่ม", { clips.more() }, kind = ButtonKind.Line, busy = clips.adding)

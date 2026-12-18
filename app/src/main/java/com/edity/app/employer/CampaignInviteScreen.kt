@@ -43,6 +43,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.Loaded
 import com.edity.app.design.MoreRows
 import com.edity.app.design.Page
@@ -139,6 +140,7 @@ fun CampaignInviteScreen(route: EmployerRoute.CampaignInvite) {
                     if (people != null) Loaded(people, skeleton = { SkeletonRows(5) }) { (list) ->
                         if (list.isEmpty()) EmptyState(if (from == From.Saved) "ยังไม่ได้เก็บใครไว้" else "ไม่พบครีเอเตอร์ที่รับงานอยู่ตามที่ค้น", text = if (from == From.Saved) null else "ลองเปลี่ยนคำหรือเลือกทุกหมวด", icon = if (from == From.Saved) DuoIcon.Star else DuoIcon.Search)
                         Column {
+                            HowMany(people.total, "คน", Modifier.padding(top = 10.dp, bottom = 2.dp))
                             list.forEachIndexed { i, c ->
                                 key(c.id) {
                                     if (i > 0) Hairline()

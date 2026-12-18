@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.Hosts
 import com.edity.app.core.format.baht
+import com.edity.app.core.format.number
 import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.CreatorTaxInfo
 import com.edity.app.core.generated.FinanceSummary
@@ -212,7 +213,7 @@ private fun PayoutsCard(f: FinanceSummary, year: Int) {
     val list = pagesAfter("payouts", year, first = remember(f) { firstOf(f.payouts, f.payoutsPage) }, key = Payout::id) { payoutsPage(it, year) }
     val payouts = list.items
     EdityCard {
-        CardHead("เงินจาก Edity", sub = "งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี ${Books.be(year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน")
+        CardHead("เงินจาก Edity ${number(list.total.toDouble())}", sub = "งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี ${Books.be(year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน")
         if (!f.taxInfo.canBePaid && payouts.any { it.status == "pending" }) Notice("ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้", Modifier.padding(top = 12.dp), NoticeTone.Warn, "ไปใส่เลย") { nav.open(HubRoute.TaxInfo) }
         payouts.forEachIndexed { i, p ->
             if (i > 0) Hairline()

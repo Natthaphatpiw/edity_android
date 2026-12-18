@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.edity.app.core.format.number
 import com.edity.app.core.state.GoesOn
 import kotlinx.coroutines.flow.first
 
@@ -55,6 +56,12 @@ fun MoreRows(list: GoesOn, modifier: Modifier = Modifier) {
         if (list.stuck != null) PillButton("โหลดต่อไม่ได้ ลองใหม่", { list.more() }, Modifier.padding(vertical = 4.dp), kind = ButtonKind.Line, glyph = Glyph.Refresh)
         else if (list.adding) Spinner(Modifier.semantics { contentDescription = "กำลังโหลดเพิ่ม" })
     }
+}
+
+/** how many there are in the whole list, above its first row */
+@Composable
+fun HowMany(n: Int, unit: String, modifier: Modifier = Modifier) {
+    if (n > 0) NumberText("${number(n.toDouble())} $unit", modifier.padding(horizontal = 4.dp), style = Type.Sm, color = Palette.Ink2)
 }
 
 /** [MoreRows] as the last item of a list that scrolls by itself */

@@ -35,7 +35,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
-import com.edity.app.design.NumberText
+import com.edity.app.design.HowMany
 import com.edity.app.design.Page
 import com.edity.app.design.Palette
 import com.edity.app.design.RoundIconButton
@@ -121,7 +121,7 @@ private fun LazyListScope.templates(
         }
         item(key = "count") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                NumberText("$total เทมเพลต", style = Type.Sm, color = Palette.Ink2)
+                HowMany(total, "เทมเพลต")
                 PickPill("เรียงตาม", ShelfOrders.filter { sellsHere || it.first != "paid" }, sort, onSort)
             }
         }

@@ -28,8 +28,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.edity.app.core.Waiting
 import com.edity.app.core.format.dateTime
+import com.edity.app.core.format.number
 import com.edity.app.core.format.thDateNear
-import com.edity.app.core.format.whole
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
 import com.edity.app.core.generated.OrderCounts
@@ -45,6 +45,7 @@ import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.LinkButton
 import com.edity.app.design.ListRow
 import com.edity.app.design.NumberText
@@ -140,12 +141,12 @@ private fun LazyListScope.chatRows(chats: ChatList, side: Side, onSide: (Side) -
     if (both || due || side != Side.All) item(key = "side") {
         ChipRow(
             listOfNotNull(
-                Side.All to "ทั้งหมด", if (due) Side.Waiting to "รอคุณ ${c.waiting.whole}" else if (side == Side.Waiting) side to "รอคุณ" else null,
-                if (both || side == Side.Take) Side.Take to "งานที่รับ" else null, if (both || side == Side.Hire) Side.Hire to "งานที่จ้าง" else null,
+                Side.All to "ทั้งหมด ${number(c.buying + c.selling)}", if (due) Side.Waiting to "รอคุณ ${number(c.waiting)}" else if (side == Side.Waiting) side to "รอคุณ" else null,
+                if (both || side == Side.Take) Side.Take to "งานที่รับ ${number(c.selling)}" else null, if (both || side == Side.Hire) Side.Hire to "งานที่จ้าง ${number(c.buying)}" else null,
             ),
             side, onSide, Modifier.padding(bottom = 4.dp),
         )
-    }
+    } else item(key = "side") { HowMany((c.buying + c.selling).toInt(), "งาน", Modifier.padding(top = 10.dp, bottom = 4.dp)) }
     val shown = chats.rows.items.map { ChatLine(it, mine = it.buyerId == Session.user?.id) }
     if (shown.isEmpty()) item(key = "none") { EmptyState(if (side == Side.Waiting) "ไม่มีงานที่รอคุณ" else "ยังไม่มีงานในส่วนนี้", icon = DuoIcon.Chat, action = "ดูทั้งหมด", onAction = { onSide(Side.All) }) }
     // the server sends what is over after everything else

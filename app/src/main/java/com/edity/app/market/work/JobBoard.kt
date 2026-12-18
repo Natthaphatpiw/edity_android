@@ -34,6 +34,7 @@ import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
+import com.edity.app.design.HowMany
 import com.edity.app.design.ListRow
 import com.edity.app.design.LocalSide
 import com.edity.app.design.Skeleton
@@ -98,7 +99,8 @@ internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav:
                 )
             }
         }
-        else items(page.items, key = { it.id }, contentType = { "job" }) { JobCard(it) { nav.open(MarketRoute.JobDetail(it.id)) } }
+        else item(key = "count") { HowMany(page.total, "ประกาศ") }
+        items(page.items, key = { it.id }, contentType = { "job" }) { JobCard(it) { nav.open(MarketRoute.JobDetail(it.id)) } }
         moreRows(board.list)
     }
 }

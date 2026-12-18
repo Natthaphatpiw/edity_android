@@ -64,7 +64,7 @@ fun CreditsScreen() {
             item(key = "prices") { CreditPrices(s) }
             item(key = "history") {
                 EdityCard {
-                    CardHead("ประวัติการใช้", Modifier.padding(bottom = 4.dp))
+                    CardHead(if (history.total > 0) "ประวัติการใช้ ${number(history.total.toDouble())}" else "ประวัติการใช้", Modifier.padding(bottom = 4.dp))
                     Loaded(history, skeleton = { SkeletonRows(4) }) { (rows, total) ->
                         Entries(rows, total, all) { all = true }
                         if (all) MoreRows(history)

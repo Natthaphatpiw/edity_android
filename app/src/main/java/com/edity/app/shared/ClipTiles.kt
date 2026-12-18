@@ -46,6 +46,7 @@ import com.edity.app.design.BottomSheet
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EmptyState
+import com.edity.app.design.HowMany
 import com.edity.app.design.InkPress
 import com.edity.app.design.Loaded
 import com.edity.app.design.MoreRows
@@ -116,6 +117,7 @@ fun ClipPicker(open: Boolean, onClose: () -> Unit, title: String, pick: (Creator
         Loaded(clips, skeleton = { TilesSkeleton(across) }) { page ->
             if (page.items.isEmpty()) EmptyState("ยังไม่มีคลิปในคลัง", text = "อัปโหลดหรือตัดคลิปก่อน แล้วกลับมาเลือกที่นี่", icon = DuoIcon.Video)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                HowMany(page.total, "คลิป")
                 page.items.chunked(across).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         row.forEach { v -> ClipTile(v, Modifier.weight(1f)) { onClose(); pick(v) } }
