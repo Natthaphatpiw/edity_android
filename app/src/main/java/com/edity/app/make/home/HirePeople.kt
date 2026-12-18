@@ -3,6 +3,7 @@ package com.edity.app.make.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -29,9 +30,12 @@ import com.edity.app.design.SkyCard
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.VerifiedName
+import com.edity.app.design.WIDE
 import com.edity.app.design.medium
 import com.edity.app.design.pressRow
 import com.edity.app.design.semibold
+import com.edity.app.design.windowWidthDp
+import com.edity.app.market.PersonName
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 
@@ -47,6 +51,7 @@ internal fun HirePeople(services: Resource<Paged<ServiceCard>>) {
         Loaded(services, Modifier.padding(top = 6.dp)) { data ->
             data.items.take(3).forEach { s -> Person(s) { nav.open(MarketRoute.ServiceDetail(s.id)) } }
         }
+        Spacer(Modifier.weight(1f))
         PillButton("จ้างครีเอเตอร์", { nav.open(MarketRoute.Work(hire = true)) }, Modifier.fillMaxWidth().padding(top = 12.dp), kind = ButtonKind.Line, size = ButtonSize.Large)
     }
 }
@@ -56,7 +61,8 @@ private fun Person(s: ServiceCard, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().pressRow(onClick = onClick).padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(s.creator.name, s.creator.avatar, size = 44.dp)
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (windowWidthDp >= WIDE) PersonName(s.creator.name, s.creator.verified, s.creator.demo, style = Type.Row.medium)
+            else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 VerifiedName(s.creator.name, s.creator.verified, Modifier.weight(1f, fill = false), Type.Row.medium)
                 if (s.creator.demo) SampleTag()
             }

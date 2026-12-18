@@ -51,11 +51,12 @@ internal object Tools {
     )
 }
 
-/** four places in a row, with their words under them; two in a row when the words are large */
+/** four places in a row, with their words under them; two in a row when the words are large. A [wide] page has room for twice as many */
 @Composable
-internal fun ToolGrid(tools: List<Tool>, modifier: Modifier = Modifier) {
+internal fun ToolGrid(tools: List<Tool>, modifier: Modifier = Modifier, wide: Boolean = false) {
     val nav = LocalNav.current
-    val across = if (LocalDensity.current.fontScale > 1.5f) 2 else 4
+    val large = LocalDensity.current.fontScale
+    val across = if (wide) (if (large > 1.15f) 4 else 8) else if (large > 1.5f) 2 else 4
     Column(modifier) {
         tools.chunked(across).forEach { row ->
             Row(Modifier.fillMaxWidth()) {

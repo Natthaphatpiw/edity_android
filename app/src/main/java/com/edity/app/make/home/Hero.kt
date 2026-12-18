@@ -31,15 +31,18 @@ import com.edity.app.nav.MarketRoute
 internal fun Hero() {
     val nav = LocalNav.current
     Column {
-        Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 18.dp)) {
-            Heading("วันนี้ตัดคลิปอะไรดี", style = Type.Xl3)
-            Text("ใส่คลิปแล้วกดตัด หรือเลือกเครื่องมือด้านล่าง", Modifier.padding(top = 4.dp), style = Type.Sm, color = Palette.N700)
-        }
+        Question()
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile(DuoIcon.Scissors, "ตัดคลิป", "เริ่มใหม่") { nav.open(MakeRoute.Studio()) }
             Tile(DuoIcon.Briefcase, "หางาน", "จากแบรนด์") { nav.open(MarketRoute.Work()) }
         }
     }
+}
+
+@Composable
+internal fun Question() = Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 18.dp)) {
+    Heading("วันนี้ตัดคลิปอะไรดี", style = Type.Xl3)
+    Text("ใส่คลิปแล้วกดตัด หรือเลือกเครื่องมือด้านล่าง", Modifier.padding(top = 4.dp), style = Type.Sm, color = Palette.N700)
 }
 
 @Composable

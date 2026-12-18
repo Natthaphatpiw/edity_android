@@ -66,7 +66,7 @@ private val wideRoom: Dp
     }
 
 /** how much more width a card needs for the reader's text; from 1.5 on its words take more lines instead */
-private val grown: Float
+internal val grown: Float
     @Composable get() = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
 /** Cards in a row of a wide page: two or three, or one when the reader's text needs the width. One below [WIDE] */
@@ -89,20 +89,21 @@ fun <T> LazyListScope.cards(items: List<T>, across: Int, key: (T) -> Any, conten
 }
 
 /** the place of a list: the first thing in the row at its top, how many items stand before the rows, how many in a row */
-private class Spot(var id: String?, var before: Int, var across: Int)
+private class Spot(var id: String?, var before: Int, var across: Int, var turned: Boolean)
 
 /**
  * A window pulled wider puts more of the same things in a row. What stood at the top of [list] still does then.
- * [ids] are theirs in order, and a row has the one of its first as its key.
+ * [ids] are theirs in order, and a row has the one of its first as its key. [turned]: the page is laid out in its other way.
  */
 @Composable
-fun HoldPlace(list: LazyListState, across: Int, ids: List<String>) {
-    val spot = rememberSaveable(saver = listSaver({ listOf(it.id, it.before, it.across) }, { Spot(it[0] as String?, it[1] as Int, it[2] as Int) })) { Spot(null, 0, across) }
+fun HoldPlace(list: LazyListState, across: Int, ids: List<String>, turned: Boolean = false) {
+    val spot = rememberSaveable(saver = listSaver({ listOf(it.id, it.before, it.across, it.turned) }, { Spot(it[0] as String?, it[1] as Int, it[2] as Int, it[3] as Boolean) })) { Spot(null, 0, across, turned) }
     val now by rememberUpdatedState(ids)
-    if (spot.across != across) {
+    if (spot.across != across || spot.turned != turned) {
         val at = spot.id?.let(ids::indexOf) ?: -1
         SideEffect {
             spot.across = across
+            spot.turned = turned
             if (at >= 0) list.requestScrollToItem(spot.before + at / across)
         }
     }

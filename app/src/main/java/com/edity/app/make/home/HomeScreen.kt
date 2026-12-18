@@ -15,8 +15,12 @@ import com.edity.app.core.net.Paged
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.resource
 import com.edity.app.design.EdityCard
+import com.edity.app.design.HoldPlace
 import com.edity.app.design.Page
 import com.edity.app.design.Sky
+import com.edity.app.design.WIDE
+import com.edity.app.design.whole
+import com.edity.app.design.windowWidthDp
 import com.edity.app.hub.planner.readPlanner
 import com.edity.app.nav.ToTopOnTap
 import kotlinx.coroutines.coroutineScope
@@ -32,11 +36,14 @@ fun HomeScreen() {
 
     val list = rememberLazyListState()
     ToTopOnTap(list)
+    val wide = windowWidthDp >= WIDE
+    HoldPlace(list, 1, if (wide) WideHome else PhoneHome, turned = wide)
 
     Page(
         title = "",
         sky = Sky.Tall,
         state = list,
+        wide = true,
         onRefresh = {
             coroutineScope {
                 listOfNotNull(jobs, services, templates, planner).forEach { launch { it.refresh() } }
@@ -45,13 +52,20 @@ fun HomeScreen() {
             }
         },
     ) {
-        item { HomeBar() }
-        if (AppConfig.now.message.isNotBlank() || AppConfig.now.update == "offer") item { TeamNotice() }
-        item { Hero() }
-        item { StrolledOn { if (planner != null) NextUp(planner) else GuestCard() } }
-        item { EdityCard(padding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { ToolGrid(Tools.home) } }
-        item { NewJobs(jobs) }
-        item { HirePeople(services) }
-        item { TemplateRack(templates) }
+        val next = @Composable { StrolledOn { if (planner != null) NextUp(planner) else GuestCard() } }
+        with(whole) {
+            item("bar") { HomeBar() }
+            if (AppConfig.now.message.isNotBlank() || AppConfig.now.update == "offer") item("notice") { TeamNotice() }
+            item("hero") { if (wide) HomeDesk(next) else Hero() }
+            if (!wide) item("next") { next() }
+            item("tools") { EdityCard(padding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { ToolGrid(Tools.home, wide = wide) } }
+            item("jobs") { if (wide) HomePair({ HirePeople(services) }, level = true) { NewJobsCard(jobs) } else NewJobs(jobs) }
+            if (!wide) item("hire") { HirePeople(services) }
+            item("templates") { TemplateRack(templates) }
+        }
     }
 }
+
+/** what stands on the page, from the top, for finding the place again when a window is pulled wider */
+private val PhoneHome = listOf("bar", "hero", "next", "tools", "jobs", "hire", "templates")
+private val WideHome = PhoneHome - setOf("next", "hire")
