@@ -95,7 +95,7 @@ internal class ServerProjects(private val userId: String) : ProjectAccount {
         val f = Picked.of(file)
         // the store takes films, pictures and sounds, so a file whose name says nothing goes as what it is used for
         val type = f.type.takeIf { f.isVideo || f.isImage || f.isAudio } ?: when (of.kind) { "image" -> "image/jpeg"; "audio" -> "audio/mpeg"; else -> "video/mp4" }
-        Uploads.send(f.copy(name = of.name.substringBeforeLast('.') + "." + file.extension, type = type), UploadFor.Project, note, onProgress)
+        Uploads.send(f.copy(name = of.name.substringBeforeLast('.') + "." + file.extension, type = type), UploadFor.Project(userId), note, onProgress)
     }
 
     override suspend fun keep(assetId: String, url: String, name: String): Unit = asUser { Api.post("/v1/projects/files", json("assetId" to assetId, "url" to url, "name" to name), headers = whose) }

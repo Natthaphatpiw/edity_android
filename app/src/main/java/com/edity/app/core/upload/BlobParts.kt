@@ -47,7 +47,7 @@ internal class BlobParts(private val file: Picked, private val size: Long, priva
             return rest(before)
         } catch (e: ApiException) {
             // the store does not know this upload any more: from the beginning
-            if (e.offline || e.needsSignIn) throw e
+            if (e.offline || e.needsSignIn || e.code == "account") throw e
             progress.restart()
         }
         path = "${status.prefix}/${goal.folder(Session.user?.id.orEmpty())}/${safe(file.name)}"
@@ -98,7 +98,7 @@ internal class BlobParts(private val file: Picked, private val size: Long, priva
 
     private suspend fun newToken() {
         val payload = json("pathname" to path, "clientPayload" to goal.fields.toString(), "multipart" to true)
-        token = Api.post<JsonObject>("/v1/uploads", json("type" to "blob.generate-client-token", "payload" to payload)).text("clientToken")
+        token = Api.post<JsonObject>("/v1/uploads", json("type" to "blob.generate-client-token", "payload" to payload), headers = goal.headers).text("clientToken")
     }
 
     private fun headers(attempt: Int): Headers {

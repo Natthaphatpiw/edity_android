@@ -45,8 +45,8 @@ object Uploads {
     /** the server writes the request, the app adds the file */
     private suspend fun whole(name: String, type: String, size: Long, goal: UploadFor, body: () -> RequestBody): String {
         val ask = JsonObject(goal.fields + json("name" to name, "contentType" to type, "size" to size))
-        var target: UploadTarget = Api.post("/v1/uploads", ask)
-        return Blob.retrying(onExpired = { target = Api.post("/v1/uploads", ask) }) { attempt ->
+        var target: UploadTarget = Api.post("/v1/uploads", ask, headers = goal.headers)
+        return Blob.retrying(onExpired = { target = Api.post("/v1/uploads", ask, headers = goal.headers) }) { attempt ->
             val headers = target.headers + ("x-api-blob-request-attempt" to "$attempt")
             Blob.call(Request.Builder().url(target.url).headers(headers.toHeaders()).method(target.method, body()).build())
         }.address()

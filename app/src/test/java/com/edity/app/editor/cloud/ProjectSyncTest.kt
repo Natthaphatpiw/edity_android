@@ -725,6 +725,24 @@ class ProjectSyncTest {
         assertNull(a.of(id)!!.stay)
     }
 
+    @Test fun somebodyElseSignedInEndsTheUploads() = runBlocking {
+        val a = Phone()
+        for (n in listOf("1", "2")) {
+            val id = a.shelf.write(project("รีวิว $n", "ast_a$n", "ast_b$n"))
+            listOf("ast_a$n", "ast_b$n").forEach { a.shelf.media.place(it, "mp4").writeText("film $it") }
+            withContext(a.main) { a.shelf.sync.keepFiles(id, true) }
+        }
+        fun refuse() { a.line.meanwhile = { if (it.startsWith("upload")) throw com.edity.app.core.net.ApiException(409, "มีอีกบัญชีเข้าสู่ระบบแล้ว", "account") else refuse() } }
+        refuse()
+        a.round()
+        assertEquals(1, server.calls.count { it.startsWith("upload") })
+        assertTrue(server.files.isEmpty())
+        // theirs again: all of it goes up
+        a.line.meanwhile = null
+        a.round()
+        assertEquals(setOf("ast_a1", "ast_b1", "ast_a2", "ast_b2"), server.files.keys)
+    }
+
     @Test fun filesUsedFirstComeFirst() {
         val p = project("x", "ast_1", "ast_2").let { it.copy(clips = it.clips.map { c -> if (c.assetId == "ast_1") c.copy(start = 8.0) else c.copy(start = 0.0) }) }
         assertEquals(listOf("ast_2", "ast_1", "ast_9"), listOf("ast_1", "ast_9", "ast_2").sortedBy { firstUse(p, it) })
