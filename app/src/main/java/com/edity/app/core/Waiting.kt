@@ -12,7 +12,7 @@ import com.edity.app.core.session.Session
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/** What waits for this person, for the red counts. Asked at most once a minute; call [refresh] with `now = true` after an order changed */
+/** What waits for this person, for the red counts. Answered at most once a minute; call [refresh] with `now = true` after an order changed */
 object Waiting {
     var counts by mutableStateOf(WaitingCounts())
         private set
@@ -25,27 +25,25 @@ object Waiting {
     val notices get() = counts.notices.toInt()
     /** everything: the bell */
     val total get() = (counts.hub + counts.employer + counts.invites + counts.inquiries + counts.notices).toInt().takeIf { known }
-    private var askedAt = 0L
+    /** when the last answer came. Not when it was asked for: the question goes with the page that asked when somebody leaves it early */
+    private var answeredAt = 0L
     /** a server from before /v1/me/waiting: the two overviews say the same */
     private var old = false
 
     suspend fun refresh(now: Boolean = false) {
         val token = Session.apiToken ?: return clear()
-        val t = System.currentTimeMillis()
-        if (!now && t - askedAt < 60_000) return
-        askedAt = t
+        if (!now && System.currentTimeMillis() - answeredAt < 60_000) return
         try {
             val current = if (old) fromOverviews() else Api.get<WaitingCounts>("/v1/me/waiting")
             if (token == Session.apiToken) take(current)
         } catch (e: ApiException) {
-            if (token != Session.apiToken) return
-            if (e.status != 404) { askedAt = 0; return }
+            if (token != Session.apiToken || e.status != 404) return
             old = true
             runCatching { fromOverviews() }.onSuccess { if (token == Session.apiToken) take(it) }
         }
     }
 
-    internal fun take(now: WaitingCounts) { counts = now; known = true }
+    internal fun take(now: WaitingCounts) { counts = now; known = true; answeredAt = System.currentTimeMillis() }
 
     /** some were read just now, here */
     fun noticesLeft(n: Int) { if (known && notices != n) counts = counts.copy(notices = n.toDouble()) }
@@ -53,7 +51,7 @@ object Waiting {
     internal fun clear() {
         known = false
         counts = WaitingCounts()
-        askedAt = 0
+        answeredAt = 0
     }
 
     private suspend fun fromOverviews(): WaitingCounts = coroutineScope {
