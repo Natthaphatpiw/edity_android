@@ -20,6 +20,8 @@ data class AiStatus(
     val configured: Boolean = false,
     val queue: Boolean = false,
     val queueMaxBytes: Double = 600_000.0,
+    /** calls may name their step, and a request can go on after the app was closed */
+    val resume: Boolean = false,
     val images: Pictures = Pictures(),
     val credits: Credits? = null,
 ) {

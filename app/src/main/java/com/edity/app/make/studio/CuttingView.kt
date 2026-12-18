@@ -61,7 +61,8 @@ internal fun CuttingView() = CutStage(bob = true) {
         NumberText("กำลังตัดคลิปให้ ${(Cut.shown * 100).toInt()}%", Modifier.weight(1f).alignByBaseline(), style = Type.Xl2)
         Elapsed(Modifier.alignByBaseline())
     }
-    Text("ใช้เวลาราว 1 ถึง 3 นาที ปิดหน้านี้ไปใช้ส่วนอื่นของแอปได้ แต่อย่าเพิ่งปิดแอป", Modifier.padding(top = 4.dp, bottom = 14.dp), style = Type.Sm, color = Palette.Ink2)
+    val wait = if (Cut.resumed) "ทำต่อจากที่ค้างไว้ ขั้นที่เสร็จแล้วไม่คิดเครดิตซ้ำ" else if (Cut.keeping) "ใช้เวลาราว 1 ถึง 3 นาที ถ้าปิดแอปไปก่อน เปิดใหม่แล้ว Edity ทำต่อให้" else "ใช้เวลาราว 1 ถึง 3 นาที ปิดหน้านี้ไปใช้ส่วนอื่นของแอปได้ แต่อย่าเพิ่งปิดแอป"
+    Text(wait, Modifier.padding(top = 4.dp, bottom = 14.dp), style = Type.Sm, color = Palette.Ink2)
     ProgressBar(Cut.shown)
     Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Cut.lines.forEach { StepLine(it) } }
     TipCard(Cut.run)

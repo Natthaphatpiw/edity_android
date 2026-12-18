@@ -3,6 +3,7 @@ package com.edity.app.editor
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +28,7 @@ import com.edity.app.design.NoticeTone
 import com.edity.app.design.Page
 import com.edity.app.design.PillButton
 import com.edity.app.design.kept
+import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.editor.projects.ProjectRow
 import com.edity.app.editor.projects.ProjectStart
 import com.edity.app.editor.room.NameDialog
@@ -40,6 +42,8 @@ fun ProjectsScreen() {
     HideTabBar()
     val nav = LocalNav.current
     val cards = Editor.projects
+    val held = ProjectShelf.current.held
+    LaunchedEffect(held) { held.look() }
     val start = retain("new project") { ProjectStart(it) }
     val work = action("project")
     var starting by rememberSaveable { mutableStateOf(false) }
@@ -57,7 +61,7 @@ fun ProjectsScreen() {
         else items(cards.size, key = { cards[it].id }) { i ->
             val c = cards[i]
             ProjectRow(
-                c, Modifier.animateItem(), onOpen = { nav.open(EditorRoute.Editor(c.id)) }, onRename = { naming = c.id },
+                c, held.states[c.id], Modifier.animateItem(), onOpen = { nav.open(EditorRoute.Editor(c.id)) }, onRename = { naming = c.id },
                 onCopy = { work.run { Editor.copy(c.id) } }, onDelete = { dropping = c.id },
             )
         }

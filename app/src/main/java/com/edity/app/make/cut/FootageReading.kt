@@ -24,10 +24,19 @@ internal class FootageReading(private val x: CutContext) {
         private set
     var products: List<ConfirmProduct> = emptyList()
         private set
+    val read: Map<String, JsonElement> get() = parts.toMap()
+
+    /** goes on with a reading that was written down */
+    fun goOn(read: Map<String, JsonElement>, understanding: JsonElement?, products: List<ConfirmProduct>) {
+        parts += read
+        this.understanding = understanding
+        this.products = products
+    }
 
     private class Window(val clip: MediaAsset, val start: Double) {
         val end = min(clip.duration, start + 121.5)
         val key = "${clip.id}@${start.toInt()}"
+        val step = "analyze:${clip.id}:${start.toInt()}"
     }
 
     private fun windows(clip: MediaAsset) = generateSequence(0.0) { it + 120 }.takeWhile { it == 0.0 || it < clip.duration - 0.05 }.map { Window(clip, it) }.toList()
@@ -54,7 +63,8 @@ internal class FootageReading(private val x: CutContext) {
         if (understanding != null) return null
         x.step(Stage.Analyze, StepState.Running, 0f)
         try {
-            coroutineScope { x.clips.map { async { AiFile.of(it, x.run) } }.awaitAll() }
+            // a part that was asked for before does not need its clip again
+            coroutineScope { x.clips.filter { c -> windows(c).any { it.key !in parts && x.run.job(it.step) == null } }.map { async { x.file(it) } }.awaitAll() }
         } catch (e: ApiException) {
             if (e.stopsCut) throw e
             return "อัปโหลดคลิปไม่สำเร็จ: ${e.message}"
@@ -77,12 +87,14 @@ internal class FootageReading(private val x: CutContext) {
         if (w.key in parts) return null
         val c = w.clip
         try {
-            val a = x.ai(
+            val a = x.before(w.step) ?: x.ai(
                 "analyze",
-                "file" to AiFile.of(c, x.run).body, "assetName" to c.name, "start" to w.start, "end" to w.end, "duration" to c.duration,
+                "file" to x.file(c).body, "assetName" to c.name, "start" to w.start, "end" to w.end, "duration" to c.duration,
                 "silences" to silences(c.id, w.start, w.end).map { it.short }, "brief" to brief, "fps" to if (c.duration <= 150) 1.5 else 1.0,
+                step = w.step,
             )
             a.at("analysis")?.let { parts[w.key] = it }
+            x.run.changed()
             return null
         } catch (e: ApiException) {
             if (e.stopsCut) throw e

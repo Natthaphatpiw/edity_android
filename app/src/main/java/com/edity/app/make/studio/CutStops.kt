@@ -42,6 +42,7 @@ import com.edity.app.editor.openEditor
 import com.edity.app.make.cut.Ai
 import com.edity.app.make.cut.Cut
 import com.edity.app.make.cut.CutDesk
+import com.edity.app.make.cut.HeldState
 import com.edity.app.make.cut.credits
 import com.edity.app.make.cut.quietly
 import com.edity.app.make.cut.sellsHere
@@ -72,7 +73,7 @@ private fun ByHand(text: String = "ตัดต่อเองใน Editor", ma
 
 /** back to the finished clip when there is one, else to the desk with the files still on it */
 @Composable
-private fun BackToClip() = PillButton(if (Cut.file == null) "กลับไปเลือกไฟล์" else "กลับไปที่คลิป", Cut::cancel, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+private fun BackToClip() = PillButton(if (Cut.file == null) "กลับไปเลือกไฟล์" else "กลับไปที่คลิป", Cut::stepBack, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
 
 /** the AI works on an account; the clips wait here */
 @Composable
@@ -140,10 +141,21 @@ internal fun CutNeedsCredits() = CutStage {
 
 @Composable
 internal fun CutFailed(why: String) = CutStage {
-    StageWords("ตัดคลิปไม่สำเร็จ", null)
+    StageWords(if (Cut.paused) HeldState.Offline.title else "ตัดคลิปไม่สำเร็จ", if (!Cut.keeping) null else if (Cut.paused) HeldState.Offline.line else HeldState.Failed.line)
     Notice(why, Modifier.padding(top = 10.dp), NoticeTone.Bad)
     StageActions {
         PillButton("ลองอีกครั้ง", Cut::again, Modifier.fillMaxWidth(), size = ButtonSize.Large)
+        if (Cut.file == null) ByHand()
+        BackToClip()
+    }
+}
+
+/** The server let go of what it had for this clip: going on costs credits again, so it is asked first */
+@Composable
+internal fun CutExpired() = CutStage {
+    StageWords(HeldState.Expired.title, HeldState.Expired.line)
+    StageActions {
+        PillButton("ทำต่อด้วยเครดิตใหม่", Cut::startOver, Modifier.fillMaxWidth(), size = ButtonSize.Large)
         if (Cut.file == null) ByHand()
         BackToClip()
     }

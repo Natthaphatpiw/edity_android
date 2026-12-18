@@ -57,6 +57,8 @@ All addresses are in `app/src/main/java/com/edity/app/core/Hosts.kt`. `GET /v1/a
 
 Run `./gradlew :app:testDebugUnitTest` to check splits, trimming, speed and export sizes on the JVM. Run `./gradlew :app:connectedDebugAndroidTest` on a test device to exercise the real video decoder, renderer and MP4 encoder. The tests use a bundled two-second synthetic H.264/AAC clip. They check both sides of a half-second cut at 24, 30 and 60 fps and require missing video to fail explicitly. The three outputs are in the debug app cache as `edity-test-<fps>.mp4`. For a local server use `-Pedity.host=localhost` with the adb reverse setup above. The first build needs access to Maven Central and Google Maven to cache the test libraries and AndroidX ExifInterface.
 
+`ResumeTest` answers the app itself on port 8787 of the device. Build with `-Pedity.host=localhost` and leave that port out of `adb reverse` while it runs.
+
 ### Phone authentication and push
 
 The system browser can use the website’s Better Auth Google client. The web host must expose `/api/auth/phone/providers` and the registered Google redirect URI must end in `/api/auth/callback/google`. The app keeps its verifier until return and exchanges a one-time code. A configured native client can use Credential Manager. Apple stays hidden until the server advertises web support and `features.apple` is enabled. No provider secret goes in this app.

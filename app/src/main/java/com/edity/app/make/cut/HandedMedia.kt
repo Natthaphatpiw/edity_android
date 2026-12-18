@@ -23,6 +23,9 @@ import kotlin.math.min
 /** The person's own pictures and second clips: read by the AI while the footage is watched, and told to the plan (the website's `lib/ai/settle.ts`) */
 internal class HandedMedia(private val x: CutContext, private val pictures: List<MediaAsset>, private val extras: List<MediaAsset>) {
     private val notes = HashMap<String, JsonObject>()
+    var kept: Map<String, JsonObject>
+        get() = notes.toMap()
+        set(v) { notes.clear(); notes += v }
 
     /** what could not be read; an error that ends the cut is thrown */
     suspend fun read(about: String): List<String> = coroutineScope {
@@ -50,11 +53,14 @@ internal class HandedMedia(private val x: CutContext, private val pictures: List
             val p = todo.firstOrNull { it.id == read.at("id").words } ?: continue
             keep(p, JsonObject((read as JsonObject) - "id" - "read"))
         }
+        x.run.changed()
     }
 
     private suspend fun readExtra(c: MediaAsset, about: String) {
-        val a = x.ai("overlays", "file" to AiFile.of(c, x.run).body, "name" to c.name, "duration" to c.duration, "width" to c.width, "height" to c.height, "about" to about.take(400), "userPrompt" to c.wish)
+        val step = "overlays:${c.id}"
+        val a = x.before(step) ?: x.ai("overlays", "file" to x.file(c).body, "name" to c.name, "duration" to c.duration, "width" to c.width, "height" to c.height, "about" to about.take(400), "userPrompt" to c.wish, step = step)
         (a.at("overlay") as? JsonObject)?.let { keep(c, it) }
+        x.run.changed()
     }
 
     /** what was read stays on the asset: the next plan reads nothing again */

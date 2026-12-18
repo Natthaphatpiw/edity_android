@@ -875,6 +875,39 @@ object UserStatuss {
 }
 
 @Serializable
+data class AIJob(
+    val id: String = "",
+    /** a stage name ("plan", "revise"…) or "upload" (the hand-off of a clip) */
+    val kind: String = "",
+    val status: String = "",
+    val runId: String? = null,
+    val step: String? = null,
+    val projectId: String? = null,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    /** the result is kept until then */
+    val expiresAt: String = "",
+    /** where the finished result is: GET this path, as often as needed, at no cost */
+    val resultPath: String? = null,
+    /** whole credits taken for it; 0 while it runs and when it failed */
+    val credits: Double = 0.0,
+    /** nothing was taken from the account (trial account, free preview) */
+    val free: Boolean = false,
+    val error: String? = null,
+    val errorStatus: Double? = null,
+)
+
+@Serializable
+data class AIJobList(
+    /** newest first */
+    val jobs: List<AIJob> = emptyList(),
+    /** days a result is kept */
+    val keepDays: Double = 0.0,
+    /** pass as `before` for the next page; missing on the last one */
+    val nextBefore: String? = null,
+)
+
+@Serializable
 data class AppCatalog(
     /** also the ETag: send it back as If-None-Match and an unchanged catalog answers 304 */
     val version: String = "",
@@ -962,7 +995,7 @@ data class AppSettings(
     /** host of /api/auth */
     val authOrigin: String = "",
     val supportUrl: String = "",
-    /** Google OAuth client ids; one that is missing hides that platform's button */
+    /** Native OAuth client IDs. Browser availability is advertised by the auth host separately. */
     val google: AppSettingsGoogle = AppSettingsGoogle(),
     val features: AppSettingsFeatures = AppSettingsFeatures(),
     val uploads: UploadStatus = UploadStatus(),
@@ -3250,7 +3283,7 @@ data class ReviseResult(
 @Serializable
 data class SavedVideo(
     val video: CreatorVideo = CreatorVideo(),
-    /** only when false: the clip is in the library, but its project was too large to keep with it (over 1,000,000 characters) */
+    /** Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413. */
     val projectSaved: Boolean? = null,
 )
 

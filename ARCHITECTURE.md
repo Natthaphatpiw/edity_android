@@ -70,6 +70,8 @@ fun VideosScreen() {
 
 **Upload.** `val pick = pickMedia(PickVisualMedia.VideoOnly) { files -> send.run { url = Uploads.send(files.first(), UploadFor.Video) { progress = it } } }`. Cancelling the coroutine stops it. Over 50 MB it goes in parts by itself. Photos first through `smallJpeg(photo)`. A picked address is readable only while the app runs: the editor copies with `picked.copyTo(file)`.
 
+**AI edits outlive the app.** `Cut` and `EditorChat` write each request down as a `HeldCut` in the account's `drafts/…/held` folder: one for the studio, one per project. Opening the app or the project goes on with it. Every AI call names its step (MOBILE_API 5.5), and the server does and charges a step of a run once, so going on means asking the same steps again under the same run id. Two rules keep it from charging twice: a new request always gets a new `AiRun`, and whatever a step returned is put in `CutWork.Kept` before the next one starts. `HeldState` holds the wording for every place that shows it.
+
 **Selling.** Hide what `AppConfig.now.features` says: `payments` every buy button, `digitalSales` credits, Pro, paid templates, style packs and boosts.
 
 ## Sheets, dialogs, the sign-in gate

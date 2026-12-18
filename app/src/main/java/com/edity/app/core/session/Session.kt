@@ -142,7 +142,7 @@ object Session {
         vault.write("auth", null)
         apiToken = null
         authToken = null
-        com.edity.app.make.cut.Cut.reset()
+        com.edity.app.make.cut.Cut.putAside()
         com.edity.app.make.cut.CutDesk.forgetAccount()
         ProjectShelf.select(null)
         user = null

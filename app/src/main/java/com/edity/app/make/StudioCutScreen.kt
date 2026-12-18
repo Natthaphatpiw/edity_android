@@ -9,6 +9,7 @@ import com.edity.app.design.SkyBackground
 import com.edity.app.design.kept
 import com.edity.app.make.cut.Cut
 import com.edity.app.make.studio.CutAsking
+import com.edity.app.make.studio.CutExpired
 import com.edity.app.make.studio.CutFailed
 import com.edity.app.make.studio.CutNeedsAccount
 import com.edity.app.make.studio.CutNeedsCredits
@@ -36,6 +37,7 @@ fun StudioCutScreen() {
             Cut.Phase.Asking.toString() -> kept(Cut.questions)?.let { q -> CutAsking(q) }
             Cut.Phase.SignIn.toString() -> CutNeedsAccount()
             Cut.Phase.Credits.toString() -> CutNeedsCredits()
+            Cut.Phase.Expired.toString() -> CutExpired()
             else -> SkyBackground(Sky.Tall) { }
         }
     }

@@ -2,6 +2,7 @@ package com.edity.app.make.cut
 
 import com.edity.app.core.generated.ClarifyPayload
 import com.edity.app.core.generated.CompileStats
+import com.edity.app.core.generated.ConfirmProduct
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.Project
 import com.edity.app.core.generated.StyleDNA
@@ -11,11 +12,13 @@ import com.edity.app.core.net.json
 import com.edity.app.editor.Editor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /** what the result page says about a cut */
+@Serializable
 data class Made(
     val summary: String = "",
     val stats: CompileStats = CompileStats(),
@@ -38,16 +41,51 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
     private val media = HandedMedia(x, pictures, extras)
 
     /** one request, and how far it has got */
-    private class Request(val prompt: String, val follows: Boolean) {
-        var typed = prompt
-        var brief: JsonElement? = null
-        var questions: JsonElement? = null
-        var insight: String? = null
-        var reply: CutReply? = null
-        var named = false
-        var draft: JsonElement? = null
-        var script: JsonElement? = null
-        var settled = false
+    @Serializable
+    data class Request(
+        val prompt: String,
+        val follows: Boolean,
+        var typed: String = prompt,
+        var brief: JsonElement? = null,
+        var questions: JsonElement? = null,
+        var insight: String? = null,
+        var reply: CutReply? = null,
+        var named: Boolean = false,
+        var draft: JsonElement? = null,
+        var script: JsonElement? = null,
+        var settled: Boolean = false,
+    )
+
+    /** What was worked out so far, as it is written down while the AI works */
+    @Serializable
+    class Kept(
+        val order: CutOrder, val clips: List<MediaAsset>, val preview: Boolean, val project: Project, val now: Request, val known: Boolean, val holdCards: Boolean,
+        val parts: Map<String, JsonElement>, val understanding: JsonElement? = null, val products: List<ConfirmProduct>, val notes: Map<String, JsonObject>,
+        val style: StyleDNA? = null, val brief: JsonElement? = null, val preferences: JsonObject? = null, val made: Made? = null,
+    ) {
+        /** everything it needs on this phone */
+        val files get() = order.files + (clips - order.clips.toSet())
+    }
+
+    val kept
+        get() = Kept(
+            x.order, x.clips, preview, x.project, now.copy(), known, holdCards, footage.read, footage.understanding, footage.products, media.kept,
+            style, brief, preferences, made,
+        )
+
+    /** goes on with one that was written down */
+    constructor(k: Kept, run: AiRun) : this(k.order, k.clips, k.preview) {
+        x.begin(run)
+        x.project = k.project
+        footage.goOn(k.parts, k.understanding, k.products)
+        media.kept = k.notes
+        now = k.now.copy()
+        known = k.known
+        holdCards = k.holdCards
+        style = k.style
+        brief = k.brief
+        preferences = k.preferences
+        made = k.made
     }
 
     private var now = Request(order.firstPrompt, follows = false)
@@ -77,7 +115,8 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
     suspend fun cut() = coroutineScope {
         warnings.clear()
         fallbacks.clear()
-        val ai = try { Ai.load(); Ai.status?.configured == true } catch (e: ApiException) { if (e.offline) throw e; false }
+        val ai = try { Ai.load(); Ai.status?.configured == true } catch (e: ApiException) { if (e.offline || x.run.begun) throw e; false }
+        x.run.check()
         val seen = if (ai) async { media.read(now.prompt) } else null
         stage(Stage.Signals) { warnings += footage.listen() }
         if (!now.follows && x.order.follows) stage(Stage.Style) { readStyle(ai) }
@@ -120,7 +159,8 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
         if (style != null || clip == null) return
         if (!ai) { warnings += "ยังอ่านสไตล์จากคลิปตัวอย่างไม่ได้ เพราะไม่ได้เชื่อมต่อ AI ระบบตัดตามค่าเริ่มต้นแทน"; return }
         try {
-            style = x.ai("style-reference", "file" to AiFile.of(clip, x.run).body, "name" to clip.name, "duration" to clip.duration, "note" to now.prompt.ifEmpty { null }).at("dna").read()
+            val a = x.before("style-reference") ?: x.ai("style-reference", "file" to x.file(clip).body, "name" to clip.name, "duration" to clip.duration, "note" to now.prompt.ifEmpty { null })
+            style = a.at("dna").read()
         } catch (e: ApiException) {
             if (e.stopsCut) throw e
             warnings += "อ่านสไตล์จากคลิปตัวอย่างไม่สำเร็จ: ${e.message}"
@@ -167,6 +207,7 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
             val a = x.ai("clarify", "prompt" to words, "brief" to now.brief, "understanding" to u?.short, "styleReference" to dna, "askIllustrations" to false, "userPictures" to media.plannedPictures, "userOverlays" to media.plannedExtras)
             now.questions = a.at("clarify") ?: JsonNull
             now.insight = a.at("assessment").at("videoInsightSummary").words
+            x.run.changed()
         }
         val payload = now.questions.read<ClarifyPayload>()
         if (payload == null || payload.questions.isEmpty()) {
@@ -177,6 +218,7 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
             now.reply = it
             now.typed = (listOf(now.typed) + it.custom.values + it.note).joinToString("\n")
             take(it)
+            x.run.changed()
         }
         preferences = try {
             val a = x.ai(
@@ -217,10 +259,10 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
         "pictures" to media.wishes.first, "overlays" to media.wishes.second, "tier" to x.tier,
     )
 
-    private suspend fun reviewed(script: JsonElement, errors: List<JsonElement>) = x.ai(
+    private suspend fun reviewed(script: JsonElement, errors: List<JsonElement>, step: String = "review") = x.ai(
         "review",
         "brief" to now.brief, "understanding" to footage.understanding?.short, "script" to script, "preferences" to preferences, "errors" to errors.ifEmpty { null },
-        "styleReference" to dna, "userPictures" to media.plannedPictures, "userOverlays" to media.plannedExtras,
+        "styleReference" to dna, "userPictures" to media.plannedPictures, "userOverlays" to media.plannedExtras, step = step,
     ).at("script")
 
     private suspend fun review() {
@@ -242,7 +284,7 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
         // one round of repair for what the timeline cannot run
         val wrong = after.at("errors").list
         if (wrong.isNotEmpty() && read) try {
-            val fixed = reviewed(after.at("script") ?: script, wrong)?.let { check(it) }
+            val fixed = reviewed(after.at("script") ?: script, wrong, "review:repair")?.let { check(it) }
             if (fixed.at("script").at("segments").list.isNotEmpty()) after = fixed!!
         } catch (e: ApiException) {
             if (e.stopsCut) throw e
@@ -272,8 +314,10 @@ internal class CutWork(order: CutOrder, clips: List<MediaAsset> = order.clips, p
 
     /** Changes only what was asked for and returns what Edity says to it. Null: this needs a whole new cut */
     suspend fun revise(request: String): String? {
+        if (x.run.begun) Ai.load()
+        x.run.check()
         x.step(Stage.Revise, StepState.Running)
-        quietly { Api.post<Unit>("/v1/me/memory/events", json("kind" to "revise", "text" to request)) }
+        if (!x.run.begun) quietly { Api.post<Unit>("/v1/me/memory/events", json("kind" to "revise", "text" to request)) }
         val timeline = editStep("timeline", "project" to x.slim, "selection" to emptyList<String>(), "playhead" to 0).at("timeline")
         val r = x.ai("revise", "request" to request, "timeline" to timeline, "brief" to brief).at("result")
         x.step(Stage.Revise, StepState.Done)

@@ -18,6 +18,7 @@ import com.edity.app.core.net.json
 import com.edity.app.core.session.Session
 import com.edity.app.editor.Editor
 import com.edity.app.editor.ExportOptions
+import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.shared.shareFile
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -27,7 +28,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 
-/** The clip น้อง Edity is working on. It lives outside the screens: they can be left and opened again while it runs */
+/**
+ * The clip น้อง Edity is working on. It lives outside the screens: they can be left and opened again while it runs.
+ * It is written down as it goes ([HeldCut]), so it goes on after the app itself was closed.
+ */
 @Stable
 object Cut {
     sealed interface Phase {
@@ -39,6 +43,8 @@ object Cut {
         data object SignIn : Phase
         data object Credits : Phase
         data object Done : Phase
+        /** the server let go of what it had: going on costs credits again */
+        data object Expired : Phase
         data class Failed(val why: String) : Phase
     }
 
@@ -84,8 +90,19 @@ object Cut {
     var run by mutableIntStateOf(0)
         private set
 
+    /** it was begun before the app was closed */
+    var resumed by mutableStateOf(false)
+        private set
+    /** it is written down while it is worked on: closing the app loses nothing */
+    var keeping by mutableStateOf(false)
+        private set
+    /** the line was lost, not the work */
+    var paused by mutableStateOf(false)
+        private set
+
     private var work: CutWork? = null
     private var job: Job = Job.Whole
+    private val held get() = ProjectShelf.current.held
     private var task: kotlinx.coroutines.Job? = null
     private var ticker: kotlinx.coroutines.Job? = null
     private var answer: CompletableDeferred<CutReply>? = null
@@ -103,13 +120,14 @@ object Cut {
         stop()
         clear()
         order = o
+        Core.scope.launch { held.discard(HeldCuts.STUDIO) }
         this.preview = preview
         job = Job.Whole
         // asked before the slow part; the clips stay where they are
         if (!Session.signedIn) { phase = Phase.SignIn; return }
         go {
             work = if (!preview) CutWork(o) else CutWork(o, listOf(opening(o.clips[0])), preview = true).also {
-                Api.post<JsonElement>("/v1/ai/preview", json(), headers = mapOf("X-Edity-Run" to it.x.run))
+                Api.post<JsonElement>("/v1/ai/preview", json(), headers = mapOf("X-Edity-Run" to it.x.run.id))
             }
         }
     }
@@ -121,7 +139,9 @@ object Cut {
     }
 
     fun change(request: String) {
-        if (request.isBlank() || busy || work == null) return
+        val w = work
+        if (request.isBlank() || busy || w == null) return
+        w.x.begin()
         job = Job.Change(request.trim())
         go()
     }
@@ -129,7 +149,9 @@ object Cut {
     /** the whole cut once more, after a plain one stood in for the AI */
     fun redo() {
         val o = order ?: return
-        (work ?: return).next(o.prompt())
+        val w = work ?: return
+        w.x.begin()
+        w.next(o.prompt())
         job = Job.Whole
         go()
     }
@@ -143,16 +165,75 @@ object Cut {
     /** stops the work; a finished clip stays on screen */
     fun cancel() {
         stop()
+        drop()
         if (file == null) clear() else phase = Phase.Done
     }
 
     /** done with this clip: the desk is free for the next one */
     fun reset() {
         stop()
+        drop()
         clear()
     }
 
-    private fun stop() {
+    // ---- going on after the app was closed
+
+    /** leaves the clip for later: what runs on the server is finished there, and what was done so far is kept */
+    fun putAside() {
+        if (!keeping) return reset()
+        keeping = false
+        stop(drop = false)
+        forgetClip()
+    }
+
+    /** back to the desk from a clip that stopped: it waits there for another try */
+    fun stepBack() { if (file == null && keeping) putAside() else cancel() }
+
+    /** The clip that was being cut when the app was closed goes on by itself. One that stopped waits until the person asks for it ([asked]) */
+    suspend fun goOn(asked: Boolean = false) {
+        val held = held
+        if (phase != Phase.Idle || !Session.signedIn || HeldCuts.STUDIO !in held.states) return
+        val h = held.open(HeldCuts.STUDIO) ?: return
+        val k = h.work ?: return
+        if (!asked && !h.state.alive) return
+        if (!h.here) return held.mark(HeldCuts.STUDIO, HeldState.Lost)
+        // something else was begun while it was read
+        if (phase != Phase.Idle || held !== this.held) return
+        order = k.order
+        preview = k.preview
+        job = if (h.rendering) Job.Render else h.change?.let { Job.Change(it) } ?: Job.Whole
+        project = k.project.takeIf { job != Job.Whole }
+        made = k.made
+        style = k.style
+        resumed = true
+        keeping = true
+        work = CutWork(k, AiRun(h.run))
+        if (CutDesk.order.clips.isEmpty()) CutDesk.change { k.order }
+        if (h.state == HeldState.Expired) { phase = Phase.Expired; return }
+        // a free look that was opened stays open for its run
+        if (k.preview) go { try { Api.post<Unit>("/v1/ai/preview", json(), headers = mapOf("X-Edity-Run" to h.run.id)) } catch (e: ApiException) { if (e.offline) throw e } }
+        else go()
+    }
+
+    /** after a week the server let go of what it had: the steps that are missing are done, and paid for, again */
+    fun startOver() {
+        (work ?: return).x.begin()
+        resumed = false
+        go()
+    }
+
+    private fun keep(stopped: HeldState? = null, why: String = "") {
+        val w = work
+        if (keeping && w != null) held.save(HeldCut(w.x.run.kept, work = w.kept, stopped = stopped, why = why, change = (job as? Job.Change)?.request, rendering = job == Job.Render), HeldCuts.STUDIO)
+    }
+
+    private fun drop() {
+        if (keeping) held.drop(HeldCuts.STUDIO)
+        keeping = false
+    }
+
+    private fun stop(drop: Boolean = true) {
+        work?.x?.run?.dropped = drop
         task?.cancel()
         ticker?.cancel()
         answer = null
@@ -162,6 +243,13 @@ object Cut {
     private fun clear() {
         val mine = if (preview) work?.x?.ids.orEmpty() - order?.clips.orEmpty().map { it.id }.toSet() else emptyList()
         if (mine.isNotEmpty()) Core.scope.launch { Editor.discard(mine) }
+        forgetClip()
+    }
+
+    private fun forgetClip() {
+        resumed = false
+        keeping = false
+        paused = false
         work = null
         order = null
         file = null
@@ -182,6 +270,7 @@ object Cut {
         startedAt = System.currentTimeMillis()
         rendered = 0f
         refused = null
+        paused = false
         run++
         steps = work?.steps ?: listOf(CutStep(Stage.Signals, StepState.Running))
         phase = Phase.Working
@@ -201,6 +290,8 @@ object Cut {
                     AppInFront.wait()
                 }
             }
+            drop()
+            resumed = false
             phase = Phase.Done
             ticker?.cancel()
             // the desk is free for the next clip, unless it was changed meanwhile
@@ -211,6 +302,10 @@ object Cut {
 
     private suspend fun step() {
         val w = work ?: return
+        try { Ai.load() } catch (e: ApiException) { if (e.offline || w.x.run.begun) throw e }
+        keeping = keeping || Ai.status?.resume == true
+        w.x.run.changed = { keep() }
+        keep()
         w.x.say = { s -> steps = if (steps.any { it.stage == s.stage }) steps.map { if (it.stage == s.stage) s else it } else steps + s }
         w.ask = { q ->
             val wait = CompletableDeferred<CutReply>()
@@ -222,6 +317,7 @@ object Cut {
         (job as? Job.Change)?.let { change(w, it.request) }
         if (job == Job.Whole) whole(w)
         phase = Phase.Rendering
+        keep()
         // a free look is only for watching: it never becomes a project
         if (!preview) project = Editor.adopt(w.x.project).also { w.x.project = it }
         val options = if (preview) ExportOptions(height = 720, small = true, watermark = "ตัวอย่างจาก Edity", seconds = 15.0) else ExportOptions()
@@ -238,6 +334,7 @@ object Cut {
         if (said == null) {
             w.next(request)
             job = Job.Whole
+            keep()
             return
         }
         reply = said
@@ -258,13 +355,17 @@ object Cut {
 
     private fun fail(e: ApiException) {
         ticker?.cancel()
+        // signing in again or a lost connection is no reason to ask: it goes on by itself the next time
         if (e.needsSignIn) { phase = Phase.SignIn; return }
+        if (e.expired) { keep(HeldState.Expired); phase = Phase.Expired; return }
         if (e.needsCredits || e.suspended) {
+            keep(HeldState.Credits)
             if (preview && work?.made == null) refused = e.message
             phase = Phase.Credits
             quietly { Session.refresh() }
             return
         }
+        if (e.offline) { keep(); paused = keeping } else keep(HeldState.Failed, e.message)
         phase = Phase.Failed(e.message)
     }
 
