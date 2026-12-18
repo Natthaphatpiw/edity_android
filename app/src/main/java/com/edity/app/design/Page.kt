@@ -56,9 +56,10 @@ import androidx.compose.ui.unit.dp
 
 /**
  * What the place a page is shown in gives it. A pushed page gets [onBack] and a top bar with a centred title.
- * A tab's root has no way back: it gets a large title that scrolls along, and [below], the room the tab bar takes.
+ * A tab's root has no way back: it gets a large title that scrolls along, and the room the tabs take: [below] under
+ * the bar of a phone, or [beside] for the rail at the left of a wide window.
  */
-class PageFrame(val onBack: (() -> Unit)? = null, val below: Dp = 0.dp)
+class PageFrame(val onBack: (() -> Unit)? = null, val below: Dp = 0.dp, val beside: Dp = 0.dp)
 
 val LocalPageFrame = compositionLocalOf { PageFrame() }
 
@@ -135,7 +136,7 @@ private fun PageShell(
     var tall by remember { mutableStateOf(TopBarHeight) }
     val density = LocalDensity.current
     Box(modifier.fillMaxSize().sky(sky)) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(start = frame.beside)) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val side = ((maxWidth - Space.reading) / 2).coerceAtLeast(0.dp) + Space.screen
                 val bar = if (onBack != null) tall else 0.dp

@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -26,6 +27,8 @@ import com.edity.app.design.LocalPageFrame
 import com.edity.app.design.LocalSignIn
 import com.edity.app.design.OverlayHost
 import com.edity.app.design.PageFrame
+import com.edity.app.design.WIDE
+import com.edity.app.design.windowWidthDp
 import com.edity.app.editor.EditorScreens
 import com.edity.app.editor.media.ProjectShelf
 import com.edity.app.employer.EmployerScreens
@@ -45,9 +48,11 @@ import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Nav
 import com.edity.app.nav.NavHost
+import com.edity.app.nav.RailSpace
 import com.edity.app.nav.StartRoute
 import com.edity.app.nav.TabBar
 import com.edity.app.nav.TabBarSpace
+import com.edity.app.nav.TabRail
 import com.edity.app.safety.SafetySheets
 import com.edity.app.start.OfflineNotice
 import com.edity.app.start.StartScreens
@@ -60,11 +65,13 @@ fun App(nav: Nav, back: OnBackPressedDispatcher) = EdityTheme {
     CompositionLocalProvider(LocalNav provides nav, LocalBackDispatcher provides back, LocalSignIn provides { nav.withAccount {} }) {
         KeepFresh(nav)
         if (AppConfig.now.update == "required") return@CompositionLocalProvider UpdateScreen()
+        val wide = windowWidthDp >= WIDE
         OverlayHost {
             Box(Modifier.fillMaxSize()) {
-                NavHost(nav) { Screen(it, nav) }
+                TabRail(nav, wide, Modifier.align(Alignment.CenterStart).zIndex(1f))
+                NavHost(nav) { Screen(it, nav, wide) }
                 if (nav.top.route !is StartRoute) OfflineNotice(Modifier.align(Alignment.BottomCenter))
-                TabBar(nav, Modifier.align(Alignment.BottomCenter))
+                if (!wide) TabBar(nav, Modifier.align(Alignment.BottomCenter))
             }
             SafetySheets(nav)
             Gate(nav)
@@ -73,8 +80,14 @@ fun App(nav: Nav, back: OnBackPressedDispatcher) = EdityTheme {
 }
 
 @Composable
-private fun Screen(entry: Entry, nav: Nav) {
-    val frame = remember(entry.id) { if (entry.depth == 0) PageFrame(below = TabBarSpace) else PageFrame(onBack = { nav.back() }) }
+private fun Screen(entry: Entry, nav: Nav, wide: Boolean) {
+    val frame = remember(entry.id, wide) {
+        when {
+            entry.depth > 0 -> PageFrame(onBack = { nav.back() })
+            wide -> PageFrame(beside = RailSpace)
+            else -> PageFrame(below = TabBarSpace)
+        }
+    }
     CompositionLocalProvider(LocalPageFrame provides frame) {
         when (val route = entry.route) {
             is StartRoute -> StartScreens(route)

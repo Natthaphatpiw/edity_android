@@ -84,7 +84,8 @@ internal fun SheetPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val top = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
-    val under = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + LocalPageFrame.current.below
+    val frame = LocalPageFrame.current
+    val under = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + frame.below
     val low = typing() || windowHeightDp < 480
     // a camera at the side pushes the words in, the white goes on to the glass
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
@@ -93,7 +94,7 @@ internal fun SheetPage(
     var barTall by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     val veil by animateFloatAsState(if (state.value == 0) 0f else 1f, Motion.quick())
-    Column(modifier.fillMaxSize().sky(Sky.Tall).windowInsetsPadding(WindowInsets.ime)) {
+    Column(modifier.fillMaxSize().sky(Sky.Tall).windowInsetsPadding(WindowInsets.ime).padding(start = frame.beside)) {
         BoxWithConstraints(Modifier.weight(1f)) {
             val side = ((maxWidth - edge * 2 - Space.reading) / 2).coerceAtLeast(0.dp) + edge + Space.text
             Column(Modifier.fillMaxSize().verticalScroll(state)) {
@@ -108,7 +109,7 @@ internal fun SheetPage(
                     }
                 }
             }
-            if (bottom == null && LocalPageFrame.current.below == 0.dp) SystemButtonsVeil(Modifier.align(Alignment.BottomCenter))
+            if (bottom == null && frame.below == 0.dp) SystemButtonsVeil(Modifier.align(Alignment.BottomCenter))
             Box(Modifier.fillMaxWidth().onSizeChanged { barTall = with(density) { it.height.toDp() } }.skyVeil(Sky.Tall) { veil }.padding(top = top, bottom = 6.dp)) {
                 if (bar != null) Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = side - Space.text + Space.screen), contentAlignment = Alignment.Center) {
                     if (title != null) Heading(title, Modifier.padding(horizontal = 58.dp), style = Type.Lg.semibold, align = TextAlign.Center, maxLines = 2)

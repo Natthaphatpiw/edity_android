@@ -86,6 +86,8 @@ internal fun TabBar(nav: Nav, modifier: Modifier = Modifier) {
     }
 }
 
+internal fun Tab.spoken(count: Int?) = if (count != null && count > 0) "$label รอคุณ $count รายการ" else label
+
 /** how the capsule is laid out: a phone of 360dp has less room than one of 400 */
 private class Fit(val round: Dp, val gap: Dp, val edge: Dp, val inside: Dp, val star: Dp)
 private val Wide = Fit(round = 52.dp, gap = 6.dp, edge = 7.dp, inside = 18.dp, star = 32.dp)
@@ -124,7 +126,7 @@ private fun Place(tab: Tab, current: Boolean, count: Int?, fit: Fit, modifier: M
                 .press(Corner.pill, role = Role.Tab, onInk = current, onClick = onClick)
                 .semantics {
                     selected = current
-                    contentDescription = if (count != null && count > 0) "${tab.label} รอคุณ $count รายการ" else tab.label
+                    contentDescription = tab.spoken(count)
                 }
                 .height(fit.round)
                 .widthIn(min = fit.round)

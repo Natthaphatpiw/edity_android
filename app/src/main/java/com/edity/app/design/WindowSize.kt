@@ -12,6 +12,9 @@ internal val windowHeightDp: Int
 internal val windowWidthDp: Int
     @Composable get() = (LocalWindowInfo.current.containerSize.width / LocalDensity.current.density).roundToInt()
 
+/** From here on the tabs stand at the left, lists are grids and two things stand side by side. Only the window counts, not the device */
+internal const val WIDE = 840
+
 /** A tablet on its side, a large fold, a phone held sideways: a room of two parts shows both at once, as the web does */
 internal val fitsTwoColumns: Boolean
-    @Composable get() = windowWidthDp >= 840
+    @Composable get() = windowWidthDp >= WIDE
