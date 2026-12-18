@@ -65,6 +65,8 @@ internal class EditorTips {
 
     private fun tips(model: EditorModel, exported: Boolean): List<Tip> {
         val n = model.project.clips.size
+        // nothing to say about an empty timeline: the card on the picture already says what to do, and a tip would lie over it
+        if (n == 0) return emptyList()
         return listOf(
             Tip("first-clip", first, "มีคลิปบนไทม์ไลน์แล้ว ลองกดเล่นดูหนึ่งรอบก่อน จะเห็นว่าช่วงไหนควรตัดออก"),
             Tip("text", model.clip?.isText == true, "เลือกข้อความอยู่ กดที่น้อง Edity แล้วพิมพ์บอกได้ เช่น ให้ใหญ่ขึ้น หรือย้ายมากลางจอ"),
