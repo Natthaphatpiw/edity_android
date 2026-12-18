@@ -27,6 +27,7 @@ import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Space
 import com.edity.app.design.Video
 import com.edity.app.design.VideoBar
+import com.edity.app.design.WhiteBarMarks
 import com.edity.app.design.rememberVideo
 
 /** a clip over the whole screen, playing at once; [url] null closes it */
@@ -36,6 +37,7 @@ internal fun ClipOverlay(url: String?, onClose: () -> Unit) {
     InOverlay {
         val video = rememberVideo(url)
         BackHandler(onBack = onClose)
+        WhiteBarMarks()
         LaunchedEffect(video) { video.play() }
         Box(Modifier.fillMaxSize().background(Palette.Ink).pointerInput(Unit) { detectTapGestures { } }) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

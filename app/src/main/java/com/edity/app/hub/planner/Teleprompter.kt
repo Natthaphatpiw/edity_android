@@ -60,6 +60,7 @@ import com.edity.app.design.Palette
 import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.WhiteBarMarks
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.semibold
@@ -75,6 +76,7 @@ private var prompterMirror by Store.flag("prompter.mirror", false)
 fun Teleprompter(paragraphs: List<String>, onClose: () -> Unit) = InOverlay {
     BackHandler(onBack = onClose)
     FilmingWindow()
+    WhiteBarMarks()
     var speed by remember { mutableIntStateOf(prompterSpeed.toInt()) }
     var size by remember { mutableIntStateOf(prompterSize.toInt()) }
     var mirror by remember { mutableStateOf(prompterMirror) }

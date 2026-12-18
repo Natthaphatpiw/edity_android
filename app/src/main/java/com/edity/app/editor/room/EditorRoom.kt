@@ -48,6 +48,7 @@ import com.edity.app.design.Ground
 import com.edity.app.design.LocalGround
 import com.edity.app.design.Palette
 import com.edity.app.design.Sky
+import com.edity.app.design.WhiteBarMarks
 import com.edity.app.design.cardShadow
 import com.edity.app.design.sky
 import com.edity.app.editor.chat.ChatCall
@@ -166,6 +167,7 @@ private fun LowerHalf(model: EditorModel, timeline: TimelineState, chat: EditorC
 /** no bars over the picture while it has the whole screen */
 @Composable
 private fun WholeScreen(on: Boolean) {
+    if (on) WhiteBarMarks()
     val view = LocalView.current
     val window = LocalContext.current.activity.window
     DisposableEffect(on) {

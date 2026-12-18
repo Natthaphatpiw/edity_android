@@ -57,6 +57,7 @@ import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.WhiteBarMarks
 import com.edity.app.design.press
 import com.edity.app.design.tabular
 import kotlinx.coroutines.launch
@@ -107,6 +108,7 @@ private fun PhotoViewer(urls: List<String>, of: String, start: Int, onClose: () 
     val focus = remember { FocusRequester() }
     fun go(to: Int): Boolean { if (to in urls.indices) scope.launch { pager.animateScrollToPage(to) }; return true }
     BackHandler(onBack = onClose)
+    WhiteBarMarks()
     LaunchedEffect(Unit) { focus.requestFocus() }
     Box(
         Modifier.fillMaxSize().background(Palette.Ink).semantics { paneTitle = "รูปของ $of" }.focusRequester(focus)
