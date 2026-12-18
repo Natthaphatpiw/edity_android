@@ -63,6 +63,7 @@ import com.edity.app.safety.OtherPerson
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
 import com.edity.app.safety.pastEdge
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 import com.edity.app.shared.RatingText
 
@@ -83,13 +84,13 @@ internal fun JobOffers(page: JobPage) {
         accept.error?.let { Notice(it.message, Modifier.padding(top = 10.dp), NoticeTone.Bad) }
         if (offers.isEmpty()) EmptyState(
             if (job.isOpen) "ยังไม่มีข้อเสนอ" else "ไม่มีข้อเสนอ", icon = DuoIcon.Clock,
-            text = if (job.isOpen) "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" else "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่",
-            action = if (job.isOpen) null else "ลงประกาศใหม่", onAction = { nav.postAgain(job) },
+            text = if (job.removed) "ครีเอเตอร์ไม่เห็นประกาศนี้แล้ว จึงยื่นข้อเสนอเข้ามาไม่ได้" else if (job.isOpen) "ครีเอเตอร์จะเห็นประกาศนี้ในหน้างานจากแบรนด์" else "ประกาศนี้ปิดรับไปโดยไม่มีข้อเสนอ ถ้ายังอยากหาครีเอเตอร์ ให้ลงประกาศใหม่",
+            action = if (job.isOpen || job.removed) null else "ลงประกาศใหม่", onAction = { nav.postAgain(job) },
         )
         offers.forEachIndexed { i, p ->
             if (i > 0) Hairline()
             OfferRow(
-                p, alone = offers.size == 1, busy = accept.busy && picking == p.id, enabled = !accept.busy,
+                p, taken = !job.removed, alone = offers.size == 1, busy = accept.busy && picking == p.id, enabled = !accept.busy,
                 onWho = { nav.open(MarketRoute.CreatorDetail(p.creator?.handle?.ifEmpty { null } ?: p.creatorId)) },
             ) {
                 picking = p.id
@@ -110,8 +111,9 @@ internal fun JobOffers(page: JobPage) {
     )
 }
 
+/** [taken] offers are still taken: nobody can be hired from a post the Edity team took down */
 @Composable
-private fun OfferRow(p: Proposal, alone: Boolean, busy: Boolean, enabled: Boolean, onWho: () -> Unit, onAccept: () -> Unit) {
+private fun OfferRow(p: Proposal, taken: Boolean, alone: Boolean, busy: Boolean, enabled: Boolean, onWho: () -> Unit, onAccept: () -> Unit) {
     val who = p.creator
     val name = who?.name?.ifEmpty { null } ?: "ครีเอเตอร์คนนี้"
     Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -132,7 +134,7 @@ private fun OfferRow(p: Proposal, alone: Boolean, busy: Boolean, enabled: Boolea
             // the date goes under the button where there is no room beside it
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (p.status == "accepted") Tag("รับข้อเสนอนี้แล้ว", tone = TagTone.Good)
-                else PillButton(
+                else if (taken) PillButton(
                     if (busy) "กำลังสร้างออเดอร์" else if (p.price > 0) "รับข้อเสนอ ไปชำระเงิน" else "รับข้อเสนอ", onAccept,
                     kind = if (alone) ButtonKind.Ink else ButtonKind.Line, enabled = enabled || busy, busy = busy,
                 )

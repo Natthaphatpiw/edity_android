@@ -73,6 +73,7 @@ import com.edity.app.market.pct
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.removed
 import com.edity.app.shared.CallError
 import com.edity.app.shared.ChipPick
 import com.edity.app.shared.ChipPicks
@@ -104,7 +105,8 @@ fun ServiceEditScreen(route: HubRoute.ServiceEdit) {
         }
     }
     val s = start.data
-    val missing = id != null && s != null && s.service == null
+    // what the Edity team took down cannot be edited either
+    val missing = id != null && s != null && s.service?.removed != false
     var draft by rememberSaveable(stateSaver = jsonSaver<ServiceDraft?>()) { mutableStateOf(null) }
     var first by rememberSaveable(stateSaver = jsonSaver<ServiceDraft?>()) { mutableStateOf(null) }
     var tried by rememberSaveable { mutableStateOf(false) }
@@ -112,7 +114,7 @@ fun ServiceEditScreen(route: HubRoute.ServiceEdit) {
     val f = draft
     val leave = askBeforeLeaving(f != null && f != first)
     val save = action("save service")
-    val live = s?.service?.status == "published"
+    val live = !missing && s?.service?.status == "published"
     val open = s?.profile?.creator?.status == "published"
     val density = LocalDensity.current
     val top = remember { BringIntoViewRequester() }
@@ -148,7 +150,7 @@ fun ServiceEditScreen(route: HubRoute.ServiceEdit) {
         }),
     ) {
         Loaded(start, skeleton = { EdityCard { SkeletonRows(5) } }) {
-            if (missing) return@Loaded EdityCard { EmptyState("ไม่พบบริการนี้ในบัญชีของคุณ", icon = DuoIcon.Store, action = "กลับไปรายการบริการ", onAction = { nav.back() }) }
+            if (missing) return@Loaded EdityCard { EmptyState(s?.service?.title ?: "ไม่พบบริการนี้ในบัญชีของคุณ", text = s?.service?.let { Labels.removedNotes["service"] }, icon = DuoIcon.Store, action = "กลับไปรายการบริการ", onAction = { nav.back() }) }
             if (f == null) return@Loaded
             Column(verticalArrangement = Arrangement.spacedBy(Space.cards)) {
                 if (id == null) Text("หนึ่งบริการคือหนึ่งอย่างที่คุณรับทำ ถ้ารับหลายแบบ แยกเป็นหลายบริการจะหาเจอง่ายกว่า", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.N700)

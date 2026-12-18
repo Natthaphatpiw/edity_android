@@ -55,6 +55,7 @@ import com.edity.app.hub.planner.open
 import com.edity.app.market.FormCard
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.removed
 
 /** what the public page shows and how it looks */
 @Composable
@@ -68,7 +69,7 @@ internal fun KitDesign(source: KitSource, c: MediaKitConfig, onChange: (MediaKit
                 SwitchRow("ผู้ติดตามและยอดดูเฉลี่ย", c.showStats, { onChange(c.copy(showStats = it)) }, sub = "เมื่อโพสต์จากแพลนเนอร์มียอดดูครบ 3 คลิป ยอดดูเฉลี่ยจะคิดจากโพสต์จริงแทนตัวเลขในโปรไฟล์")
                 Hairline()
                 SwitchRow("เรตการ์ด", c.showRateCard, { onChange(c.copy(showRateCard = it)) }, sub = "ดึงจากบริการที่เปิดขายอยู่")
-                if (c.showRateCard && source.services.none { it.status == "published" }) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (c.showRateCard && source.services.none { it.status == "published" && !it.removed }) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("ยังไม่มีบริการที่เปิดขาย", style = Type.Sm, color = Palette.Ink2)
                     LinkButton("ไปตั้งราคา", { nav.open(HubRoute.Services) })
                 }

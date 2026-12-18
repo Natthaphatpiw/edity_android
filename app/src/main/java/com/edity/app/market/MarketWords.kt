@@ -9,13 +9,14 @@ import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.PlatformStat
 import com.edity.app.market.order.path
+import com.edity.app.safety.removed
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 
 // Sentences the market says about a job, an order and a creator, the same on every screen.
 
@@ -41,7 +42,7 @@ object Wish {
     const val ThreeHooksSub = "เนื้อคลิปเดียวกัน เปิดต่างกัน 3 แบบ เอาไปลองยิงแอดดูว่าแบบไหนคนดูต่อ"
 }
 
-val JobPost.isOpen get() = status == "open"
+val JobPost.isOpen get() = status == "open" && !removed
 
 /** a product swap or a post on commission has no fee to show */
 val JobPost.pay

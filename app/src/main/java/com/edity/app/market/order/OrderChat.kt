@@ -52,6 +52,7 @@ import com.edity.app.safety.ClosedChat
 import com.edity.app.safety.ReportFlag
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.closed
+import com.edity.app.safety.removed
 import com.edity.app.safety.them
 import com.edity.app.shared.Facts
 
@@ -83,7 +84,7 @@ internal fun OrderChat(desk: OrderDesk, d: OrderView, pad: PaddingValues, state:
                     if (l.message.from == "system") Aside(l.message.text.replace(" · ", ", "))
                     else Bubble(l.message, mine = l.message.from == me, name = if (l.message.from == "buyer") o.buyerName else o.creatorName) {
                         // only on what the other side wrote
-                        if (l.message.from != d.party && !d.actingAsDemoCreator) ReportFlag(Reportable("message", l.message.id, l.message.text, o.id), "รายงานข้อความนี้", Modifier.asTallAsWords(), d.them)
+                        if (l.message.from != d.party && !d.actingAsDemoCreator && !l.message.removed) ReportFlag(Reportable("message", l.message.id, l.message.text, o.id), "รายงานข้อความนี้", Modifier.asTallAsWords(), d.them)
                     }
             }
         }
@@ -128,9 +129,10 @@ private fun Bubble(m: OrderMessage, mine: Boolean, name: String, flag: @Composab
         verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
     ) {
         val shape = RoundedCornerShape(if (mine) round else near, if (mine) near else round, round, round)
-        Box(Modifier.widthIn(max = BubbleWidth).then(if (mine) Modifier.background(Palette.Ink, shape) else Modifier.raised(shape)).padding(horizontal = 16.dp, vertical = 11.dp)) {
-            SelectionContainer { Text(m.text, color = if (mine) Palette.Card else Palette.Ink) }
+        Box(Modifier.widthIn(max = BubbleWidth).then(if (m.removed) Modifier.background(Palette.N200, shape) else if (mine) Modifier.background(Palette.Ink, shape) else Modifier.raised(shape)).padding(horizontal = 16.dp, vertical = 11.dp)) {
+            SelectionContainer { Text(m.text, color = if (m.removed) Palette.Ink2 else if (mine) Palette.Card else Palette.Ink) }
         }
+        if (m.removed) Text(Labels.removedNotes["message"].orEmpty(), Modifier.widthIn(max = BubbleWidth).padding(horizontal = 4.dp), style = Type.Xs, color = Palette.Bad, align = if (mine) TextAlign.End else TextAlign.Start)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Facts(name, thDate(m.at, withTime = true), modifier = Modifier.padding(horizontal = 4.dp), style = Type.Xs)
             flag()

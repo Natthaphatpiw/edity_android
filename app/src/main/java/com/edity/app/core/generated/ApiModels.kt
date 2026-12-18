@@ -636,6 +636,17 @@ object PlannerStatuss {
     val all = listOf("idea", "script", "shoot", "edit", "ready", "posted")
 }
 
+/** one of [RemovableTargets], or a newer value this version does not know */
+typealias RemovableTarget = String
+
+object RemovableTargets {
+    const val JOB = "job"
+    const val MESSAGE = "message"
+    const val SERVICE = "service"
+    const val REVIEW = "review"
+    val all = listOf("job", "message", "service", "review")
+}
+
 /** one of [ReportOutcomes], or a newer value this version does not know */
 typealias ReportOutcome = String
 
@@ -1179,6 +1190,8 @@ data class Campaign(
     val jobId: String? = null,
     /** that post takes applications right now (GET /v1/employer/campaigns/:id only) */
     val jobOpen: Boolean? = null,
+    /** the Edity team took that post down: nobody new can be invited or hired (GET /v1/employer/campaigns/:id only) */
+    val jobRemoved: Boolean? = null,
     /** hires are paid from this prepaid pack */
     val packOrderId: String? = null,
     val memberCount: Double? = null,
@@ -1254,6 +1267,7 @@ data class CampaignMemberOrder(
     val reviewToken: String? = null,
     val postUrl: String = "",
     val dueAt: String? = null,
+    val stuck: Boolean? = null,
 )
 
 @Serializable
@@ -1755,6 +1769,8 @@ data class CreatorService(
     val createdAt: String = "",
     /** draft: only its owner sees it · paused: hidden for now · published: listed */
     val status: String = "",
+    /** the Edity team took it down, whatever `status` says: only its owner still gets it (REMOVED_NOTES) */
+    val removedAt: String? = null,
 )
 
 @Serializable
@@ -2413,6 +2429,8 @@ data class JobPost(
     val campaignId: String? = null,
     /** the campaign runs on a prepaid pack: every creator gets this much, and an offer cannot change it (GET /jobs/:id) */
     val fixedPrice: Double? = null,
+    /** the Edity team took it down, whatever `status` says: only its owner still gets it, and nobody can be hired from it */
+    val removedAt: String? = null,
 )
 
 @Serializable
@@ -2606,6 +2624,7 @@ data class Order(
     val events: List<OrderEvent> = emptyList(),
     val deliveries: List<OrderDelivery> = emptyList(),
     val messages: List<OrderMessage> = emptyList(),
+    /** `removedAt`: the Edity team took it down, and only the buyer who wrote it still gets it */
     val review: OrderReview? = null,
     /** contact details unlock once the order is paid (like Fastwork) */
     val contactUnlocked: Boolean = false,
@@ -2646,6 +2665,8 @@ data class Order(
     val chatClosed: Boolean? = null,
     /** the block is the viewer's own: DELETE /v1/safety/blocks/:id opens the chat again */
     val blockId: String? = null,
+    /** not paid yet, and the service or job post it came from was taken down by the Edity team: it can only be cancelled */
+    val sourceRemoved: Boolean? = null,
     val createdAt: String = "",
 )
 
@@ -2671,6 +2692,8 @@ data class OrderMessage(
     val at: String = "",
     val from: OrderParty = "",
     val text: String = "",
+    /** the Edity team took it down: the other side does not get it any more, only whoever wrote it */
+    val removedAt: String? = null,
 )
 
 @Serializable
@@ -2685,6 +2708,8 @@ data class OrderReview(
     val scores: OrderReviewScores = OrderReviewScores(),
     val text: String = "",
     val at: String = "",
+    /** the Edity team took it down: only whoever wrote it still gets it, and it counts in no average */
+    val removedAt: String? = null,
 )
 
 @Serializable
@@ -3383,6 +3408,8 @@ data class ServiceCard(
     val createdAt: String = "",
     /** draft: only its owner sees it · paused: hidden for now · published: listed */
     val status: String = "",
+    /** the Edity team took it down, whatever `status` says: only its owner still gets it (REMOVED_NOTES) */
+    val removedAt: String? = null,
 )
 
 @Serializable

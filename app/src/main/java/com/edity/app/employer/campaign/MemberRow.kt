@@ -67,8 +67,8 @@ internal fun MemberRow(d: CampaignDetail, m: CampaignMember, feePct: Double) {
     val c = d.campaign
     val o = m.order
     val ships = o != null && (o.status == OrderStatuss.IN_PROGRESS || o.status == OrderStatuss.REVISION_REQUESTED)
-    val myMove = o != null && o.status in listOf(OrderStatuss.AWAITING_PAYMENT, OrderStatuss.DRAFT_SUBMITTED, OrderStatuss.POSTED)
-    val hires = m.status == CampaignMemberStatuss.APPLIED && !c.ended
+    val myMove = o != null && o.stuck != true && o.status in listOf(OrderStatuss.AWAITING_PAYMENT, OrderStatuss.DRAFT_SUBMITTED, OrderStatuss.POSTED)
+    val hires = m.status == CampaignMemberStatuss.APPLIED && !c.ended && c.jobRemoved != true
     var hiring by rememberSaveable { mutableStateOf(false) }
     var shipping by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
@@ -78,7 +78,7 @@ internal fun MemberRow(d: CampaignDetail, m: CampaignMember, feePct: Double) {
         Tag(
             (if (o != null && m.status != CampaignMemberStatuss.SHIPPED) Labels.orderStatus[o.status] else Labels.campaignMemberStatus[m.status]).orEmpty(),
             // sky waits for the employer, green is done, red has a problem
-            tone = when { o == null -> if (m.status == CampaignMemberStatuss.APPLIED) TagTone.Sky else TagTone.Plain; o.status == OrderStatuss.COMPLETED -> TagTone.Good; o.status == OrderStatuss.DISPUTED -> TagTone.Bad; myMove -> TagTone.Sky; else -> TagTone.Plain },
+            tone = when { o == null -> if (m.status == CampaignMemberStatuss.APPLIED && c.jobRemoved != true) TagTone.Sky else TagTone.Plain; o.status == OrderStatuss.COMPLETED -> TagTone.Good; o.status == OrderStatuss.DISPUTED -> TagTone.Bad; myMove -> TagTone.Sky; else -> TagTone.Plain },
         )
         if (ships && !o?.dueAt.isNullOrEmpty()) Text("ส่งร่างภายใน ${thDate(o?.dueAt)}", style = Type.Sm, color = Palette.Ink2)
         if (o == null && m.message.isNotEmpty()) Text("“${m.message}”", style = Type.Sm, color = Palette.Ink2, maxLines = 4)
@@ -87,7 +87,7 @@ internal fun MemberRow(d: CampaignDetail, m: CampaignMember, feePct: Double) {
             else if (c.sendsProduct && o.status == OrderStatuss.AWAITING_PAYMENT) Text("สินค้าส่งได้หลังชำระเงิน", style = Type.Sm, color = Palette.Ink2)
             MemberClip(o)
             if (o.sparkCode.isNotEmpty()) CodeLine("โค้ด Spark Ads", o.sparkCode, "คัดลอกโค้ดแล้ว")
-            val label = when (o.status) { OrderStatuss.AWAITING_PAYMENT -> if (m.isDemo) "ซ้อมจ่าย" else "ชำระคนนี้"; OrderStatuss.DRAFT_SUBMITTED -> "ตรวจร่าง"; OrderStatuss.POSTED -> "ยืนยันโพสต์"; else -> "เปิดห้องงาน" }
+            val label = if (o.stuck == true) "ไปต่อไม่ได้ ดูออเดอร์" else when (o.status) { OrderStatuss.AWAITING_PAYMENT -> if (m.isDemo) "ซ้อมจ่าย" else "ชำระคนนี้"; OrderStatuss.DRAFT_SUBMITTED -> "ตรวจร่าง"; OrderStatuss.POSTED -> "ยืนยันโพสต์"; else -> "เปิดห้องงาน" }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ships && c.sendsProduct && o.trackingNo.isEmpty()) PillButton("ใส่เลขพัสดุ", { shipping = true }, kind = ButtonKind.Line)
                 PillButton(label, { nav.open(MarketRoute.OrderRoom(o.id)) }, kind = ButtonKind.Line)

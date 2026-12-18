@@ -67,6 +67,7 @@ import com.edity.app.market.fees
 import com.edity.app.nav.EmployerRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.RemovedLine
 import com.edity.app.shared.CallError
 import com.edity.app.shared.Facts
 import kotlinx.serialization.json.JsonElement
@@ -94,13 +95,13 @@ fun CampaignScreen(route: EmployerRoute.Campaign) {
         Changes.tell("campaigns", "jobs")
     }
     val c = one.data?.campaign
-    val owed = one.data?.members.orEmpty().count { it.order?.status == OrderStatuss.AWAITING_PAYMENT && !it.isDemo }
+    val owed = one.data?.members.orEmpty().count { it.order?.status == OrderStatuss.AWAITING_PAYMENT && it.order.stuck != true && !it.isDemo }
     val ready = one.data?.members.orEmpty().any { it.order == null && it.status == CampaignMemberStatuss.APPLIED }
     val live = c != null && !c.ended
     Page(
         "แคมเปญ", onRefresh = { one.refresh() },
         actions = if (!live) null else ({ RoundIconButton("แก้แคมเปญ", { nav.open(EmployerRoute.CampaignEdit(id)) }, glyph = Glyph.Edit) }),
-        bottom = if (!live) null else ({ PillButton("ชวนครีเอเตอร์", { nav.open(EmployerRoute.CampaignInvite(id)) }, Modifier.fillMaxWidth(), kind = if (owed > 0 || ready) ButtonKind.Line else ButtonKind.Ink, size = ButtonSize.Large) }),
+        bottom = if (!live || c.jobRemoved == true) null else ({ PillButton("ชวนครีเอเตอร์", { nav.open(EmployerRoute.CampaignInvite(id)) }, Modifier.fillMaxWidth(), kind = if (owed > 0 || ready) ButtonKind.Line else ButtonKind.Ink, size = ButtonSize.Large) }),
     ) {
         loaded(one, { EdityCard { SkeletonRows(5) } }) { d ->
             item("head") {
@@ -113,15 +114,17 @@ fun CampaignScreen(route: EmployerRoute.Campaign) {
                 }
             }
             said?.let { item("said") { Notice(it) } }
+            if (d.campaign.jobRemoved == true) item("removed") { RemovedLine("ทีม Edity นำประกาศรับสมัครของแคมเปญนี้ออกแล้ว จึงชวนหรือจ้างคนเพิ่มไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม") }
             if (owed > 0) item("pay") { PayAll(owed) { nav.open(MarketRoute.Checkout(PaymentKinds.CAMPAIGN, id)) } }
             item("crew") { Crew(d, feePct) }
             item("board") {
                 val open = d.campaign.jobOpen == true
+                val gone = d.campaign.jobRemoved == true
                 EdityCard {
-                    CardHead("รับสมัครบนบอร์ดงาน", sub = if (open) "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในรายชื่อนี้เอง" else if (d.campaign.ended) "ปิดรับแล้ว" else "ปิดอยู่ มีเฉพาะคนที่คุณชวน")
+                    CardHead("รับสมัครบนบอร์ดงาน", sub = if (gone) "ทีม Edity นำประกาศออกแล้ว เปิดรับสมัครไม่ได้" else if (open) "เปิดรับอยู่ ครีเอเตอร์ที่ยื่นเข้ามาจะขึ้นในรายชื่อนี้เอง" else if (d.campaign.ended) "ปิดรับแล้ว" else "ปิดอยู่ มีเฉพาะคนที่คุณชวน")
                     if (!finishing) CallError(change.error, Modifier.padding(top = 10.dp), EmployerRoute.EmployerPlan)
                     FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!d.campaign.ended) PillButton(if (open) "ปิดรับสมัคร" else "เปิดรับสมัคร", { patch(if (open) "ปิดรับสมัครแล้ว" else "เปิดรับสมัครบนบอร์ดงานแล้ว", "publish" to !open) }, kind = ButtonKind.Line, enabled = !change.busy)
+                        if (!d.campaign.ended && !gone) PillButton(if (open) "ปิดรับสมัคร" else "เปิดรับสมัคร", { patch(if (open) "ปิดรับสมัครแล้ว" else "เปิดรับสมัครบนบอร์ดงานแล้ว", "publish" to !open) }, kind = ButtonKind.Line, enabled = !change.busy)
                         if (!d.campaign.jobId.isNullOrEmpty()) PillButton("ดูประกาศ", { nav.open(MarketRoute.JobDetail(d.campaign.jobId)) }, kind = ButtonKind.Line)
                         if (d.campaign.ended) PillButton("เปิดแคมเปญอีกครั้ง", { patch("เปิดแคมเปญอีกครั้งแล้ว", "status" to "active") }, kind = ButtonKind.Line, enabled = !change.busy)
                         else PillButton("จบแคมเปญ", { finishing = true }, kind = ButtonKind.Line, enabled = !change.busy)
@@ -150,12 +153,13 @@ private fun PayAll(n: Int, onPay: () -> Unit) = SkyCard {
 private fun Crew(d: CampaignDetail, feePct: Double) {
     val nav = LocalNav.current
     val c = d.campaign
-    val ready = d.members.count { it.order == null && it.status == CampaignMemberStatuss.APPLIED }
+    val ready = if (c.jobRemoved == true) 0 else d.members.count { it.order == null && it.status == CampaignMemberStatuss.APPLIED }
     val check = d.members.count { it.order?.status == OrderStatuss.DRAFT_SUBMITTED || it.order?.status == OrderStatuss.POSTED }
     val todo = listOfNotNull(if (ready > 0) "$ready คนพร้อมรับงาน กดจ้างคนที่ใช่ได้เลย" else null, if (check > 0) "$check งานรอคุณตรวจ" else null)
     EdityCard {
         if (d.members.isEmpty()) {
             if (c.ended) EmptyState("แคมเปญนี้จบแล้วโดยไม่ได้จ้างใคร", icon = DuoIcon.Users)
+            else if (c.jobRemoved == true) EmptyState("ยังไม่มีครีเอเตอร์ในแคมเปญ", icon = DuoIcon.Users)
             else EmptyState(
                 "ยังไม่มีครีเอเตอร์ในแคมเปญ", text = if (c.jobOpen == true) "ประกาศเปิดรับอยู่ คนที่สนใจจะขึ้นที่นี่เอง หรือจะชวนคนที่ชอบก่อนก็ได้" else "ชวนคนที่ชอบได้ทีละหลายคน หรือเปิดรับสมัครบนบอร์ดงาน",
                 icon = DuoIcon.Users, action = "ให้ AI ช่วยหา", onAction = { nav.open(EmployerRoute.Find) },

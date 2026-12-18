@@ -65,8 +65,11 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.nav.Tab
 import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.REMOVED
+import com.edity.app.safety.RemovedNote
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 
 /** One job post. A creator reads the work and sends an offer; whoever posted it sees the offers and picks */
@@ -87,6 +90,7 @@ fun JobDetailScreen(route: MarketRoute.JobDetail) {
     ) {
         loaded(page, skeleton = { CardSkeletons(210.dp) }) { p ->
             item(key = "title") { JobTitle(p.job) }
+            if (p.job.removed) item(key = "removed") { RemovedNote("job") }
             p.mine?.let { item(key = "mine") { SentOffer(it) { nav.openTab(Tab.Chat) } } }
             if (p.isOwner) item(key = "offers") { JobOffers(p) }
             item(key = "money") { JobMoneyCard(p.job) }
@@ -133,7 +137,7 @@ private fun JobMoneyCard(job: JobPost) {
         PairRow("รับ", "${job.creatorsWanted.coerceAtLeast(1.0).whole} คน")
         if (job.due.isNotEmpty()) PairRow("ส่งงานภายใน", thDate(job.due))
         PairRow("ข้อเสนอ", "${job.proposalCount.whole} รายการ")
-        PairRow("สถานะ", if (job.isOpen) "เปิดรับข้อเสนอ" else "ปิดรับแล้ว")
+        PairRow("สถานะ", if (job.removed) REMOVED else if (job.isOpen) "เปิดรับข้อเสนอ" else "ปิดรับแล้ว")
     }
 }
 

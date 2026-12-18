@@ -10,6 +10,7 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.Paged
 import com.edity.app.core.net.await
 import com.edity.app.core.net.json
+import com.edity.app.safety.removed
 import kotlin.math.roundToLong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -42,7 +43,7 @@ fun KitSource.shown(c: MediaKitConfig): PublicMediaKit? {
     val picked = c.featuredIds.mapNotNull { id -> cr.portfolio.firstOrNull { it.id == id } }
     return k.copy(
         creator = cr.copy(mediaKit = c),
-        services = if (c.showRateCard) services.filter { it.status == "published" }.map { it.card } else emptyList(),
+        services = if (c.showRateCard) services.filter { it.status == "published" && !it.removed }.map { it.card } else emptyList(),
         avgViewsComputed = if (c.showStats) avg else 0.0,
         avgViewsFrom = if (!c.showStats || avg == 0.0) "none" else if (own) k.avgViewsFrom else "platforms",
         totalFollowers = if (c.showStats) cr.platforms.sumOf { it.followers } else 0.0,

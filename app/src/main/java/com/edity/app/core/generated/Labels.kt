@@ -96,6 +96,12 @@ object Labels {
         "shopee" to "Shopee Video",
         "x" to "X",
     )
+    val removedNotes: Map<String, String> = linkedMapOf(
+        "message" to "ทีม Edity นำข้อความนี้ออกแล้ว มีแค่คุณที่ยังเห็น",
+        "job" to "ทีม Edity นำประกาศนี้ออกแล้ว มีแค่คุณที่ยังเห็น และจ้างจากประกาศนี้ไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม",
+        "service" to "ทีม Edity นำบริการนี้ออกแล้ว มีแค่คุณที่ยังเห็น แก้ไขหรือเปิดขายไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม",
+        "review" to "ทีม Edity นำรีวิวนี้ออกแล้ว มีแค่คุณที่ยังเห็น",
+    )
     val reportOutcomes: Map<String, String> = linkedMapOf(
         "action_taken" to "ผิดกฎ จัดการแล้ว",
         "no_action" to "ไม่พบว่าผิดกฎ",
@@ -124,6 +130,10 @@ object Labels {
         "fda" to "แก้คำเสี่ยง อย.",
         "visual" to "ปรับภาพ/สินค้า",
         "hook" to "ปรับ Hook เปิด",
+    )
+    val sourceRemoved: Map<String, String> = linkedMapOf(
+        "service" to "ไปต่อไม่ได้เพราะทีม Edity นำบริการนี้ออกแล้ว ยกเลิกออเดอร์นี้ได้",
+        "job" to "ไปต่อไม่ได้เพราะทีม Edity นำประกาศงานนี้ออกแล้ว ยกเลิกออเดอร์นี้ได้",
     )
     val imageLooks: Map<String, String> = linkedMapOf(
         "photo-cutout" to "ภาพถ่ายจริงแบบไดคัท พื้นหลังโปร่ง เหมือนสติกเกอร์ตัดขอบ",

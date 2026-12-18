@@ -63,6 +63,8 @@ import com.edity.app.market.pay
 import com.edity.app.market.work.MyJobPosts
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.REMOVED
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 
 /** the employer's own job posts: open ones first with their offers, closed ones folded away */
@@ -86,13 +88,25 @@ fun MyJobsScreen() {
                     )
                 }
             } else {
-                val (open, closed) = posted.partition { it.isOpen }
+                val (removed, standing) = posted.partition { it.removed }
+                val (open, closed) = standing.partition { it.isOpen }
                 item("head") { Text("ประกาศที่คุณลงไว้ และข้อเสนอที่ครีเอเตอร์ยื่นเข้ามา ราคาที่แต่ละคนเสนอมีแค่คุณที่เห็น", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.N700) }
                 item("open") {
                     EdityCard {
                         CardHead("เปิดรับข้อเสนออยู่ ${open.size}")
                         if (open.isEmpty()) Text("ตอนนี้ไม่มีประกาศที่เปิดอยู่ ลงประกาศใหม่ได้จากปุ่มด้านบน", Modifier.padding(top = 6.dp), color = Palette.Ink2)
                         open.forEachIndexed { i, j -> key(j.id) { if (i > 0) Hairline(); OpenPost(j, boost) } }
+                    }
+                }
+                if (removed.isNotEmpty()) item("removed") {
+                    EdityCard {
+                        CardHead("$REMOVED ${removed.size}", sub = "มีแค่คุณที่ยังเห็นประกาศเหล่านี้ จ้างจากประกาศไม่ได้ งานที่จ่ายเงินแล้วทำต่อได้ตามเดิม")
+                        removed.forEachIndexed { i, j ->
+                            key(j.id) {
+                                if (i > 0) Hairline()
+                                ListRow(j.title, sub = "ได้ ${j.proposalCount.toInt()} ข้อเสนอ ลงเมื่อ ${thDate(j.createdAt)}", onClick = { nav.open(MarketRoute.JobDetail(j.id)) })
+                            }
+                        }
                     }
                 }
                 if (closed.isNotEmpty()) item("closed") {

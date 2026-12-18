@@ -5,16 +5,15 @@ import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
 import com.edity.app.core.upload.text
 import com.edity.app.safety.stuck
+import com.edity.app.safety.stuckText
 
 /** Whose move it is in an order, in one sentence, for a list. [mine] it waits for this person */
 class OrderNext(val text: String, val mine: Boolean = false, val done: Boolean = false)
 
-private val Stuck = OrderNext("ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้")
-
 /** for the employer. A parcel, an ad-only clip or a finished review changes who moves next */
 val Order.employerNext: OrderNext
     get() = when {
-        stuck -> Stuck
+        stuck -> OrderNext(stuckText.orEmpty())
         status in listOf("in_progress", "revision_requested") && waitsForParcel ->
             if (trackingNo.isNullOrEmpty()) OrderNext("คุณต้องส่งสินค้าแล้วใส่เลขพัสดุ กำหนดส่งงานเริ่มนับตอนของถึง", mine = true)
             else OrderNext("สินค้ากำลังเดินทาง รอครีเอเตอร์กดว่าได้รับของ")
@@ -37,7 +36,7 @@ val Order.employerNext: OrderNext
     }
 
 val Order.creatorNext: OrderNext
-    get() = if (stuck) Stuck else when (status) {
+    get() = if (stuck) OrderNext(stuckText.orEmpty()) else when (status) {
         "awaiting_payment" -> OrderNext("รอแบรนด์ชำระเงิน ยังไม่ต้องเริ่มทำ")
         "in_progress" -> when {
             hasTerms && creatorAgreedAt.isNullOrEmpty() -> OrderNext("อ่านข้อตกลงแล้วกดตกลงก่อนเริ่มงาน", mine = true)

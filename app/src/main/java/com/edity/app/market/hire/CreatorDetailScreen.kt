@@ -47,6 +47,7 @@ import com.edity.app.nav.MarketRoute
 import com.edity.app.safety.OtherPerson
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.removed
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -62,7 +63,7 @@ internal class CreatorPage(
 ) {
     val closed get() = creator.availability == "closed"
     /** lowest price known for one clip */
-    val rate get() = if (creator.rateFrom > 0) creator.rateFrom else services.minOfOrNull { it.startingPrice } ?: 0.0
+    val rate get() = if (creator.rateFrom > 0) creator.rateFrom else services.filter { !it.removed }.minOfOrNull { it.startingPrice } ?: 0.0
     /** the part of the profile the star works with */
     val card get() = CreatorCard(id = creator.id, handle = creator.handle, name = creator.name, avatar = creator.avatar, saved = saved)
 }
@@ -76,7 +77,7 @@ fun CreatorDetailScreen(route: MarketRoute.CreatorDetail) {
     val page = resource("creator", route.id, on = "services") { Api.get<CreatorPage>("/v1/market/creators/${route.id}") }
     var pick by rememberSaveable { mutableStateOf<String?>(null) }
     val d = page.data
-    fun packages(d: CreatorPage) = nav.open(MarketRoute.ServiceDetail(pick ?: d.services[0].id))
+    fun packages(d: CreatorPage) = nav.open(MarketRoute.ServiceDetail(pick ?: (d.services.firstOrNull { !it.removed } ?: d.services[0]).id))
     Page(
         "ครีเอเตอร์", state = list, onRefresh = page::refresh,
         actions = {

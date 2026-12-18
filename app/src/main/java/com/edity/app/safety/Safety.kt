@@ -59,8 +59,15 @@ val OrderView.blockable get() = if (actingAsDemoCreator) null else them
 
 /** one side blocked the other: nobody can write, the paid work goes on */
 val Order.closed get() = chatClosed == true
-/** blocked before any money moved: the order can only be called off */
-val Order.stuck get() = closed && status == "awaiting_payment"
+/** blocked, or its service or job post taken down, before any money moved: the order can only be called off */
+val Order.stuck get() = (closed || sourceRemoved == true) && status == "awaiting_payment"
+/** why, for the lists, in place of "pay" or "wait for the money" */
+val Order.stuckText
+    get() = when {
+        !stuck -> null
+        sourceRemoved == true -> Labels.sourceRemoved[if (serviceId.isNullOrEmpty()) "job" else "service"]
+        else -> "ไปต่อไม่ได้เพราะแชตปิดอยู่ ยกเลิกออเดอร์นี้ได้"
+    }
 /** a tip that sends people to the chat, left out when there is none */
 fun Order.tip(text: String) = if (closed) "" else text
 

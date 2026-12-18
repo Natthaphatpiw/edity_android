@@ -78,6 +78,9 @@ import com.edity.app.market.pct
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.RemovedNote
+import com.edity.app.safety.RemovedTag
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 import com.edity.app.shared.siteLink
 import kotlinx.coroutines.coroutineScope
@@ -117,7 +120,7 @@ fun ServicesScreen() {
                 }
             }
         }
-        if (open && items.any { it.status == "published" }) item("boost") { ProfileBoost() }
+        if (open && items.any { it.status == "published" && !it.removed }) item("boost") { ProfileBoost() }
     }
     DeleteService(items.firstOrNull { it.id == leaving }) { leaving = null }
 }
@@ -137,18 +140,20 @@ private fun DeleteService(s: CreatorService?, onClose: () -> Unit) {
 private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Unit) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    val live = s.status == "published"
+    val live = s.status == "published" && !s.removed
+    // what was taken down cannot be edited: its card opens the page as it was
+    val openIt = { if (s.removed) nav.open(MarketRoute.ServiceDetail(s.id)) else nav.open(HubRoute.ServiceEdit(s.id)) }
     var menu by remember { mutableStateOf(false) }
     val act = action("service ${s.id}")
     fun change(body: JsonObject) = act.run { Api.put<JsonElement>("/v1/hub/services/${s.id}", body); Changes.tell("services") }
     EdityCard {
-        Row(Modifier.pressRow { nav.open(HubRoute.ServiceEdit(s.id)) }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.pressRow(onClick = openIt), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(96.dp, 72.dp).alpha(if (live) 1f else 0.7f).background(Palette.N100, Corner.tile), contentAlignment = Alignment.Center) {
                 if (s.cover.isEmpty()) Duo(DuoIcon.Store, size = 28.dp) else NetImage(s.cover, Modifier.fillMaxSize(), shape = Corner.tile)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(s.title, style = Type.Base.medium, maxLines = 3)
-                Tag(Labels.serviceStatus[s.status].orEmpty(), tone = if (live) TagTone.Good else TagTone.Plain)
+                if (s.removed) RemovedTag() else Tag(Labels.serviceStatus[s.status].orEmpty(), tone = if (live) TagTone.Good else TagTone.Plain)
                 Facts(Labels.marketCategories[s.category], if (s.orders > 0) "ขายแล้ว ${s.orders.toInt()} ครั้ง" else "ยังไม่มีออเดอร์")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("เริ่มต้น", Modifier.alignByBaseline(), style = Type.Sm, color = Palette.Ink2)
@@ -156,11 +161,13 @@ private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Uni
                 }
             }
         }
+        if (s.removed) RemovedNote("service", Modifier.padding(top = 14.dp))
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (live) PillButton("ดูหน้าขาย", { nav.open(MarketRoute.ServiceDetail(s.id)) }, kind = ButtonKind.Line)
+                if (s.removed) PillButton("ดูบริการ", openIt, kind = ButtonKind.Line)
+                else if (live) PillButton("ดูหน้าขาย", { nav.open(MarketRoute.ServiceDetail(s.id)) }, kind = ButtonKind.Line)
                 else PillButton(if (act.busy) "กำลังเปิด" else "เปิดขาย", { change(json("publish" to true)) }, kind = ButtonKind.Line, enabled = open, busy = act.busy)
-                PillButton("แก้ไข", { nav.open(HubRoute.ServiceEdit(s.id)) }, kind = ButtonKind.Line)
+                if (!s.removed) PillButton("แก้ไข", openIt, kind = ButtonKind.Line)
             }
             if (live || s.orders == 0.0) Box {
                 RoundIconButton("ตัวเลือกของ ${s.title}", { menu = true }, glyph = Glyph.MoreVertical, enabled = !act.busy)
@@ -173,7 +180,7 @@ private fun OwnServiceCard(s: CreatorService, open: Boolean, onDelete: () -> Uni
                 })
             }
         }
-        if (!live && !open) Text("เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย", Modifier.padding(top = 10.dp), style = Type.Sm, color = Palette.Ink2)
+        if (!live && !open && !s.removed) Text("เปิดโปรไฟล์ก่อน แล้วค่อยเปิดขาย", Modifier.padding(top = 10.dp), style = Type.Sm, color = Palette.Ink2)
         act.error?.let { Notice(it.message, Modifier.padding(top = 12.dp), NoticeTone.Bad) }
     }
 }

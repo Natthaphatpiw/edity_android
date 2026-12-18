@@ -12,6 +12,7 @@ import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.PaymentOrder
 import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
+import com.edity.app.safety.removed
 import com.edity.app.safety.stuck
 import com.edity.app.safety.tip
 import java.util.Locale
@@ -37,6 +38,8 @@ internal class OrderStep(
     val text: String? = null,
     /** what the brand asked to change */
     val quote: String? = null,
+    /** what is quoted was taken down by the Edity team: a key of [Labels.removedNotes] */
+    val removed: String? = null,
     /** the agreement is read here, right above the button that accepts it */
     val terms: String? = null,
     val warning: String? = null,
@@ -59,7 +62,8 @@ internal fun stepOf(d: OrderView, checking: PaymentOrder?, skipsParcel: Boolean)
     val spark = (o.sparkAdsDays ?: 0.0) > 0
     if (o.stuck) return OrderStep(
         "ออเดอร์นี้ไปต่อไม่ได้",
-        if (o.blockId != null) "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" else "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
+        if (o.sourceRemoved == true) "ทีม Edity นำ${if (o.serviceId.isNullOrEmpty()) "ประกาศงาน" else "บริการ"}ของออเดอร์นี้ออกก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย"
+        else if (o.blockId != null) "คุณบล็อกอีกฝ่ายไว้ก่อนจ่ายเงิน เลิกบล็อกเพื่อทำต่อ หรือยกเลิกออเดอร์" else "แชตปิดก่อนจ่ายเงิน จึงจ่ายและเริ่มงานไม่ได้ ยกเลิกได้โดยไม่มีค่าใช้จ่าย",
         links = listOf(open(label("cancel"), OrderSheet.Cancel)),
     )
     return when (o.status) {
@@ -154,7 +158,10 @@ private fun toReview(o: Order, auto: String?): OrderStep {
 
 private fun OrderReview.said(who: String) = "$who ${String.format(Locale.US, "%.1f", rating)} ดาว: “$text”"
 
-private fun doneForBuyer(o: Order) = OrderStep("งานเสร็จแล้ว", "เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน", quote = o.review?.said("คุณให้"), main = if (o.review == null) open("ให้คะแนน ${o.creatorName}", OrderSheet.Rate) else null)
+private fun doneForBuyer(o: Order) = OrderStep(
+    "งานเสร็จแล้ว", "เอาคลิปไปใช้ต่อได้ตามที่ตกลงกัน", quote = o.review?.said("คุณให้"),
+    removed = if (o.review?.removed == true) "review" else null, main = if (o.review == null) open("ให้คะแนน ${o.creatorName}", OrderSheet.Rate) else null,
+)
 
 private fun doneForCreator(d: OrderView): OrderStep {
     val o = d.order

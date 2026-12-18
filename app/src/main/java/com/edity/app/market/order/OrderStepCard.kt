@@ -41,6 +41,7 @@ import com.edity.app.market.Folded
 import com.edity.app.market.WrittenBrief
 import com.edity.app.market.brief
 import com.edity.app.nav.LocalNav
+import com.edity.app.safety.RemovedNote
 import com.edity.app.shared.copyText
 import kotlinx.coroutines.delay
 
@@ -62,6 +63,7 @@ internal fun OrderStepCard(desk: OrderDesk, d: OrderView, modifier: Modifier = M
                 step.text?.takeIf { it.isNotEmpty() }?.let { Text(it, color = Palette.N700) }
             }
             step.quote?.takeIf { it.isNotEmpty() }?.let { Slip { SelectionContainer { Text(it) } } }
+            step.removed?.let { RemovedNote(it) }
             step.terms?.takeIf { it.isNotEmpty() }?.let { Slip { SelectionContainer { Text(it, style = Type.Sm) } } }
             step.warning?.let { Notice(it, tone = NoticeTone.Warn) }
             if (o.status in listOf("in_progress", "revision_requested") && d.canCreator && !o.trackingNo.isNullOrEmpty() && o.productReceivedAt.isNullOrEmpty()) Slip { ParcelNumber(o) }

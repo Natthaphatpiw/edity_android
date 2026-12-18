@@ -1,20 +1,33 @@
 package com.edity.app
 
+import com.edity.app.core.generated.CreatorService
+import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
+import com.edity.app.core.generated.OrderMessage
+import com.edity.app.core.generated.OrderReview
+import com.edity.app.core.generated.ServiceCard
 import com.edity.app.core.net.AppJson
 import com.edity.app.core.net.asJson
 import com.edity.app.core.net.json
+import com.edity.app.market.isOpen
 import com.edity.app.market.order.OrderAct
 import com.edity.app.market.order.OrderSheet
 import com.edity.app.market.order.OrderView
+import com.edity.app.market.order.creatorNext
 import com.edity.app.market.order.employerNext
 import com.edity.app.market.order.stepOf
 import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.REMOVED
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.Safety
 import com.edity.app.safety.blockable
 import com.edity.app.safety.chats
+import com.edity.app.safety.closed
+import com.edity.app.safety.removed
+import com.edity.app.safety.standing
+import com.edity.app.safety.stuck
+import com.edity.app.safety.stuckText
 import com.edity.app.safety.them
 import com.edity.app.safety.withoutChat
 import org.junit.Assert.*
@@ -82,8 +95,61 @@ class SafetyTest {
         assertEquals("เงินยังพักไว้จนกว่าจะตัดสิน", shut.text)
     }
 
+    // what an admin took down
+
+    private val gone = """"removedAt":"2026-12-18T05:00:00.000Z""""
+
+    @Test fun onlyWhatHasATimeIsTakenDown() {
+        assertTrue(AppJson.decodeFromString<OrderMessage>("""{"id":"m1","from":"buyer","text":"x",$gone}""").removed)
+        assertTrue(AppJson.decodeFromString<OrderReview>("""{"id":"r1",$gone}""").removed)
+        assertTrue(AppJson.decodeFromString<ServiceCard>("""{"id":"s1",$gone}""").removed)
+        assertTrue(AppJson.decodeFromString<CreatorService>("""{"id":"s1",$gone}""").removed)
+        // an answer from before the field, and one that was put back
+        assertFalse(AppJson.decodeFromString<CreatorService>("""{"id":"s1"}""").removed)
+        assertFalse(AppJson.decodeFromString<OrderMessage>("""{"id":"m1","removedAt":null}""").removed)
+    }
+
+    @Test fun aPostTakenDownIsNotOpen() {
+        assertTrue(AppJson.decodeFromString<JobPost>("""{"id":"j1","status":"open"}""").isOpen)
+        assertFalse(AppJson.decodeFromString<JobPost>("""{"id":"j1","status":"open",$gone}""").isOpen)
+    }
+
+    @Test fun aReviewTakenDownCountsInNoAverage() {
+        val all = AppJson.decodeFromString<List<OrderReview>>("""[{"id":"r1","rating":1,$gone},{"id":"r2","rating":5}]""")
+        assertEquals(listOf("r2"), all.standing.map { it.id })
+    }
+
+    @Test fun anOrderWhoseSourceWentCanOnlyBeCalledOff() {
+        val from = mapOf("service" to ("serviceId" to "บริการ"), "job" to ("jobId" to "ประกาศงาน"))
+        for ((what, it) in from) for (party in listOf("buyer", "creator")) {
+            val (field, word) = it
+            val o = order("awaiting_payment", ""","$field":"x1","sourceRemoved":true""")
+            val s = stepOf(room(o, party), checking = null, skipsParcel = false)
+            assertEquals("ออเดอร์นี้ไปต่อไม่ได้", s.title)
+            assertTrue(s.text.orEmpty().contains("ทีม Edity นำ${word}ของออเดอร์นี้ออก"))
+            assertNull(s.main)
+            assertEquals(listOf(OrderAct.Open(OrderSheet.Cancel)), s.links.map { it.act })
+            assertEquals(Labels.sourceRemoved[what], o.employerNext.text)
+            assertEquals(Labels.sourceRemoved[what], o.creatorNext.text)
+            assertFalse(o.employerNext.mine)
+            // the chat itself is open
+            assertFalse(o.closed)
+        }
+        // paid work goes on as it was
+        val paid = order("in_progress", ""","serviceId":"s1"""")
+        assertFalse(paid.stuck)
+        assertNull(paid.stuckText)
+    }
+
+    @Test fun theBuyerSeesTheirReviewWasTakenDown() {
+        fun step(more: String) = stepOf(room(order("completed", ""","review":{"id":"r1","rating":1,"text":"แย่"$more}"""), "buyer"), checking = null, skipsParcel = false)
+        assertNull(step("").removed)
+        assertEquals("review", step(",$gone").removed)
+        assertNull(step(",$gone").main)
+    }
+
     @Test fun wordsFollowTheHouseRules() {
-        val words = Labels.reportReasons.values + Labels.reportTargets.values + Safety.blockDetails + Safety.RECEIVED
+        val words = Labels.reportReasons.values + Labels.reportTargets.values + Safety.blockDetails + Safety.RECEIVED + REMOVED + Labels.removedNotes.values + Labels.sourceRemoved.values
         for (w in words) assertFalse(w, w.any { it in "·—–" } || w.codePoints().anyMatch { it >= 0x1F000 })
     }
 }

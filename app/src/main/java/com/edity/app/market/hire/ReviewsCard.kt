@@ -36,8 +36,11 @@ import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.semibold
 import com.edity.app.market.Stars
+import com.edity.app.safety.RemovedNote
 import com.edity.app.safety.ReportFlag
 import com.edity.app.safety.Reportable
+import com.edity.app.safety.removed
+import com.edity.app.safety.standing
 import java.util.Locale
 
 private val Sides = listOf<Pair<String, (OrderReviewScores) -> Double>>("ตอบไว" to { it.response }, "บริการ" to { it.service }, "ฝีมือ" to { it.skill }, "คุ้มราคา" to { it.value })
@@ -50,9 +53,10 @@ internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
     EdityCard {
         CardHead("รีวิวล่าสุด")
         if (reviews.isEmpty()) return@EdityCard Text("ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น", Modifier.padding(top = 4.dp), style = Type.Sm, color = Palette.Ink2)
-        if (scores) Fill(Modifier.padding(top = 12.dp, bottom = 4.dp), PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        val counted = reviews.standing
+        if (scores && counted.isNotEmpty()) Fill(Modifier.padding(top = 12.dp, bottom = 4.dp), PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
             Sides.forEach { (name, side) ->
-                val v = reviews.sumOf { side(it.scores) } / reviews.size
+                val v = counted.sumOf { side(it.scores) } / counted.size
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, Modifier.weight(1f), style = Type.Sm, color = Palette.Ink2)
                     Stars(v)
@@ -64,15 +68,16 @@ internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
             if (i > 0) Hairline()
             Box {
                 Column(Modifier.semantics(mergeDescendants = true) {}.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.padding(end = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(end = if (r.removed) 0.dp else 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(r.buyerName, Modifier.weight(1f, fill = false), style = Type.Base.medium, maxLines = 1)
                         Stars(r.rating, size = 13.dp)
                         Spacer(Modifier.weight(0.01f))
                         Text(thDate(r.at), style = Type.Sm, color = Palette.Ink2)
                     }
-                    if (r.text.isNotEmpty()) Text(r.text)
+                    if (r.text.isNotEmpty()) Text(r.text, color = if (r.removed) Palette.Ink2 else Palette.Ink)
+                    if (r.removed) RemovedNote("review", Modifier.padding(top = 4.dp))
                 }
-                ReportFlag(Reportable("review", r.id, r.text.ifEmpty { "รีวิวของ ${r.buyerName}" }), "รายงานรีวิวของ ${r.buyerName}", Modifier.align(Alignment.TopEnd).offset(x = 14.dp))
+                if (!r.removed) ReportFlag(Reportable("review", r.id, r.text.ifEmpty { "รีวิวของ ${r.buyerName}" }), "รายงานรีวิวของ ${r.buyerName}", Modifier.align(Alignment.TopEnd).offset(x = 14.dp))
             }
         }
         if (!all && reviews.size > First) PillButton("ดูรีวิวทั้งหมด ${reviews.size} รายการ", { all = true }, kind = ButtonKind.Line)

@@ -59,8 +59,10 @@ import com.edity.app.market.work.CardSkeletons
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.safety.OtherPerson
+import com.edity.app.safety.RemovedNote
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
+import com.edity.app.safety.removed
 import com.edity.app.shared.RatingText
 import com.edity.app.shared.jsonSaver
 import kotlinx.serialization.Serializable
@@ -113,6 +115,7 @@ fun ServiceDetailScreen(route: MarketRoute.ServiceDetail) {
     ) {
         loaded(page, skeleton = { CardSkeletons(230.dp) }) { p ->
             val s = p.service
+            if (s.removed) item(key = "removed") { RemovedNote("service") }
             item(key = "head") { ServiceHead(s, p.creator) { nav.open(MarketRoute.CreatorDetail(p.creator.handle)) } }
             item(key = "packages") { ServicePackages(s, pick, p.own) { pick = it } }
             pick.packageOf(s)?.let { x -> item(key = "total") { ServiceTotal(x, pick, pct, p.own) } }

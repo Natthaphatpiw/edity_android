@@ -51,6 +51,8 @@ import com.edity.app.market.isSecureLink
 import com.edity.app.market.top
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
+import com.edity.app.safety.REMOVED
+import com.edity.app.safety.removed
 import com.edity.app.shared.Facts
 import com.edity.app.shared.RatingText
 import java.util.Locale
@@ -122,7 +124,7 @@ internal fun CreatorServices(p: CreatorPage, picked: String?, onPick: (String) -
         }
         Column(Modifier.padding(vertical = 14.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             p.services.forEach { s ->
-                OptionCard(s.title, s.id == picked, { onPick(s.id) }, text = if (s.reviewCount > 0) "${String.format(Locale.US, "%.1f", s.rating)} ดาว จาก ${s.reviewCount.whole} รีวิว" else "ยังไม่มีรีวิว", foot = "เริ่มต้น ${baht(s.startingPrice)}")
+                OptionCard(s.title, s.id == picked, { onPick(s.id) }, text = if (s.removed) REMOVED else if (s.reviewCount > 0) "${String.format(Locale.US, "%.1f", s.rating)} ดาว จาก ${s.reviewCount.whole} รีวิว" else "ยังไม่มีรีวิว", foot = "เริ่มต้น ${baht(s.startingPrice)}")
             }
         }
         // the button at the foot is gone then
