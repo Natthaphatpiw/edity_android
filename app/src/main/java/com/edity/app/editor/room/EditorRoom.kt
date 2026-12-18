@@ -40,6 +40,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.edity.app.core.media.activity
+import com.edity.app.core.session.Session
 import com.edity.app.core.state.retain
 import com.edity.app.design.BackHandler
 import com.edity.app.design.Corner
@@ -51,6 +52,7 @@ import com.edity.app.design.cardShadow
 import com.edity.app.design.sky
 import com.edity.app.editor.chat.ChatCall
 import com.edity.app.editor.chat.EditorChat
+import com.edity.app.editor.panels.PictureMaker
 import com.edity.app.editor.stage.Stage
 import com.edity.app.editor.stage.StageState
 import com.edity.app.editor.timeline.ClipActions
@@ -69,6 +71,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
     val stage = remember(model) { StageState() }
     val timeline = remember(model) { TimelineState() }
     val chat = retain("editor-chat", model) { EditorChat(it, model) }
+    val maker = retain("editor-pictures", model) { PictureMaker(it, model) }
     val dock = rememberScrollState()
     var full by rememberSaveable { mutableStateOf(false) }
     var told by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +88,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
     }
     // what น้อง Edity was doing on this project goes on
     LaunchedEffect(chat) { chat.goOn() }
+    LaunchedEffect(maker, Session.user?.id) { maker.goOn() }
     SoundBreaks(model)
     KeepScreenOn(model.playing || chat.busy)
     WholeScreen(full)
@@ -119,7 +123,7 @@ internal fun EditorRoom(model: EditorModel, words: String?) {
                     if (!tight) PlayerBar(model, full, { full = it })
                 }
             }
-            val lower: @Composable (Modifier, Modifier) -> Unit = { mod, card -> LowerHalf(model, timeline, chat, dock, tight, mod, card) }
+            val lower: @Composable (Modifier, Modifier) -> Unit = { mod, card -> LowerHalf(model, timeline, chat, maker, dock, tight, mod, card) }
             when {
                 full -> picture(Modifier.weight(1f))
                 wide -> Row(Modifier.weight(1f)) {
@@ -142,12 +146,12 @@ private fun cardHeight(panel: EditorPanel, screen: Dp): Dp = when (panel) {
 }
 
 @Composable
-private fun LowerHalf(model: EditorModel, timeline: TimelineState, chat: EditorChat, dock: ScrollState, tight: Boolean, modifier: Modifier, card: Modifier) = Column(modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
+private fun LowerHalf(model: EditorModel, timeline: TimelineState, chat: EditorChat, maker: PictureMaker, dock: ScrollState, tight: Boolean, modifier: Modifier, card: Modifier) = Column(modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
     val tool = model.panel != EditorPanel.Timeline
     if (tool && !tight) ScrubLine(model, Modifier.padding(horizontal = 12.dp))
     Box(card.fillMaxWidth().cardShadow(Corner.card).background(Palette.Card, Corner.card).clip(Corner.card)) {
         CompositionLocalProvider(LocalGround provides Ground.Card) {
-            if (tool) EditorTool(model, chat)
+            if (tool) EditorTool(model, chat, maker)
             else Column(Modifier.fillMaxSize().padding(top = 4.dp, bottom = 10.dp), Arrangement.spacedBy(8.dp)) {
                 TimelineBox(model, timeline, Modifier.weight(1f).fillMaxWidth())
                 ClipActions(model, timeline)

@@ -3,11 +3,8 @@ package com.edity.app.make.cut
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.AppJson
 import com.edity.app.core.net.json
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -26,8 +23,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Going on with an AI request never asks, or pays, for a step twice. A small server on the phone itself stands in for the API, so this needs
- * a debug build made with `-Pedity.host=localhost` and no `adb reverse` of port 8787.
+ * Going on with an AI request never asks, or pays, for a step twice. See [FakeApi] for what this needs.
  */
 class ResumeTest {
     private class Server {
@@ -35,28 +31,8 @@ class ResumeTest {
         val calls = CopyOnWriteArrayList<String>()
         val bodies = CopyOnWriteArrayList<JsonElement>()
         @Volatile var resume = true
-        private val socket = ServerSocket(8787, 50, InetAddress.getByName("localhost"))
         val posts get() = calls.count { it.startsWith("POST") }
-
-        init {
-            thread(isDaemon = true) {
-                while (!socket.isClosed) {
-                    val s = runCatching { socket.accept() }.getOrNull() ?: break
-                    thread(isDaemon = true) { s.use { runCatching { serve(it.getInputStream().buffered(), it.getOutputStream()) } } }
-                }
-            }
-        }
-
-        private fun serve(input: java.io.InputStream, out: java.io.OutputStream) {
-            fun line() = buildString { while (true) { val c = input.read(); if (c < 0 || c == '\n'.code) break; if (c != '\r'.code) append(c.toChar()) } }
-            val (method, path) = line().split(" ")
-            var length = 0
-            while (true) { val h = line(); if (h.isEmpty()) break; if (h.startsWith("content-length:", true)) length = h.substringAfter(':').trim().toInt() }
-            val body = ByteArray(length).also { var n = 0; while (n < length) n += input.read(it, n, length - n) }.decodeToString()
-            val (status, text) = answer(method, path.substringBefore('?'), body)
-            out.write("HTTP/1.1 $status X\r\nContent-Type: application/json\r\nContent-Length: ${text.toByteArray().size}\r\nConnection: close\r\n\r\n$text".toByteArray())
-            out.flush()
-        }
+        private val api = FakeApi { answer(it.method, it.path, it.body) }
 
         private fun answer(method: String, path: String, body: String): Pair<Int, String> {
             if (path == "/v1/ai/status") return 200 to """{"configured":true,"queue":true,"resume":$resume}"""
@@ -72,7 +48,7 @@ class ResumeTest {
             return jobs[path.removePrefix("/v1/ai/jobs/")]?.let { 200 to it } ?: (404 to """{"error":"not found"}""")
         }
 
-        fun close() = socket.close()
+        fun close() = api.close()
     }
 
     private lateinit var server: Server

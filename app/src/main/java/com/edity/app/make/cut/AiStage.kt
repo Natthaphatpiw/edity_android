@@ -1,5 +1,6 @@
 package com.edity.app.make.cut
 
+import com.edity.app.core.generated.AIJobList
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
@@ -37,6 +38,29 @@ internal object AiStage {
         // an API that cannot resume does not know the names
         if (Ai.status?.resume != true) return go(kind, body, log.id, kind, null)
         return earlier(step, log, free = kind == "upload")?.result ?: go(kind, body, log.id, step, log)
+    }
+
+    /** A request that is one long call and one step: a picture, the openings of a clip. Asked again it gives back what is there */
+    suspend fun ask(path: String, body: JsonObject, log: AiRun, step: String): JsonElement {
+        Ai.load()
+        if (Ai.status?.resume != true) {
+            if (log.begun) throw ApiException(0, "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง")
+            return Api.post(path, body, headers = mapOf("X-Edity-Run" to log.id), timeout = 300)
+        }
+        return earlier(step, log, free = false)?.result ?: long(path, body, step, log)
+    }
+
+    /** Nobody wants a request any more: what still runs for it stops, and is not charged */
+    fun letGo(run: String) = quietly {
+        Ai.load()
+        if (Ai.status?.resume != true) return@quietly
+        repeat(2) { n ->
+            val l = Api.get<AIJobList>("/v1/ai/jobs", "run" to run, "limit" to 100).jobs
+            l.filter { it.status == "queued" || it.status == "running" }.forEach { stop(it.id) }
+            // stopped right after it was sent: the server may not have written it down yet
+            if (l.isNotEmpty() || n == 1) return@quietly
+            delay(2000)
+        }
     }
 
     class Earlier(val result: JsonElement, val at: Long)
@@ -88,10 +112,13 @@ internal object AiStage {
                 pausedUntil = System.currentTimeMillis() + PAUSE
             }
         }
-        if (log == null) return Api.post("/v1/ai/$kind", body, headers = headers, timeout = 300)
+        return if (log == null) Api.post("/v1/ai/$kind", body, headers = headers, timeout = 300) else long("/v1/ai/$kind", body, step, log)
+    }
+
+    private suspend fun long(path: String, body: JsonObject, step: String, log: AiRun): JsonElement {
         log.started(step)
         while (true) try {
-            return Api.post("/v1/ai/$kind", body, headers = headers + mapOf("X-Edity-Step" to step, "X-Edity-Project" to log.kept.projectId), timeout = 300)
+            return Api.post(path, body, headers = mapOf("X-Edity-Run" to log.id, "X-Edity-Step" to step, "X-Edity-Project" to log.kept.projectId), timeout = 300)
         } catch (e: ApiException) {
             // asked for before the app was closed, and still being worked on
             val other = e.id?.takeIf { e.code == "running" && it != log.job(step) } ?: throw e

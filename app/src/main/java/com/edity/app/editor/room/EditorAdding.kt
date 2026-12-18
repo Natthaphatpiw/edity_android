@@ -124,13 +124,13 @@ private val pictureLooks = mapOf(
 )
 
 /** a picture that was found or drawn: lower right, clear of a talking face and over the captions */
-internal fun EditorModel.addPicture(a: MediaAsset, look: String) {
+internal fun EditorModel.addPicture(a: MediaAsset, look: String, at: Double = time) {
     val l = pictureLooks[look] ?: pictureLooks.getValue("photo-cutout")
     val (fw, fh) = frameOf(project.aspectRatio)
     val shown = min(fw.toDouble(), fh * (a.width ?: 1.0) / (a.height ?: 1.0)) / fw
     put(
         Clip(
-            type = "image", id = TimelineOps.id("clp"), start = time, duration = 3.0, name = a.name, assetId = a.id, fit = "contain", filter = PlainLook,
+            type = "image", id = TimelineOps.id("clp"), start = at, duration = 3.0, name = a.name, assetId = a.id, fit = "contain", filter = PlainLook,
             transform = PlainPlace.copy(x = 0.72, y = 0.56, scale = l.width / max(0.05, shown)), animationIn = ClipAnimation("pop", 0.35), animationOut = ClipAnimation("fade", 0.2),
             frame = l.frame, motion = if (l.floats) EditorCatalog.motion("float")?.copy(amount = 0.22) else null,
         ),

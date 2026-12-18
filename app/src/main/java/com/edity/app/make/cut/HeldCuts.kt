@@ -59,7 +59,7 @@ internal data class HeldCut(
 ) {
     /** what can be said without asking the server */
     val state get() = when {
-        run.jobs.isNotEmpty() && !rendering && System.currentTimeMillis() - run.since > AiRun.WEEK -> HeldState.Expired
+        run.old && !rendering -> HeldState.Expired
         stopped != null -> stopped
         rendering -> HeldState.Ready
         else -> HeldState.Going
@@ -127,7 +127,7 @@ internal class HeldCuts(private val dir: File) {
             val used = (CutDesk.order.files + Cut.order?.files.orEmpty()).map { it.id }
             Editor.discard(h.work?.files.orEmpty().map { it.id } - used.toSet())
         }
-        quietly { jobs(h).jobs.filter { it.status == "queued" || it.status == "running" }.forEach { Api.delete<Unit>("/v1/ai/jobs/${it.id}") } }
+        AiStage.letGo(h.run.id)
     }
 
     private suspend fun jobs(h: HeldCut) = Api.get<AIJobList>("/v1/ai/jobs", "run" to h.run.id, "limit" to 100)

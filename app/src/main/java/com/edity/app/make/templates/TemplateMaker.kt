@@ -4,28 +4,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.edity.app.core.Core
 import com.edity.app.core.generated.TemplateSpec
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
-import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
 import com.edity.app.make.cut.Ai
+import com.edity.app.make.cut.AiRun
 import com.edity.app.make.cut.AiStage
+import com.edity.app.make.cut.HeldTool
+import com.edity.app.make.cut.ToolShelf
 import com.edity.app.make.cut.at
-import com.edity.app.make.cut.quietly
 import com.edity.app.make.cut.read
 import com.edity.app.make.cut.sellsHere
 import com.edity.app.make.cut.wire
 import com.edity.app.make.cut.words
+import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-/** A template being made from a sentence. One for the app: what the AI drew up stays when the screen is left */
+/** A template being made from a sentence. One for the app: what the AI drew up stays when the screen is left or the app is closed */
 internal object TemplateMaker {
     enum class Busy { Making, Opening, Publishing, Keeping }
 
@@ -46,8 +46,8 @@ internal object TemplateMaker {
     var premium by mutableStateOf(false)
     var spec by mutableStateOf<TemplateSpec?>(null)
         private set
-    var busy by mutableStateOf<Busy?>(null)
-        private set
+    private var doing by mutableStateOf<Busy?>(null)
+    val busy get() = if (tool.busy) Busy.Making else doing
     /** a sentence to show by the button: what is missing, or what went wrong */
     var missing by mutableStateOf<String?>(null)
     var error by mutableStateOf<ApiException?>(null)
@@ -55,7 +55,6 @@ internal object TemplateMaker {
     /** counts up when a layout came back */
     var arrived by mutableIntStateOf(0)
         private set
-    private var job: Job? = null
 
     private val named get() = spec?.let { it.copy(title = title.trim().ifEmpty { it.title }, description = about.trim().ifEmpty { it.description }) }
 
@@ -66,35 +65,73 @@ internal object TemplateMaker {
         return missing == null
     }
 
+    /** what a template is asked for; written down, so it can be asked again after the app was closed */
+    @Serializable
+    data class Ask(val words: String, val aspect: String, val seconds: Int, val base: TemplateSpec? = null)
+    val tool = HeldTool("template", Ask.serializer(), work = ::draw)
+
+    /** the layout that is here, until it is published, kept or cleared */
+    @Serializable
+    private class Made(val spec: TemplateSpec, val idea: String, val aspect: String, val seconds: Int, val title: String, val about: String, val premium: Boolean)
+    private const val MADE = "template-made"
+    private var home: File? = null
+
+    /** the screen opened: what was laid out before the app was closed is still here, and what was under way goes on */
+    suspend fun open() {
+        val now = ToolShelf.folder
+        if (home != now) {
+            // what was typed before signing in comes along; what another account made stays with that account
+            if (home != null && home != ToolShelf.folder("guest")) empty()
+            home = now
+            val m = ToolShelf.read(MADE, Made.serializer(), now)
+            if (m != null && home == now && spec == null && !tool.busy) {
+                idea = m.idea
+                aspect = m.aspect
+                seconds = m.seconds
+                show(m.spec)
+                title = m.title
+                about = m.about
+                premium = m.premium
+            }
+        }
+        if (tool.open()) tool.ask?.let { a ->
+            if (a.base != null) { if (tweak.isEmpty()) tweak = a.words } else if (idea.isEmpty()) {
+                idea = a.words
+                aspect = a.aspect
+                seconds = a.seconds
+            }
+        }
+        try { Ai.load() } catch (_: ApiException) { }
+    }
+
+    /** the layout as it is now stays on this phone */
+    fun keep() { ToolShelf.write(MADE, Made.serializer(), Made(spec ?: return, idea, aspect, seconds, title, about, premium), home ?: return) }
+
     /** from the idea, or the layout that is here with a wish */
     fun make(again: Boolean = false) {
         if (busy != null || !ready(again)) return
-        busy = Busy.Making
-        job = Core.scope.launch {
-            try {
-                val body = json("prompt" to (if (again) tweak else idea).trim(), "aspectRatio" to aspect, "seconds" to seconds, "base" to if (again) spec?.wire() else null)
-                val made = AiStage.run("template", body, Ai.newRun()).at("spec").read<TemplateSpec>()?.takeIf { it.slots.isNotEmpty() } ?: throw ApiException(502, "วางเทมเพลตไม่สำเร็จ ลองอีกครั้ง")
-                spec = made
-                title = made.title
-                about = made.description
-                tweak = ""
-                arrived++
-                quietly { Session.refresh() }
-            } catch (e: ApiException) {
-                error = e
-            } finally {
-                busy = null
-            }
-        }
+        tool.begin(Ask((if (again) tweak else idea).trim(), aspect, seconds, if (again) spec else null))
     }
 
-    fun stop() { job?.cancel(); busy = null }
+    private suspend fun draw(ask: Ask, run: AiRun) {
+        val body = json("prompt" to ask.words, "aspectRatio" to ask.aspect, "seconds" to ask.seconds, "base" to ask.base?.wire())
+        show(AiStage.run("template", body, run).at("spec").read<TemplateSpec>()?.takeIf { it.slots.isNotEmpty() } ?: throw ApiException(502, "วางเทมเพลตไม่สำเร็จ ลองอีกครั้ง"))
+        tweak = ""
+        arrived++
+        keep()
+    }
+
+    private fun show(s: TemplateSpec) {
+        spec = s
+        title = s.title
+        about = s.description
+    }
 
     /** the layout as a project of empty slots; the project's id */
-    suspend fun tryOut(): String? = doing(Busy.Opening) { openTemplate(it, it.title, emptyList()) }
+    suspend fun tryOut(): String? = during(Busy.Opening) { openTemplate(it, it.title, emptyList()) }
 
     /** the new template's id */
-    suspend fun publish(out: Boolean): String? = doing(if (out) Busy.Publishing else Busy.Keeping) { s ->
+    suspend fun publish(out: Boolean): String? = during(if (out) Busy.Publishing else Busy.Keeping) { s ->
         val cover = withContext(Dispatchers.Default) { specCover(s) }
         // any price above zero makes it premium; what it costs in credits is the server's
         val body = json("spec" to s.wire(), "title" to s.title, "description" to s.description, "price" to if (premium && sellsHere) 1 else 0, "cover" to cover, "publish" to out, "fromAI" to true)
@@ -104,15 +141,22 @@ internal object TemplateMaker {
         id
     }
 
-    private suspend fun doing(what: Busy, work: suspend (TemplateSpec) -> String): String? {
+    private suspend fun during(what: Busy, work: suspend (TemplateSpec) -> String): String? {
         val s = named ?: return null
         if (busy != null) return null
-        busy = what
+        doing = what
         error = null
-        return try { work(s) } catch (e: ApiException) { error = e; null } finally { busy = null }
+        return try { work(s) } catch (e: ApiException) { error = e; null } finally { doing = null }
     }
 
-    private fun clear() {
+    fun clear() {
+        home?.let { ToolShelf.drop(MADE, it) }
+        empty()
+    }
+
+    private fun empty() {
+        missing = null
+        error = null
         spec = null
         idea = ""
         title = ""

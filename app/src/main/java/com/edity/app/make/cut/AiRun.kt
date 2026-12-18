@@ -17,7 +17,10 @@ internal class AiRun(kept: Kept) {
         /** step to job; "" when it ran inside one long call and the job is not known */
         val jobs: Map<String, String> = emptyMap(),
         val since: Long = System.currentTimeMillis(),
-    )
+    ) {
+        /** the server lets go of its answers after a week */
+        val old get() = jobs.isNotEmpty() && System.currentTimeMillis() - since > WEEK
+    }
 
     constructor(projectId: String) : this(Kept(projectId = projectId))
 
@@ -27,6 +30,9 @@ internal class AiRun(kept: Kept) {
     var changed: () -> Unit = {}
     /** The person stopped it: only then are its jobs stopped too. When a screen goes away the server finishes what it has begun */
     var dropped = false
+        get() = field || parent?.dropped == true
+    /** the request this one is a part of */
+    var parent: AiRun? = null
 
     val id get() = kept.id
     val begun get() = kept.jobs.isNotEmpty()
@@ -44,7 +50,6 @@ internal class AiRun(kept: Kept) {
     }
 
     companion object {
-        /** the server lets go of its answers after a week */
         const val WEEK = 7 * 86_400_000L
     }
 }

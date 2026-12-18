@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,14 +57,14 @@ import com.edity.app.design.semibold
 import com.edity.app.design.tabular
 import com.edity.app.editor.engine.TimeScale
 import com.edity.app.editor.engine.asset
-import com.edity.app.editor.engine.clip
 import com.edity.app.editor.engine.end
 import com.edity.app.editor.engine.isImage
 import com.edity.app.editor.engine.isText
 import com.edity.app.editor.room.EditorModel
 import com.edity.app.editor.room.addPicture
-import com.edity.app.editor.room.swapPicture
 import com.edity.app.make.cut.Ai
+import com.edity.app.make.cut.ToolStopped
+import com.edity.app.make.cut.secondsSince
 import com.edity.app.make.studio.line
 import com.edity.app.shared.copyText
 
@@ -82,13 +81,11 @@ private fun short(t: String, n: Int = 28) = if (t.length > n) t.take(n - 1) + "�
 
 /** A picture for the clip from a few words: found in the free library or drawn by an AI, placed at the playhead */
 @Composable
-internal fun PicturePanel(model: EditorModel) {
+internal fun PicturePanel(model: EditorModel, maker: PictureMaker) {
     var saved by remember { mutableStateOf(PictureSource.saved) }
     var look by rememberSaveable { mutableStateOf("photo-cutout") }
     var words by rememberSaveable { mutableStateOf("") }
-    val maker = remember(model) { PictureMaker(model.scope) }
     LaunchedEffect(Unit) { try { Ai.load() } catch (_: ApiException) { } }
-    DisposableEffect(maker) { onDispose { maker.stop() } }
 
     fun can(id: String) = when (id) { "gemini" -> Ai.status?.images?.gemini == true; "openai" -> Ai.status?.images?.openai == true; else -> true }
     val source = if (can(saved)) saved else "library"
@@ -102,11 +99,13 @@ internal fun PicturePanel(model: EditorModel) {
     fun make(swap: Boolean) {
         val text = words.trim().ifEmpty { if (swap) query.orEmpty() else "" }
         if (text.isEmpty()) { maker.trouble = "พิมพ์ก่อนว่าอยากได้ภาพอะไร"; return }
-        val target = if (swap) picked?.id else null
-        maker.make(text, now, source) { a -> if (target != null && model.project.clip(target) != null) model.swapPicture(target, a) else model.addPicture(a, now) }
+        maker.trouble = null
+        maker.tool.begin(PictureMaker.Ask(text, now, source, model.time, if (swap) picked?.id else null))
     }
 
     ToolPanel("ภาพประกอบ", model) {
+        // one from last time comes first, the choices below it are for the next one
+        if (Session.signedIn && maker.tool.resumed) Making(maker)
         PanelHint("พิมพ์ว่าอยากได้ภาพอะไร ภาพจะวางที่ ${TimeScale.clock(model.time)} แล้วลากย้ายได้")
         TextArea(words, { words = it }, label = "อยากได้ภาพอะไร", placeholder = query?.let { "เช่น ${short(it, 24)}" } ?: "เช่น ขวดน้ำหอมสีชมพู, ดอกกุหลาบ", minLines = 2, maxLines = 4, maxLength = 200)
         val said = onScreen(model)
@@ -120,7 +119,10 @@ internal fun PicturePanel(model: EditorModel) {
         }
         PanelPart("แนวภาพ") { PanelGrid(looks, 96.dp, gap = 10.dp, rowGap = 12.dp) { l, mod -> LookTile(source, l, l == now, mod) { model.buzz(); look = l } } }
         AiNotice("การทำภาพประกอบ")
-        if (Session.signedIn) Act(maker, drawn, swaps = picked != null, onMake = ::make)
+        if (Session.signedIn) {
+            if (!maker.tool.resumed) Making(maker)
+            if (!maker.tool.busy) Act(drawn, swaps = picked != null, onMake = ::make)
+        }
         maker.trouble?.let { Notice(it, tone = NoticeTone.Bad) }
         Made(model)
         Credits(model)
@@ -137,15 +139,25 @@ private fun LookTile(source: String, look: String, on: Boolean, modifier: Modifi
 }
 
 @Composable
-private fun Act(maker: PictureMaker, drawn: Boolean, swaps: Boolean, onMake: (swap: Boolean) -> Unit) {
-    if (maker.busy) Row(Modifier.fillMaxWidth().background(Palette.N100, Corner.field).heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Spinner(size = 20.dp)
-        Text("${if (drawn) "กำลังวาด" else "กำลังหาภาพ"}… ${maker.seconds} วิ", Modifier.weight(1f), style = Type.Sm.tabular)
-        PillButton("ยกเลิก", maker::stop, kind = ButtonKind.Line, size = ButtonSize.Small)
-    } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PillButton(if (drawn) "วาดแล้ววางลงคลิป" else "หาภาพแล้ววางลงคลิป", { onMake(false) }, Modifier.fillMaxWidth())
-        if (swaps) PillButton("แทนภาพที่เลือกอยู่", { onMake(true) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line)
+private fun Act(drawn: Boolean, swaps: Boolean, onMake: (swap: Boolean) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    PillButton(if (drawn) "วาดแล้ววางลงคลิป" else "หาภาพแล้ววางลงคลิป", { onMake(false) }, Modifier.fillMaxWidth())
+    if (swaps) PillButton("แทนภาพที่เลือกอยู่", { onMake(true) }, Modifier.fillMaxWidth(), kind = ButtonKind.Line)
+}
+
+/** a picture that is being made, or that could not be */
+@Composable
+private fun Making(maker: PictureMaker) {
+    val began = maker.tool.began
+    if (began != null) {
+        val drawn = maker.tool.ask?.source != "library"
+        Row(Modifier.fillMaxWidth().background(Palette.N100, Corner.field).heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Spinner(size = 20.dp)
+            Text("${if (maker.tool.resumed) "ทำภาพที่ค้างไว้ต่อ" else if (drawn) "กำลังวาด" else "กำลังหาภาพ"}… ${secondsSince(began)} วิ", Modifier.weight(1f), style = Type.Sm.tabular)
+            PillButton("ยกเลิก", maker.tool::giveUp, kind = ButtonKind.Line, size = ButtonSize.Small)
+        }
+        if (drawn && Ai.status?.resume == true) PanelHint("ปิด Editor หรือปิดแอปไปก่อนได้ เปิดงานนี้อีกครั้งแล้วภาพจะวางให้เอง")
     }
+    ToolStopped(maker.tool) { it.words }
 }
 
 @Composable
