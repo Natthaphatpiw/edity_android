@@ -38,6 +38,7 @@ import com.edity.app.core.state.resource
 import com.edity.app.core.state.retain
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
@@ -78,7 +79,6 @@ import com.edity.app.shared.Facts
 import com.edity.app.shared.KeepScreenOn
 import com.edity.app.shared.PickField
 import com.edity.app.shared.askBeforeLeaving
-import com.edity.app.shared.copyText
 import com.edity.app.shared.jsonSaver
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -192,7 +192,7 @@ private fun LinkReady(link: ReviewLink) {
         Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().background(Palette.Card, Corner.field).padding(14.dp)) { SelectionContainer { Text(link.roomAddress, style = Type.Sm) } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("ส่งต่อ", { context.shareText(link.roomAddress, link.title) }, glyph = Glyph.Share)
-            PillButton("คัดลอกลิงก์", { context.copyText(link.roomAddress) }, kind = ButtonKind.Line, glyph = Glyph.Copy)
+            CopyButton("คัดลอกลิงก์", { link.roomAddress })
             PillButton("ดูแบบที่ลูกค้าเห็น", { nav.open(MarketRoute.ReviewRoom(link.token)) }, kind = ButtonKind.Line)
         }
         Text(

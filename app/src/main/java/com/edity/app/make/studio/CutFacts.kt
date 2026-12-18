@@ -19,7 +19,9 @@ import com.edity.app.core.generated.CompileStats
 import com.edity.app.core.generated.ImageCredit
 import com.edity.app.core.media.openLink
 import com.edity.app.design.BottomSheet
+import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Heading
@@ -27,12 +29,10 @@ import com.edity.app.design.Icon
 import com.edity.app.design.ListRow
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
-import com.edity.app.design.PillButton
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.press
 import com.edity.app.design.semibold
-import com.edity.app.shared.copyText
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -53,7 +53,7 @@ internal fun CutFacts(stats: CompileStats, credits: List<ImageCredit>) {
     val context = LocalContext.current
     BottomSheet(
         open, { open = false }, "ที่มาของภาพประกอบ", help = if (credits.any { it.source in Free }) "ภาพจากคลังฟรีต้องใส่เครดิตใต้โพสต์" else null,
-        bottom = { PillButton("คัดลอกเครดิต", { context.copyText(credits.joinToString("\n") { it.line }, "คัดลอกแล้ว") }, Modifier.fillMaxWidth(), size = ButtonSize.Large, glyph = Glyph.Copy) },
+        bottom = { CopyButton("คัดลอกเครดิต", { credits.joinToString("\n") { it.line } }, Modifier.fillMaxWidth(), kind = ButtonKind.Ink, size = ButtonSize.Large) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             credits.forEach { c ->

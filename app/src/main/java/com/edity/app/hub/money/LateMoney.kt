@@ -24,6 +24,7 @@ import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyButton
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Hairline
 import com.edity.app.design.NumberText
@@ -41,7 +42,6 @@ import com.edity.app.design.semibold
 import com.edity.app.hub.planner.open
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
-import com.edity.app.shared.copyText
 
 private var politeEnd by Store.text("finance.polite", "ค่ะ")
 
@@ -87,7 +87,7 @@ private fun MoneyReminder(open: Boolean, item: PlannerItem, tax: CreatorTaxInfo,
         open, onClose, "ข้อความตามเงิน", help = item.clientContact?.ifEmpty { null }?.let { "ส่งให้ลูกค้าทาง $it" } ?: "แก้ให้เป็นคำของคุณเองก่อนส่งได้",
         bottom = {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton("คัดลอก", { context.copyText(text, "คัดลอกแล้ว") }, Modifier.weight(1f), kind = ButtonKind.Line, size = ButtonSize.Large)
+                CopyButton("คัดลอก", { text }, Modifier.weight(1f), size = ButtonSize.Large, label = "คัดลอกข้อความ")
                 PillButton("ส่งข้อความ", { context.shareText(text) }, Modifier.weight(1f), size = ButtonSize.Large)
             }
         },

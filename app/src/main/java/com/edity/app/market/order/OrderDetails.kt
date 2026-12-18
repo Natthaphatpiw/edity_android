@@ -26,6 +26,7 @@ import com.edity.app.core.media.openLink
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyIconButton
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Fill
 import com.edity.app.design.Glyph
@@ -46,7 +47,6 @@ import com.edity.app.market.Points
 import com.edity.app.market.brief
 import com.edity.app.nav.LocalNav
 import com.edity.app.safety.closed
-import com.edity.app.shared.copyText
 
 /** The deal behind the conversation: the next step in words, the money, what was sent, what was agreed and everything that travels with it */
 @Composable
@@ -177,7 +177,7 @@ private fun Way(name: String, value: String?, opens: String? = null, link: ((Str
             SelectionContainer { Text(value, style = Type.Base.medium) }
             Text(name, style = Type.Sm, color = Palette.Ink2)
         }
-        RoundIconButton("คัดลอก$name", { context.copyText(value, "คัดลอกแล้ว") }, glyph = Glyph.Copy)
+        CopyIconButton("คัดลอก$name", { value })
         if (opens != null && link != null) RoundIconButton(opens, { if (!context.openLink(link(value))) Toasts.show("เปิดลิงก์นี้ไม่ได้") }, glyph = Glyph.External)
     }
 }

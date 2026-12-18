@@ -29,6 +29,7 @@ import com.edity.app.design.AskDialog
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyIconButton
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityTextField
 import com.edity.app.design.Glyph
@@ -55,12 +56,11 @@ import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.CallError
 import com.edity.app.shared.ClipPicker
 import com.edity.app.shared.Facts
-import com.edity.app.shared.copyText
 import com.edity.app.shared.jsonSaver
 import com.edity.app.shared.siteLink
-import java.time.ZonedDateTime
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.time.ZonedDateTime
 
 private val ReviewLink.ended get() = dateTime(expiresAt)?.isBefore(ZonedDateTime.now()) == true
 
@@ -96,7 +96,7 @@ internal fun ReviewLinkRow(link: ReviewLink) {
             Facts("รอบที่ ${link.round.toInt()}", if (link.orderId != null) "ผูกกับออเดอร์" else LinkAccess.firstOrNull { it.first == link.accessMode }?.second, link.expiresAt?.let { "ถึง ${thDate(it)}" }, link.openCount?.takeIf { it > 0 }?.let { "เปิดดู ${it.toInt()} ครั้ง" })
             link.commentCount?.takeIf { it > 0 }?.let { Text("${it.toInt()} จุดที่ยังไม่แก้", style = Type.Sm.medium) }
         }
-        RoundIconButton("คัดลอกลิงก์ ${link.title}", { context.copyText(link.roomAddress) }, Modifier.padding(start = 8.dp), glyph = Glyph.Copy)
+        CopyIconButton("คัดลอกลิงก์ ${link.title}", { link.roomAddress }, Modifier.padding(start = 8.dp))
         Box {
             RoundIconButton("ตัวเลือกของ ${link.title}", { menu = true }, Modifier.padding(start = 6.dp), glyph = Glyph.MoreVertical)
             Menu(menu, { menu = false }, buildList {

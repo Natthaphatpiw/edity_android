@@ -6,15 +6,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.thDate
 import com.edity.app.core.format.whole
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyButton
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Fill
-import com.edity.app.design.Glyph
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
@@ -26,7 +25,6 @@ import com.edity.app.market.Folded
 import com.edity.app.market.NumberedLines
 import com.edity.app.market.adRights
 import com.edity.app.safety.tip
-import com.edity.app.shared.copyText
 
 // What travels with an order besides the clip: a parcel, an ad code, the project file. Each card is there only when the deal has it.
 
@@ -54,7 +52,6 @@ internal fun ParcelCard(desk: OrderDesk, d: OrderView) {
 @Composable
 internal fun SparkCard(desk: OrderDesk, d: OrderView) {
     val o = d.order
-    val context = LocalContext.current
     val posted = o.status in listOf("draft_approved", "posted", "completed")
     val code = o.sparkCode
     EdityCard {
@@ -62,7 +59,7 @@ internal fun SparkCard(desk: OrderDesk, d: OrderView) {
             CardHead("รหัสยิงแอดใน TikTok (Spark Ads)", sub = adRights(o.sparkAdsDays))
             if (!code.isNullOrEmpty()) {
                 Fill { SelectionContainer { NumberText(code, style = Type.Sm) } }
-                PillButton("คัดลอกรหัส", { context.copyText(code, "คัดลอกรหัสแล้ว") }, kind = ButtonKind.Line, glyph = Glyph.Copy)
+                CopyButton("คัดลอกรหัส", { code })
                 if (d.isBuyer) Folded("วิธีนำรหัสไปยิงแอด") {
                     NumberedLines(listOf("เปิด TikTok Ads Manager แล้วไปที่ Tools แล้วเลือก Creative library", "เปิดแท็บ Spark Ads posts แล้วกด Apply for authorization", "วางรหัสนี้ กดค้นหา แล้วยืนยันว่าเป็นคลิปที่ถูกต้อง", "ตอนสร้างโฆษณา เปิด Spark Ads แล้วเลือกคลิปนี้"), style = Type.Base)
                     Text("ชื่อเมนูอาจต่างไปเล็กน้อยตามรุ่นของ TikTok", Modifier.padding(top = 10.dp), style = Type.Sm, color = Palette.Ink2)

@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -66,7 +65,6 @@ import com.edity.app.make.cut.Ai
 import com.edity.app.make.cut.ToolStopped
 import com.edity.app.make.cut.secondsSince
 import com.edity.app.make.studio.line
-import com.edity.app.shared.copyText
 
 /** the editor remembers its own source: picking an AI here must not switch on AI pictures for studio runs */
 private object PictureSource { var saved by Store.text("editor.image.source", "library") }
@@ -176,11 +174,10 @@ private fun Made(model: EditorModel) {
 
 @Composable
 private fun Credits(model: EditorModel) {
-    val context = LocalContext.current
     val used = model.project.clips.mapNotNullTo(HashSet()) { if (it.isImage) it.assetId else null }
     val lines = model.project.assets.filter { it.id in used }.mapNotNull { a -> a.credit?.takeIf { it.owed }?.line }.distinct()
     if (lines.isEmpty()) return
-    PanelPart("เครดิตภาพจากคลัง", action = "คัดลอก", onAction = { context.copyText(lines.joinToString("\n"), "คัดลอกแล้ว") }) {
+    PanelPart("เครดิตภาพจากคลัง", copies = { lines.joinToString("\n") }) {
         PanelHint("วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ")
         lines.forEach { Text(it, style = Type.Sm, color = Palette.N700) }
     }

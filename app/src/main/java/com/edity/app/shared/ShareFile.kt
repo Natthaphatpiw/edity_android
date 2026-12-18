@@ -1,16 +1,13 @@
 package com.edity.app.shared
 
 import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.content.FileProvider
 import com.edity.app.core.Core
 import com.edity.app.core.Hosts
-import com.edity.app.design.Toasts
-import java.io.File
 import kotlinx.coroutines.flow.drop
+import java.io.File
 
 /** a file made on this phone, under its own name, in the place the system's share sheet may read. Old ones go when the cache is cleared */
 fun shareFile(name: String): File {
@@ -29,12 +26,6 @@ fun Context.share(files: List<File>, type: String, title: String? = null) {
 }
 
 fun Context.share(file: File, type: String, title: String? = null) = share(listOf(file), type, title)
-
-/** puts words on the clipboard and says so; from Android 13 the system shows its own note */
-fun Context.copyText(text: String, said: String = "คัดลอกลิงก์แล้ว") {
-    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Edity", text))
-    if (Build.VERSION.SDK_INT < 33) Toasts.show(said)
-}
 
 /** the public address of a page of the website, to send to somebody */
 fun siteLink(path: String) = Hosts.web + path

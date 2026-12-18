@@ -31,9 +31,9 @@ import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
-import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.ChipFlow
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.EdityTextField
 import com.edity.app.design.Fill
@@ -67,7 +67,6 @@ import com.edity.app.shared.CallError
 import com.edity.app.shared.LinesField
 import com.edity.app.shared.NumberField
 import com.edity.app.shared.askBeforeLeaving
-import com.edity.app.shared.copyText
 import com.edity.app.shared.jsonSaver
 import com.edity.app.shared.showField
 import kotlinx.coroutines.launch
@@ -162,8 +161,8 @@ private fun DealReady(d: DealInvite) {
                 Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().background(Palette.Card, Corner.field).padding(14.dp)) { SelectionContainer { Text(d.pageAddress, style = Type.Sm) } }
                 Text("ใช้ได้ถึง ${thDate(d.expiresAt)} ใครมีลิงก์นี้เปิดอ่านได้ คนแรกที่กดรับจะเป็นผู้จ้าง", style = Type.Sm, color = Palette.N700)
                 FlowRow(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("คัดลอกลิงก์", { context.copyText(d.pageAddress) }, kind = ButtonKind.Line, glyph = Glyph.Copy)
-                    PillButton("คัดลอกพร้อมข้อความ", { context.copyText(d.message, "คัดลอกแล้ว") }, kind = ButtonKind.Line)
+                    CopyButton("คัดลอกลิงก์", { d.pageAddress })
+                    CopyButton("คัดลอกพร้อมข้อความ", { d.message })
                 }
             }
         }

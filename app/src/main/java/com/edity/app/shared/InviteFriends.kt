@@ -14,6 +14,7 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.state.resource
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyButton
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Glyph
 import com.edity.app.design.Loaded
@@ -36,7 +37,7 @@ fun InviteFriends() {
                 Text((if (r.rewardedCount > 0) "ชวนสำเร็จ ${r.rewardedCount.toInt()} คน ได้แล้ว ${r.totalCreditsEarned.toInt()} เครดิต" else "ยังไม่มีเพื่อนที่สมัครครบขั้นตอน") + if (r.pendingCount > 0) " รอยืนยันอีเมล ${r.pendingCount.toInt()} คน" else "", style = Type.Sm)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton("ส่งลิงก์ชวนเพื่อน", { context.shareText(r.link) }, kind = ButtonKind.Line, glyph = Glyph.Share)
-                    PillButton("คัดลอกลิงก์", { context.copyText(r.link) }, kind = ButtonKind.Line)
+                    CopyButton("คัดลอกลิงก์", { r.link })
                 }
             }
         }

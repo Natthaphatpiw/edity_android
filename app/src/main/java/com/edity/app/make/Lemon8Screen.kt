@@ -42,6 +42,7 @@ import com.edity.app.core.state.retain
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
@@ -65,7 +66,6 @@ import com.edity.app.make.versions.askBeforeStopping
 import com.edity.app.make.versions.captions
 import com.edity.app.make.versions.saveClip
 import com.edity.app.nav.MakeRoute
-import com.edity.app.shared.copyText
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
 import com.edity.app.shared.shareFile
@@ -168,9 +168,8 @@ private fun CoverCard(s: Lemon8, video: CreatorVideo) = EdityCard {
 
 @Composable
 private fun CaptionCard(w: Lemon8Copy) = EdityCard {
-    val context = LocalContext.current
     val caption = w.caption + "\n\n" + w.tags.joinToString(" ") { "#" + it.filterNot(Char::isWhitespace) }
     CardHead("แคปชัน")
     SelectionContainer { Text(caption, Modifier.padding(vertical = 12.dp)) }
-    PillButton("คัดลอกแคปชัน", { context.copyText(caption, "คัดลอกแคปชันแล้ว") }, kind = ButtonKind.Line, glyph = Glyph.Copy)
+    CopyButton("คัดลอกแคปชัน", { caption })
 }

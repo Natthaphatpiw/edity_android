@@ -29,6 +29,7 @@ import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Duo
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
@@ -65,7 +66,6 @@ import com.edity.app.market.work.CardSkeletons
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.RatingText
-import com.edity.app.shared.copyText
 import com.edity.app.shared.siteLink
 import kotlinx.serialization.Serializable
 
@@ -178,7 +178,7 @@ private fun ClosedDeal(deal: DealInvite, token: String) {
             Text("นี่คือหน้าที่ลูกค้าจะเห็น ส่งลิงก์นี้ให้เขากดรับ")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton("ส่งลิงก์", { context.shareText(link) }, glyph = Glyph.Share)
-                PillButton("คัดลอกลิงก์", { context.copyText(link) }, kind = ButtonKind.Line, glyph = Glyph.Copy)
+                CopyButton("คัดลอกลิงก์", { link })
             }
         }
     }

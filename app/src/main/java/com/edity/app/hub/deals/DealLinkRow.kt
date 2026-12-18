@@ -35,7 +35,6 @@ import com.edity.app.hub.planner.open
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.Facts
-import com.edity.app.shared.copyText
 import com.edity.app.shared.siteLink
 import java.time.ZonedDateTime
 
@@ -66,8 +65,8 @@ internal fun DealLinkRow(d: DealInvite, onCancel: () -> Unit) {
             if (open) Box {
                 RoundIconButton("ตัวเลือกของลิงก์ ${d.title}", { menu = true }, glyph = Glyph.MoreVertical)
                 Menu(menu, { menu = false }, listOf(
-                    MenuItem("คัดลอกลิงก์", glyph = Glyph.Link) { context.copyText(d.pageAddress) },
-                    MenuItem("คัดลอกพร้อมข้อความ", glyph = Glyph.Copy) { context.copyText(d.message, "คัดลอกแล้ว") },
+                    MenuItem.copy("คัดลอกลิงก์") { d.pageAddress },
+                    MenuItem.copy("คัดลอกพร้อมข้อความ") { d.message },
                     MenuItem("ยกเลิกลิงก์", glyph = Glyph.Close, danger = true, onClick = onCancel),
                 ))
             }

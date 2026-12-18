@@ -12,8 +12,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.Waiting
@@ -32,9 +30,9 @@ import com.edity.app.core.state.action
 import com.edity.app.core.state.firstOf
 import com.edity.app.core.state.page
 import com.edity.app.core.state.pagesAfter
-import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
 import com.edity.app.design.ChipFlow
+import com.edity.app.design.CopyButton
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
@@ -59,7 +57,6 @@ import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.Nav
 import com.edity.app.shared.Facts
-import com.edity.app.shared.copyText
 import kotlinx.serialization.json.JsonElement
 
 /** Who came to the page and who wrote. Totals for everyone; which clips and which shops are part of Pro */
@@ -131,7 +128,6 @@ private fun KitLog(r: BrandViewRadar) = EdityCard {
 @Composable
 private fun InquiryRow(q: MediaInquiry, list: PagedList<MediaInquiry, Unit>, radar: Resource<BrandViewRadar>) {
     val nav = LocalNav.current
-    val context = LocalContext.current
     val act = action("inquiry ${q.id}")
     fun mark(status: String) {
         if (status == q.status) return
@@ -157,7 +153,7 @@ private fun InquiryRow(q: MediaInquiry, list: PagedList<MediaInquiry, Unit>, rad
                 Text("ติดต่อกลับ", style = Type.Sm, color = Palette.Ink2)
                 SelectionContainer { Text(q.contact, style = Type.Base.medium) }
             }
-            PillButton("คัดลอก", { context.copyText(q.contact, "คัดลอกแล้ว") }, Modifier.semantics { contentDescription = "คัดลอกช่องทางติดต่อของ ${q.brandName}" }, kind = ButtonKind.Line)
+            CopyButton("คัดลอก", { q.contact }, label = "คัดลอกช่องทางติดต่อของ ${q.brandName}")
         }
         ChipFlow(listOf("new" to "ใหม่", "replied" to "ตอบแล้ว", "converted" to "ได้งานแล้ว"), { it == q.status }, ::mark)
         act.error?.let { Notice(it.message, tone = NoticeTone.Bad) }

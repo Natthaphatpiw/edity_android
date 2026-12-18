@@ -47,6 +47,7 @@ import com.edity.app.core.upload.text
 import com.edity.app.design.AskDialog
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Corner
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EdityCard
@@ -69,7 +70,6 @@ import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.windowHeightDp
 import com.edity.app.make.studio.line
-import com.edity.app.shared.copyText
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
 import com.edity.app.shared.shareFile
@@ -185,13 +185,12 @@ private fun Small(p: ShelfPicture, now: Boolean, on: Boolean, modifier: Modifier
 /** a found picture is free as long as its maker is named */
 @Composable
 private fun Credits(lines: List<String>) = Fill {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
             Text("เครดิตภาพจากคลัง", style = Type.Base.medium)
             Text("วางไว้ใต้โพสต์ ตามเงื่อนไขของผู้ถ่ายภาพ", style = Type.Sm, color = Palette.Ink2)
         }
         lines.forEach { Text(it, style = Type.Sm, color = Palette.N700) }
-        CompositionLocalProvider(LocalGround provides Ground.Desk) { PillButton("คัดลอก", { context.copyText(lines.joinToString("\n"), "คัดลอกแล้ว") }, kind = ButtonKind.Line, size = ButtonSize.Small) }
+        CompositionLocalProvider(LocalGround provides Ground.Desk) { CopyButton("คัดลอก", { lines.joinToString("\n") }, size = ButtonSize.Small, label = "คัดลอกเครดิตภาพ") }
     }
 }

@@ -72,7 +72,6 @@ import com.edity.app.market.RoomFrame
 import com.edity.app.market.order.revisionsLeft
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
-import com.edity.app.shared.copyText
 import com.edity.app.shared.siteLink
 
 /** A draft behind a review link: watch it, pin comments to moments, approve it or ask for changes. The creator sees the same room from the other side */
@@ -188,7 +187,7 @@ private fun ReviewHead(room: ReviewRoomData, review: ReviewLink, owner: Boolean)
         }
         if (owner) Box {
             RoundIconButton("ส่งลิงก์", { sharing = true }, glyph = Glyph.Share)
-            Menu(sharing, { sharing = false }, listOf(MenuItem("ส่งลิงก์ให้ลูกค้า", glyph = Glyph.Share) { context.shareText(link) }, MenuItem("คัดลอกลิงก์", glyph = Glyph.Copy) { context.copyText(link) }))
+            Menu(sharing, { sharing = false }, listOf(MenuItem("ส่งลิงก์ให้ลูกค้า", glyph = Glyph.Share) { context.shareText(link) }, MenuItem.copy("คัดลอกลิงก์") { link }))
         }
     }
 }

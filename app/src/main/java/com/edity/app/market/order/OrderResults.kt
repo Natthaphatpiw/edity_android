@@ -16,6 +16,7 @@ import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Hairline
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
@@ -31,7 +32,6 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.safety.tip
 import com.edity.app.shared.Facts
-import com.edity.app.shared.copyText
 import com.edity.app.shared.share
 
 /** what the buyer takes home once it is over */
@@ -48,11 +48,11 @@ internal fun OrderResults(desk: OrderDesk, d: OrderView) {
             Hairline()
         }
         if (o.needsSpark) {
-            Take("ยิงแอดจากโพสต์ของครีเอเตอร์", if (o.missesSpark) "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") else "${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager", if (o.missesSpark) null else "คัดลอกรหัส") { context.copyText(o.sparkCode.orEmpty(), "คัดลอกรหัสแล้ว") }
+            Take("ยิงแอดจากโพสต์ของครีเอเตอร์", if (o.missesSpark) "ครีเอเตอร์ยังไม่ได้ส่งรหัส" + o.tip(" ทักขอในแชตได้") else "${adRights(o.sparkAdsDays)} วางรหัสนี้ใน TikTok Ads Manager", copies = o.sparkCode.takeIf { !o.missesSpark })
             Hairline()
         }
         if (o.editableHandoff == true) {
-            Take("แก้คลิปเองใน Edity", if (o.editableProject == null) "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์" + o.tip(" ทักขอในแชตได้") else "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้", null) {}
+            Take("แก้คลิปเองใน Edity", if (o.editableProject == null) "ครีเอเตอร์ยังไม่ได้แนบโปรเจกต์" + o.tip(" ทักขอในแชตได้") else "เปลี่ยนข้อความ ราคา หรือช่วงเปิดคลิปได้")
             o.editableProject?.let { OpenProject(it, Modifier.padding(bottom = 12.dp)) }
             Hairline()
         }
@@ -63,13 +63,15 @@ internal fun OrderResults(desk: OrderDesk, d: OrderView) {
     }
 }
 
+/** one thing to take home, with its [button]; a code is there to be copied ([copies]) */
 @Composable
-private fun Take(title: String, text: String, button: String?, busy: Boolean = false, onClick: () -> Unit) {
+private fun Take(title: String, text: String, button: String? = null, busy: Boolean = false, copies: String? = null, onClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = Type.Row.medium)
             Text(text, style = Type.Sm, color = Palette.Ink2)
         }
+        if (copies != null) CopyButton("คัดลอกรหัส", { copies }, size = ButtonSize.Small)
         if (button != null) PillButton(button, onClick, kind = ButtonKind.Line, size = ButtonSize.Small, busy = busy)
     }
 }

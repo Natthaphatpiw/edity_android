@@ -18,7 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.media.jpeg
@@ -29,6 +31,7 @@ import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
+import com.edity.app.design.Copied
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Icon
@@ -41,13 +44,13 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.medium
 import com.edity.app.design.press
+import com.edity.app.design.rememberCopied
 import com.edity.app.hub.planner.open
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.CallError
 import com.edity.app.shared.QrPicture
-import com.edity.app.shared.copyText
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.qrBitmap
 import com.edity.app.shared.shareFile
@@ -62,14 +65,16 @@ internal fun KitLinkCard(handle: String, hidden: Boolean) {
     val context = LocalContext.current
     val address = siteLink("/m/$handle")
     var qr by rememberSaveable { mutableStateOf(false) }
+    val copied = rememberCopied()
     SkyCard {
         CardHead("ลิงก์ของคุณ", sub = "แปะไว้ในโปรไฟล์ TikTok หรือส่งให้แบรนด์ได้ทันที")
         Row(
-            Modifier.padding(vertical = 14.dp).fillMaxWidth().background(Palette.Card, Corner.field).press(Corner.field, label = "คัดลอกลิงก์ $address") { context.copyText(address) }.heightIn(min = 52.dp).padding(horizontal = 16.dp),
+            Modifier.padding(vertical = 14.dp).fillMaxWidth().background(Palette.Card, Corner.field).press(Corner.field, label = "คัดลอกลิงก์") { copied.copy(address) }.heightIn(min = 52.dp).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(address.substringAfter("://"), Modifier.weight(1f), style = Type.Base.medium, maxLines = 1)
-            Icon(Glyph.Copy, size = 18.dp, tint = Palette.Ink2)
+            if (copied.now) Text(Copied.SAID, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.Sm, color = Palette.Ink2)
+            Icon(if (copied.now) Glyph.Check else Glyph.Copy, size = 18.dp, tint = if (copied.now) Palette.Ink else Palette.Ink2, weight = if (copied.now) 2.6f else 2f)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PillButton("ส่งลิงก์", { context.shareText(address) }, glyph = Glyph.Share)

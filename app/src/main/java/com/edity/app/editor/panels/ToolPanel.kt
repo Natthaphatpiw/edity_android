@@ -14,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
+import com.edity.app.design.CopyButton
 import com.edity.app.design.Hairline
 import com.edity.app.design.Heading
 import com.edity.app.design.LinkButton
@@ -39,13 +41,14 @@ internal fun ToolPanel(title: String, model: EditorModel, scrolls: Boolean = tru
     }
 }
 
-/** One subject inside a tool, with one small action at its right. No title when the tool's own name says it */
+/** One subject inside a tool, with one small action at its right, or a button that [copies]. No title when the tool's own name says it */
 @Composable
-internal fun PanelPart(title: String = "", action: String? = null, onAction: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+internal fun PanelPart(title: String = "", action: String? = null, onAction: () -> Unit = {}, copies: (() -> String)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         if (title.isNotEmpty()) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Heading(title, Modifier.weight(1f), style = Type.Base.semibold)
             if (action != null) LinkButton(action, onAction)
+            if (copies != null) CopyButton("คัดลอก", copies, kind = ButtonKind.Quiet, size = ButtonSize.Small, label = "คัดลอก$title")
         }
         content()
         Hairline(Modifier.padding(top = 8.dp))

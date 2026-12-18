@@ -45,6 +45,7 @@ import com.edity.app.design.Slider
 import com.edity.app.design.Switch
 import com.edity.app.design.Text
 import com.edity.app.design.Type
+import com.edity.app.design.focusEdge
 import com.edity.app.design.medium
 import com.edity.app.design.press
 import com.edity.app.design.tabular
@@ -126,7 +127,7 @@ internal fun NumberPick(label: String, value: Double, range: ClosedFloatingPoint
         was = typing
     }
     val field: @Composable (Modifier) -> Unit = { mod ->
-        Row(mod.background(Palette.N100, Corner.tile).heightIn(min = 48.dp).padding(horizontal = if (bare) 8.dp else 14.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Row(mod.background(Palette.N100, Corner.tile).focusEdge(touch, Corner.tile).heightIn(min = 48.dp).padding(horizontal = if (bare) 8.dp else 14.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             BasicTextField(
                 typed, { typed = it.take(14) }, if (bare) Modifier.weight(1f).semantics { contentDescription = label } else Modifier.widthIn(60.dp, 100.dp).semantics { contentDescription = label },
                 textStyle = Type.Sm.medium.tabular.copy(textAlign = TextAlign.End, color = Palette.Ink), singleLine = true, interactionSource = touch, cursorBrush = SolidColor(Palette.Ink),

@@ -35,6 +35,7 @@ import com.edity.app.core.state.action
 import com.edity.app.design.AskDialog
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonKind
+import com.edity.app.design.CopyIconButton
 import com.edity.app.design.Fill
 import com.edity.app.design.Glyph
 import com.edity.app.design.Icon
@@ -43,7 +44,6 @@ import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
-import com.edity.app.design.RoundIconButton
 import com.edity.app.design.Tag
 import com.edity.app.design.TagTone
 import com.edity.app.design.Text
@@ -58,7 +58,6 @@ import com.edity.app.market.PersonName
 import com.edity.app.market.safeLink
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
-import com.edity.app.shared.copyText
 
 /** one creator of a campaign: where they stand, the parcel, the draft and the post, and the next thing to press */
 @Composable
@@ -83,10 +82,10 @@ internal fun MemberRow(d: CampaignDetail, m: CampaignMember, feePct: Double) {
         if (ships && !o?.dueAt.isNullOrEmpty()) Text("ส่งร่างภายใน ${thDate(o?.dueAt)}", style = Type.Sm, color = Palette.Ink2)
         if (o == null && m.message.isNotEmpty()) Text("“${m.message}”", style = Type.Sm, color = Palette.Ink2, maxLines = 4)
         if (o != null) {
-            if (o.trackingNo.isNotEmpty()) CodeLine(o.carrier.ifEmpty { "เลขพัสดุ" }, o.trackingNo, "คัดลอกเลขพัสดุแล้ว", onEdit = if (ships) ({ shipping = true }) else null)
+            if (o.trackingNo.isNotEmpty()) CodeLine(o.carrier.ifEmpty { "เลขพัสดุ" }, o.trackingNo, onEdit = if (ships) ({ shipping = true }) else null)
             else if (c.sendsProduct && o.status == OrderStatuss.AWAITING_PAYMENT) Text("สินค้าส่งได้หลังชำระเงิน", style = Type.Sm, color = Palette.Ink2)
             MemberClip(o)
-            if (o.sparkCode.isNotEmpty()) CodeLine("โค้ด Spark Ads", o.sparkCode, "คัดลอกโค้ดแล้ว")
+            if (o.sparkCode.isNotEmpty()) CodeLine("โค้ด Spark Ads", o.sparkCode)
             val label = if (o.stuck == true) "ไปต่อไม่ได้ ดูออเดอร์" else when (o.status) { OrderStatuss.AWAITING_PAYMENT -> if (m.isDemo) "ซ้อมจ่าย" else "ชำระคนนี้"; OrderStatuss.DRAFT_SUBMITTED -> "ตรวจร่าง"; OrderStatuss.POSTED -> "ยืนยันโพสต์"; else -> "เปิดห้องงาน" }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (ships && c.sendsProduct && o.trackingNo.isEmpty()) PillButton("ใส่เลขพัสดุ", { shipping = true }, kind = ButtonKind.Line)
@@ -137,8 +136,7 @@ private fun MemberClip(o: CampaignMemberOrder) {
 
 /** a code or a number that is copied with one press */
 @Composable
-private fun CodeLine(title: String, code: String, said: String, onEdit: (() -> Unit)? = null) {
-    val context = LocalContext.current
+private fun CodeLine(title: String, code: String, onEdit: (() -> Unit)? = null) {
     Fill(padding = PaddingValues(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -146,7 +144,7 @@ private fun CodeLine(title: String, code: String, said: String, onEdit: (() -> U
                 SelectionContainer { Text(code, style = Type.Row.medium.tabular) }
             }
             if (onEdit != null) LinkButton("แก้", onEdit, Modifier.semantics { contentDescription = "แก้เลขพัสดุ" })
-            RoundIconButton("คัดลอก$title", { context.copyText(code, said) }, glyph = Glyph.Copy)
+            CopyIconButton("คัดลอก$title", { code })
         }
     }
 }
