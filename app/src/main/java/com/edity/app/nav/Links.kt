@@ -36,7 +36,8 @@ fun routeOf(link: Uri): Route? {
         "m" -> id?.let(MarketRoute::MediaKit)
         "studio" -> MakeRoute.Studio(reference = param("mode") == "reference", orderId = order)
         "images" -> MakeRoute.Images
-        "editor" -> EditorRoute.Projects
+        // the newest project on this phone, as on iPhone; a new one when there is none
+        "editor" -> EditorRoute.Editor(com.edity.app.editor.Editor.projects.maxByOrNull { it.changed }?.id)
         "hub" -> when (id) {
             "planner" -> link.getQueryParameter("item")?.let { HubRoute.PlannerItem(it) } ?: HubRoute.Planner()
             "videos" -> param("clip")?.let { HubRoute.VideoDetail(it, order) } ?: when {
@@ -44,7 +45,7 @@ fun routeOf(link: Uri): Route? {
                 param("tab") == "links" -> HubRoute.ReviewLinks
                 else -> HubRoute.Videos
             }
-            "portfolio" -> HubRoute.Portfolio()
+            "portfolio" -> HubRoute.Portfolio(param("video"))
             "profile" -> HubRoute.HubProfile
             "services" -> when (val service = p.getOrNull(2)) {
                 null -> HubRoute.Services
@@ -55,13 +56,16 @@ fun routeOf(link: Uri): Route? {
             "mediakit" -> HubRoute.HubMediaKit
             "finance" -> HubRoute.Finance
             "plan" -> HubRoute.HubPlan
-            else -> HubRoute.HubHome
+            // the tab "ฉัน" is the Creator Hub, as on iPhone
+            else -> AccountRoute.Me
         }
         "employer" -> when (id) {
             "find" -> EmployerRoute.Find
             "saved" -> EmployerRoute.Saved
             "jobs" -> if (p.getOrNull(2) == "new") MarketRoute.JobNew() else EmployerRoute.MyJobs
-            "campaigns" -> (p.getOrNull(2) ?: link.getQueryParameter("id"))?.let(EmployerRoute::Campaign) ?: link.getQueryParameter("pack")?.let { EmployerRoute.CampaignNew(it) }
+            "campaigns" -> p.getOrNull(2)?.let(EmployerRoute::Campaign)
+                ?: param("id")?.let { if (link.getQueryParameter("edit") == "1") EmployerRoute.CampaignEdit(it) else EmployerRoute.Campaign(it) }
+                ?: param("pack")?.let { EmployerRoute.CampaignNew(it) }
                 ?: if (link.getQueryParameter("new") == "1") EmployerRoute.CampaignNew() else EmployerRoute.Campaigns
             "packs" -> EmployerRoute.Packs
             "orders" -> EmployerRoute.EmployerOrders

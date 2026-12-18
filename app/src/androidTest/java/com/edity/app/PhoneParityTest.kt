@@ -38,6 +38,18 @@ class PhoneParityTest {
         assertEquals(Tab.Chat, Tab.of(requireNotNull(route("account#orders"))))
     }
 
+    @Test fun sameScreensAsIPhone() {
+        assertEquals(AccountRoute.Me, route("hub"))
+        assertEquals(Tab.Me, Tab.of(requireNotNull(route("hub"))))
+        assertEquals(HubRoute.Portfolio("v1"), route("hub/portfolio?video=v1"))
+        assertEquals(HubRoute.Portfolio(), route("hub/portfolio"))
+        assertEquals(EmployerRoute.CampaignEdit("c1"), route("employer/campaigns?id=c1&edit=1"))
+        assertEquals(EmployerRoute.Campaign("c1"), route("employer/campaigns?id=c1"))
+        assertEquals(EmployerRoute.Campaign("c2"), route("employer/campaigns/c2"))
+        val newest = com.edity.app.editor.Editor.projects.maxByOrNull { it.changed }?.id
+        assertEquals(EditorRoute.Editor(newest), route("editor"))
+    }
+
     @Test fun anonymousAndTwoAccountsMayUseTheSameProjectAndMediaIds() = runBlocking(Dispatchers.Main) {
         val original = com.edity.app.core.session.Session.user?.id
         val a = UUID.randomUUID().toString()

@@ -18,7 +18,8 @@ import java.util.Locale
 
 /** The online half of the shelf, asked for once while the app is open */
 internal object SoundShelf {
-    @Serializable private class Answer(val sounds: List<Sound> = emptyList())
+    /** the server answers `{ items, total }`, like every other list */
+    @Serializable private class Answer(val items: List<Sound> = emptyList())
     private val sounds = mutableStateMapOf<String, List<Sound>>()
     private val failed = mutableStateMapOf<String, Boolean>()
 
@@ -28,7 +29,7 @@ internal object SoundShelf {
     suspend fun load(kind: String) {
         if (kind in sounds) return
         failed -= kind
-        try { sounds[kind] = Api.get<Answer>("/v1/sounds", "kind" to kind).sounds } catch (_: ApiException) { failed[kind] = true }
+        try { sounds[kind] = Api.get<Answer>("/v1/sounds", "kind" to kind).items } catch (_: ApiException) { failed[kind] = true }
     }
 }
 

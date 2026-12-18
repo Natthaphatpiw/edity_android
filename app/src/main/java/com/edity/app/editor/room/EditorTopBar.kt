@@ -46,7 +46,7 @@ internal fun EditorTopBar(model: EditorModel, onProjects: () -> Unit, onExport: 
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Column(Modifier.press(Corner.field) { menu = true }.semantics { contentDescription = "โปรเจกต์ ${model.project.name}" }.heightIn(min = 48.dp).fillMaxWidth().padding(horizontal = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 Text(model.project.name, style = Type.Row.semibold, maxLines = 1)
-                Text(if (model.saving) "กำลังบันทึก…" else "บันทึกในเครื่องแล้ว", style = Type.Xs, color = Palette.Ink2, maxLines = 1)
+                Text(if (model.saving) "กำลังบันทึก…" else if (model.kept) "บันทึกในเครื่องแล้ว" else "ใส่คลิปแล้วจะบันทึกให้", style = Type.Xs, color = Palette.Ink2, maxLines = 1)
             }
             Menu(menu, { menu = false }, listOf(
                 MenuItem("เปลี่ยนชื่อ", glyph = Glyph.Edit) { naming = true },

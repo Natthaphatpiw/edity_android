@@ -53,9 +53,23 @@ data class Picked(val uri: Uri, val name: String, val type: String, val size: Lo
                 }
             }
             val type = context.contentResolver.getType(uri) ?: typeOf(name)
+            // the photo picker names a file by its number ("1000000021.mp4"): call it by when it was shot instead
+            if (uri.authority == "media" && name.substringBeforeLast('.').let { it.isNotEmpty() && it.all(Char::isDigit) }) {
+                val taken = runCatching {
+                    context.contentResolver.query(uri, arrayOf("datetaken"), null, null, null)?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                }.getOrNull()?.takeIf { it > 0 }
+                name = pickedName(taken ?: System.currentTimeMillis(), type, name.substringAfterLast('.', ""))
+            }
             if (name.isBlank()) name = "file"
             if ('.' !in name) MimeTypeMap.getSingleton().getExtensionFromMimeType(type)?.let { name = "$name.$it" }
             return Picked(uri, name, type, size)
+        }
+
+        /** "คลิป 18 ธ.ค. 07.17.mp4": what a picked video or picture is called when the picker gives only a number */
+        internal fun pickedName(at: Long, type: String, ext: String): String {
+            val what = if (type.startsWith("image/")) "รูป" else "คลิป"
+            val time = java.text.SimpleDateFormat("d MMM HH.mm", java.util.Locale("th", "TH")).format(java.util.Date(at))
+            return "$what $time" + if (ext.isNotEmpty()) ".$ext" else ""
         }
 
         private fun typeOf(name: String) =

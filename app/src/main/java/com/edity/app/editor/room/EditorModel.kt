@@ -208,6 +208,8 @@ internal class EditorModel(val scope: CoroutineScope, start: Project) {
 
     private val shelf = ProjectShelf.current
     private val worthKeeping get() = project.clips.isNotEmpty() || project.assets.isNotEmpty() || shelf.cards.any { it.id == project.id }
+    /** false while nothing has been put in: such a project is not kept, so the bar must not say it was saved */
+    val kept get() = worthKeeping
 
     fun saveNow() {
         saver?.cancel()

@@ -63,7 +63,11 @@ internal class VoiceRecorder(private val model: EditorModel) {
             model.pause()
             model.engine.quiet = false
             level = 0f
-            if (length > 0.2) keep(file, at) else file.delete()
+            if (length > 0.2) keep(file, at) else {
+                file.delete()
+                // said, not dropped in silence: a press that was too quick, or a microphone that stopped by itself
+                trouble = if (quit) "อัดสั้นเกินไป กดอัดแล้วพูดสักครู่ก่อนกดหยุด" else "ไมโครโฟนหยุดอัดเองก่อนได้เสียง ลองใหม่อีกครั้ง"
+            }
         }
     }
 

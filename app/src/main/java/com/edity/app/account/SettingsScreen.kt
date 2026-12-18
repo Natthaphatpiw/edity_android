@@ -58,7 +58,7 @@ fun SettingsScreen() {
                 }
             }
             group("โปรไฟล์") {
-                SettingLine("ชื่อที่แสดง", u.name, DuoIcon.User) { nav.open(AccountRoute.ChangeName) }
+                SettingLine("รูปและชื่อที่แสดง", u.name, DuoIcon.User) { nav.open(AccountRoute.ChangeName) }
                 Hairline()
                 SettingLine("อีเมล", u.email, DuoIcon.Send) { nav.open(AccountRoute.ChangeEmail) }
             }
