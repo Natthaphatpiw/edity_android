@@ -17,17 +17,19 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalView
 import com.edity.app.editor.engine.TimeScale
 import com.edity.app.editor.stage.StageState
 import com.edity.app.editor.timeline.TimelineState
 import com.edity.app.editor.timeline.showAll
 
-/** The website's keyboard shortcuts, for a phone or tablet with a keyboard. A field being typed in takes its keys first */
+/** The website's keyboard shortcuts, for a phone or tablet with a keyboard. While somebody types in a field they all belong to the field, also the ones it has no use for */
 @Composable
 internal fun Modifier.editorKeys(model: EditorModel, stage: StageState, timeline: TimelineState, onFull: () -> Unit, onExport: () -> Unit): Modifier {
     val focus = remember { FocusRequester() }
     LaunchedEffect(model.panel) { if (model.panel == EditorPanel.Timeline) runCatching { focus.requestFocus() } }
-    return onKeyEvent { e -> e.type == KeyEventType.KeyDown && press(e, model, stage, timeline, onFull, onExport) }.focusRequester(focus).focusable()
+    val view = LocalView.current
+    return onKeyEvent { e -> e.type == KeyEventType.KeyDown && !view.onCheckIsTextEditor() && press(e, model, stage, timeline, onFull, onExport) }.focusRequester(focus).focusable()
 }
 
 private fun press(e: KeyEvent, model: EditorModel, stage: StageState, timeline: TimelineState, onFull: () -> Unit, onExport: () -> Unit): Boolean {
