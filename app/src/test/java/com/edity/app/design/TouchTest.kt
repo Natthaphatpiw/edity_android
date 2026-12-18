@@ -1,5 +1,8 @@
 package com.edity.app.design
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +45,7 @@ class TouchTest {
     private class Offers {
         val log = ArrayList<String>()
         val line = UndoLine()
-        fun of(name: String, place: Any? = "list") = UndoLine.Offer(place, { log += "$name back" }, { log += "$name gone" })
+        fun of(name: String, place: Any? = "list") = UndoLine.Offer(place, { log += "$name back" }, { log += "$name gone"; null })
     }
 
     @Test fun whatWasTakenAwayComesBackOrGoesButNeverBoth() = with(Offers()) {
@@ -79,6 +82,21 @@ class TouchTest {
         line.at("home")
         assertEquals(listOf("a gone"), log)
         assertNull(line.waiting)
+    }
+
+    /** today's numbers are deleted and typed in again before the offer is over: the deletion must not come after them */
+    @Test fun whatIsPutInAgainWaitsForTheDeletionToBeAnswered() = runBlocking {
+        val log = ArrayList<String>()
+        val line = UndoLine()
+        fun delete(day: String, ms: Long) = UndoLine.Offer("channel", { log += "$day back" }) { launch { delay(ms); log += "$day deleted" } }
+        line.offer(delete("17", 60))
+        line.offer(delete("18", 20))
+        line.settled()
+        log += "18 saved"
+        assertEquals(listOf("18 deleted", "17 deleted", "18 saved"), log)
+        // nothing is left that could go out later
+        line.settled()
+        assertEquals(3, log.size)
     }
 
     @Test fun aRowIsPulledOnlyByAFlatMovement() {

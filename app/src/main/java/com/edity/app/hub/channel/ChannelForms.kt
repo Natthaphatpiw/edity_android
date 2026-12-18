@@ -24,6 +24,7 @@ import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.EdityTextField
 import com.edity.app.design.PillButton
+import com.edity.app.design.Undo
 import com.edity.app.hub.money.Books
 import com.edity.app.shared.CallError
 import com.edity.app.shared.Check
@@ -62,7 +63,7 @@ internal fun NumbersForm(stats: ChannelStats, submit: String, onSaved: (ChannelS
         CallError(save.error)
         PillButton(if (save.busy) "กำลังบันทึก" else submit, {
             asked = true
-            if (f.ready) save.run { onSaved(Api.put("/v1/hub/channel", f.input.asJson())) }
+            if (f.ready) save.run { Undo.settled(); onSaved(Api.put("/v1/hub/channel", f.input.asJson())) }
         }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = save.busy)
     }
 }
@@ -99,7 +100,7 @@ internal fun ClipSheet(open: Boolean, draft: ClipDraft, onChange: (ClipDraft) ->
             CallError(save.error)
             PillButton(if (save.busy) "กำลังบันทึก" else if (new) "เพิ่มคลิป" else "บันทึก", {
                 asked = true
-                if (draft.ready) save.run { onSaved(Api.put("/v1/hub/channel/clips", draft.body)); onClose() }
+                if (draft.ready) save.run { Undo.settled(); onSaved(Api.put("/v1/hub/channel/clips", draft.body)); onClose() }
             }, Modifier.fillMaxWidth(), size = ButtonSize.Large, busy = save.busy)
         },
     ) {

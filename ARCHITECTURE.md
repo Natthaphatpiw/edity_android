@@ -102,7 +102,7 @@ One piece each, so the whole app reacts alike. With "Remove animations" on they 
 | `SwitchRow(saved = …)`, `SavedWord` | a switch that saves by itself moves at once and says "บันทึกแล้ว" |
 | `CopyButton`, `CopyIconButton` | say "คัดลอกแล้ว" on the spot |
 | `HoldButton`, `Modifier.holds` | the ring of 900 ms, for what does not come back. Whoever cannot hold gets the question instead (`onAsk`) |
-| `nav.offerUndo` | takes something away at once; "เลิกทำ" for five seconds, then the server is told |
+| `nav.offerUndo` | takes something away at once; "เลิกทำ" for five seconds, then the server is told. If the same thing can be put in again, its form calls `Undo.settle()` when it opens and its save begins with `Undo.settled()` |
 | `SwipeRow(listOf(SwipeAction(…)))` | commands behind a row, one row open at a time. They are in the row's menu too |
 | `StepperRow` | a small count between minus and plus; money is typed in a `NumberField` |
 | `CountBadge`, `CountMark` | a waiting number; it jumps only when it goes up, never on the first answer (null until then) |

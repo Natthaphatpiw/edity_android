@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
+import com.edity.app.core.state.retain
 import com.edity.app.design.AskDialog
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
@@ -33,6 +35,7 @@ import com.edity.app.design.SkeletonRows
 import com.edity.app.design.Text
 import com.edity.app.design.Toasts
 import com.edity.app.design.Type
+import com.edity.app.design.Undo
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
 import com.edity.app.hub.channel.ChannelLink
@@ -59,7 +62,7 @@ fun ChannelScreen() {
     val read = action("read channel")
     val forget = action("forget channel")
     /** days and clips off the list, and not yet at the server: they may still come back */
-    var leaving by rememberSaveable { mutableStateOf<String?>(null) }
+    val leaving = retain("leaving") { mutableStateListOf<String>() }
     var numbers by rememberSaveable { mutableStateOf(false) }
     var clip by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(ClipDraft()) }
@@ -73,17 +76,20 @@ fun ChannelScreen() {
         else connect.run { stats.data = ChannelLink.handIn(back); Toasts.show("เชื่อม TikTok แล้ว") }
     }
     fun drop(key: String, said: String, path: String) {
-        leaving = key
-        nav.offerUndo(said, { leaving = null }) {
+        leaving += key
+        nav.offerUndo(said, { leaving -= key }) {
             try { stats.data = Api.delete(path) } catch (e: ApiException) { Toasts.show("ลบไม่สำเร็จ ยังอยู่ครบ (${e.message})") }
-            if (leaving == key) leaving = null
+            leaving -= key
         }
     }
+    // today's numbers and a clip's link can be typed in again: a deletion of theirs that waits goes out first
+    fun typeNumbers() { Undo.settle(); numbers = true }
+    fun typeClip(d: ClipDraft) { Undo.settle(); draft = d; clip = true }
     val ask = { connect.run { ChannelLink.ask(context) } }
 
     Page("สถิติช่อง TikTok", sub = "คุณเห็นหน้านี้คนเดียว", onRefresh = { stats.refresh() }) {
         loaded(stats, { EdityCard { SkeletonRows(5) } }) { all ->
-            val s = all.copy(days = all.days.filter { it.day != leaving }, clips = all.clips.filter { it.id != leaving })
+            val s = all.copy(days = all.days.filter { it.day !in leaving }, clips = all.clips.filter { it.id !in leaving })
             val typed = s.source == "manual"
             if (s.source == "none") item("start") {
                 EdityCard {
@@ -100,12 +106,12 @@ fun ChannelScreen() {
             } else {
                 item("now") {
                     NowCard(
-                        s, typed, connect, read, onType = { numbers = true }, onConnect = ask, onForget = { forget.error = null; forgetting = true },
+                        s, typed, connect, read, onType = ::typeNumbers, onConnect = ask, onForget = { forget.error = null; forgetting = true },
                         onRead = { read.run { stats.data = Api.post("/v1/hub/channel/refresh") } },
                     )
                 }
                 item("history") { HistoryCard(s.days, typed) { drop(it.day, "ลบตัวเลขวันที่ ${thDate(it.day)} แล้ว", "/v1/hub/channel/days/${it.day}") } }
-                item("clips") { ClipsCard(s.clips, typed, onAdd = { draft = ClipDraft(); clip = true }, onEdit = { draft = ClipDraft.of(it); clip = true }) }
+                item("clips") { ClipsCard(s.clips, typed, onAdd = { typeClip(ClipDraft()) }, onEdit = { typeClip(ClipDraft.of(it)) }) }
             }
         }
     }
@@ -120,7 +126,7 @@ fun ChannelScreen() {
     }) { stats.data = it }
     AskDialog(
         forgetting, { forgetting = false }, if (typed) "ลบสถิติทั้งหมด" else "ยกเลิกการเชื่อม TikTok", if (typed) "ลบสถิติ" else "ยกเลิกการเชื่อม",
-        { forget.run { stats.data = Api.delete("/v1/hub/channel"); forgetting = false } },
+        { forget.run { Undo.settled(); stats.data = Api.delete("/v1/hub/channel"); forgetting = false } },
         text = if (typed) "ตัวเลขทุกวันและทุกคลิปในหน้านี้จะถูกลบ เอากลับมาไม่ได้" else "Edity จะเลิกอ่านช่องของคุณ และลบตัวเลขที่เก็บไว้ทั้งหมด กราฟย้อนหลังเอากลับมาไม่ได้",
         kind = ButtonKind.Delete, cancel = "ไว้ก่อน", busy = forget.busy,
     ) { forget.error?.let { Notice(it.message, tone = NoticeTone.Bad) } }

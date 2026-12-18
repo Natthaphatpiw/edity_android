@@ -33,6 +33,7 @@ import com.edity.app.core.net.json
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
 import com.edity.app.core.state.resource
+import com.edity.app.core.state.retain
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
 import com.edity.app.design.DuoIcon
@@ -81,13 +82,15 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
     val nav = LocalNav.current
     val profile = resource("profile", on = "profile") { Api.get<HubProfile>("/v1/hub/profile") }
     /** off the list, and not yet at the server: it may still come back */
-    var leaving by remember { mutableStateOf<PortfolioItem?>(null) }
+    var leaving by retain("leaving") { mutableStateOf<PortfolioItem?>(null) }
     val items = profile.data?.creator?.portfolio.orEmpty() - setOfNotNull(leaving)
     var draft by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(PortfolioDraft()) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var given by rememberSaveable { mutableStateOf(false) }
     val keep = action("order of pieces")
-    val start = { draft = PortfolioDraft(); adding = true }
+    /** the new list goes without a piece that was just taken off, so that one is gone for good first */
+    fun add(d: PortfolioDraft) { Undo.settle(); draft = d; adding = true }
+    val start = { add(PortfolioDraft()) }
 
     suspend fun save(next: List<PortfolioItem>) {
         profile.data = Api.put<HubProfile>("/v1/hub/portfolio", json("items" to next.asJson()))
@@ -95,11 +98,11 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
     }
     /** shows the change at once and takes it back if the server refuses */
     fun put(next: List<PortfolioItem>) {
-        val old = profile.data ?: return
-        profile.data = old.copy(creator = old.creator?.copy(portfolio = next))
         // the new list goes without the piece that was taken off, so that cannot come back any more
         Undo.settle()
-        keep.run { try { save(next) } catch (e: ApiException) { profile.data = old; throw e } }
+        val old = profile.data ?: return
+        profile.data = old.copy(creator = old.creator?.copy(portfolio = next))
+        keep.run { try { Undo.settled(); save(next) } catch (e: ApiException) { profile.data = old; throw e } }
     }
     fun drop(piece: PortfolioItem) {
         // the one before it goes first
@@ -120,7 +123,7 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
         if (given || profile.data == null) return@LaunchedEffect
         given = true
         val v = try { Api.get<ClipOnly>("/v1/hub/videos/$id").video } catch (_: ApiException) { return@LaunchedEffect }
-        if (items.size < Most && items.none { it.videoUrl == v.url }) { draft = PortfolioDraft().take(v); adding = true }
+        if (items.size < Most && items.none { it.videoUrl == v.url }) add(PortfolioDraft().take(v))
     }
 
     Page(
@@ -153,7 +156,7 @@ fun PortfolioScreen(route: HubRoute.Portfolio) {
             }
         }
     }
-    PortfolioForm(adding, draft, { draft = it }, { adding = false }) { save(listOf(it) + items); Toasts.show("เพิ่มในโปรไฟล์แล้ว") }
+    PortfolioForm(adding, draft, { draft = it }, { adding = false }) { Undo.settled(); save(listOf(it) + items); Toasts.show("เพิ่มในโปรไฟล์แล้ว") }
 }
 
 @Composable
