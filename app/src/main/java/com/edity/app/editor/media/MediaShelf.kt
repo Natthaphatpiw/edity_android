@@ -8,15 +8,11 @@ import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.ProjectFile
 import com.edity.app.core.media.Picked
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Http
-import com.edity.app.core.net.await
+import com.edity.app.core.net.Pieces
 import com.edity.app.editor.ShelfSound
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -72,56 +68,18 @@ internal class AccountMedia(val key: String, private val dir: File, private val 
         val whole = f.bytes.toLong()
         if (part.length() > whole) part.delete()
         if (free(dir) < whole - part.length() + 50_000_000) throw ApiException(507, "พื้นที่ในเครื่องเหลือไม่พอสำหรับไฟล์ ${f.name} ลบไฟล์ที่ไม่ใช้แล้วลองใหม่")
-        var tries = 0
-        while (part.length() < whole) {
-            val at = part.length()
-            try {
-                piece(f.url, part, at, minOf(whole, at + PIECE) - 1, onBytes)
-                if (part.length() <= at) throw IOException("empty")
-                tries = 0
-            } catch (e: IOException) {
-                // some of it came all the same: that is not a failure yet
-                if (part.length() > at) tries = 0
-                if (++tries > 3) throw ApiException(0, "โหลดไฟล์ ${f.name} ไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
-                delay(1000L * tries)
-            }
-        }
         if (whole <= 0) throw ApiException(404, "ไม่พบไฟล์ ${f.name}")
+        Pieces.read(f.url, part, "โหลดไฟล์ ${f.name} ไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่", whole) { done, _ -> onBytes(done) }
         val type = f.contentType.ifEmpty { if (kind == "image") "image/jpeg" else if (kind == "audio") "audio/mpeg" else "video/mp4" }
         val to = place(f.assetId, extension(f.name, type))
         if (!part.renameTo(to)) throw ApiException(507, "เก็บไฟล์ ${f.name} ไม่สำเร็จ ตรวจพื้นที่ว่างในเครื่องแล้วลองใหม่")
         to
     }
 
-    private val writing = Any()
+    /** a file of the account on its way here */
     private fun coming(id: String) = File(dir, safe(id) + ".cloud.part")
-
-    private suspend fun piece(url: String, to: File, at: Long, last: Long, onBytes: (Long) -> Unit) =
-        Http.client.newCall(Request.Builder().url(Hosts.absolute(url)).header("Range", "bytes=$at-$last").build()).await { r ->
-            when {
-                r.code == 416 -> { to.delete(); throw IOException("range") }
-                r.code in 400..499 && r.code != 408 && r.code != 429 -> throw ApiException(r.code, "ลิงก์ของไฟล์นี้หมดอายุแล้ว ลองใหม่อีกครั้ง", "link")
-                !r.isSuccessful -> throw IOException("${r.code}")
-            }
-            // a server that sends the whole file anyway
-            val begin = if (r.code == 206) at else 0L
-            // a read that was just called off may still be writing its last bytes
-            synchronized(writing) {
-                if (begin > 0 && to.length() != begin) throw IOException("moved")
-                FileOutputStream(to, begin > 0).use { out ->
-                    val room = ByteArray(1 shl 16)
-                    var done = begin
-                    val input = checkNotNull(r.body).byteStream()
-                    while (true) {
-                        val n = input.read(room)
-                        if (n < 0) break
-                        out.write(room, 0, n)
-                        done += n
-                        onBytes(done)
-                    }
-                }
-            }
-        }
+    /** a file with an address of its own on its way here */
+    private fun fetched(id: String) = File(dir, safe(id) + ".web.part")
 
     /** a checked file takes the place it was meant for */
     fun move(from: String, to: String) {
@@ -147,28 +105,11 @@ internal class AccountMedia(val key: String, private val dir: File, private val 
         }
         if (a.url.isBlank() || a.url.startsWith("blob:")) return false
         val address = Hosts.absolute(a.url)
+        val part = fetched(a.id)
         return try {
-            Http.client.newCall(Request.Builder().url(address).build()).await { r ->
-                val body = r.body
-                if (!r.isSuccessful || body == null) return@await false
-                val to = place(a.id, extension(address.substringBefore('?').substringAfterLast('/'), body.contentType()?.let { "${it.type}/${it.subtype}" } ?: if (a.kind == "image") "image/jpeg" else if (a.kind == "audio") "audio/mpeg" else "video/mp4"))
-                val part = File(dir, to.name + ".part")
-                val total = body.contentLength()
-                var done = 0L
-                part.outputStream().use { out ->
-                    val room = ByteArray(1 shl 16)
-                    val input = body.byteStream()
-                    while (true) {
-                        val n = input.read(room)
-                        if (n < 0) break
-                        out.write(room, 0, n)
-                        done += n
-                        if (total > 0) onProgress(done.toFloat() / total)
-                    }
-                }
-                part.renameTo(to)
-            }
-        } catch (_: IOException) {
+            val type = Pieces.read(address, part, "", again = 1) { done, all -> onProgress(done.toFloat() / all) }
+            part.renameTo(place(a.id, extension(address.substringBefore('?').substringAfterLast('/'), type ?: if (a.kind == "image") "image/jpeg" else if (a.kind == "audio") "audio/mpeg" else "video/mp4")))
+        } catch (_: ApiException) {
             false
         } catch (_: IllegalArgumentException) { // an address that is none
             false
@@ -178,6 +119,7 @@ internal class AccountMedia(val key: String, private val dir: File, private val 
     fun delete(id: String) {
         file(id)?.delete()
         coming(id).delete()
+        fetched(id).delete()
         found.remove(id)
         onGone(id)
     }
@@ -187,6 +129,4 @@ internal class AccountMedia(val key: String, private val dir: File, private val 
         val here = dir.list().orEmpty().filter { !it.endsWith(".part") }.mapTo(HashSet()) { it.substringBeforeLast('.') }
         return ids.filterTo(HashSet()) { safe(it) !in here }
     }
-
-    private companion object { const val PIECE = 8L * 1024 * 1024 }
 }

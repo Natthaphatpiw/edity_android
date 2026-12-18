@@ -19,9 +19,6 @@ import androidx.core.net.toUri
 import com.edity.app.core.Hosts
 import com.edity.app.core.generated.ReviewLink
 import com.edity.app.core.generated.ReviewRoomData
-import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Http
-import com.edity.app.core.net.await
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.retain
 import com.edity.app.design.ButtonKind
@@ -47,10 +44,9 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.keepInGallery
 import com.edity.app.shared.share
+import com.edity.app.shared.download
 import com.edity.app.shared.shareFile
-import okhttp3.Request
 import java.io.File
-import java.io.IOException
 
 private val Points5 = listOf("เห็นสินค้าชัดและถูกตัว", "ชื่อแบรนด์ ราคา และโปรโมชันถูกต้อง", "ไม่มีคำกล่าวอ้างเกินจริง", "ซับไม่มีคำผิดและไม่บังสินค้า", "ช่วง 3 วินาทีแรกชวนดูต่อ")
 
@@ -115,37 +111,12 @@ private fun CleanFile(title: String, address: String) {
     val work = retain("clean file") { LongWork(it) }
     if (work.busy) return WorkProgress(work)
     work.error?.let { Notice(it.message, tone = NoticeTone.Bad) }
-    fun get(then: suspend (File) -> Unit) = work.run("กำลังโหลดไฟล์จริง") { step -> then(download(address, title, step)) }
+    fun get(then: suspend (File) -> Unit) = work.run("กำลังโหลดไฟล์จริง") { step -> then(file(address, title, step)) }
     PillButton("บันทึกไฟล์จริงลงแกลเลอรี", { get { context.keepInGallery(it, "video/mp4") } }, Modifier.fillMaxWidth(), size = ButtonSize.Large)
     PillButton("แชร์ไฟล์จริง", { get { context.share(it, "video/mp4", title) } }, Modifier.fillMaxWidth(), kind = ButtonKind.Line, size = ButtonSize.Large)
 }
 
-private suspend fun download(address: String, title: String, onProgress: (Float) -> Unit): File {
-    val url = Hosts.absolute(address)
-    val kind = url.toUri().lastPathSegment.orEmpty().substringAfterLast('.', "mp4").lowercase().takeIf { it in listOf("mp4", "mov", "webm", "m4v") } ?: "mp4"
-    val file = shareFile("$title.$kind")
-    val failed = ApiException(0, "โหลดไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง")
-    try {
-        Http.client.newCall(Request.Builder().url(url).build()).await { r ->
-            val body = r.body
-            if (!r.isSuccessful || body == null) throw IOException("${r.code}")
-            val total = body.contentLength().coerceAtLeast(1).toFloat()
-            var done = 0L
-            val room = ByteArray(1 shl 16)
-            file.outputStream().use { out ->
-                val from = body.byteStream()
-                while (true) {
-                    val n = from.read(room)
-                    if (n < 0) break
-                    out.write(room, 0, n)
-                    done += n
-                    onProgress((done / total).coerceAtMost(1f))
-                }
-            }
-        }
-    } catch (_: IOException) {
-        file.delete()
-        throw failed
-    }
-    return file
+private suspend fun file(address: String, title: String, onProgress: (Float) -> Unit): File {
+    val kind = Hosts.absolute(address).toUri().lastPathSegment.orEmpty().substringAfterLast('.', "mp4").lowercase().takeIf { it in listOf("mp4", "mov", "webm", "m4v") } ?: "mp4"
+    return download(address, shareFile("$title.$kind"), onProgress)
 }

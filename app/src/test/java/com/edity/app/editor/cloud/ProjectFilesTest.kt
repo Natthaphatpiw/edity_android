@@ -6,6 +6,7 @@ import com.edity.app.core.net.ApiException
 import com.edity.app.core.upload.SentSoFar
 import com.edity.app.core.upload.UploadNote
 import com.edity.app.editor.media.AccountMedia
+import com.edity.app.shared.download
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -40,10 +41,10 @@ class ProjectFilesTest {
                     val head = s.getInputStream().bufferedReader(Charsets.ISO_8859_1)
                     val range = generateSequence { head.readLine()?.ifEmpty { null } }.toList().first { it.startsWith("Range:") }.substringAfter("bytes=")
                     ranges += range
-                    val (from, last) = if (status == 206) range.split("-").map { it.toInt() } else listOf(0, film.lastIndex)
+                    val (from, last) = if (status == 206) range.split("-").map { minOf(it.toInt(), film.lastIndex) } else listOf(0, film.lastIndex)
                     val out = s.getOutputStream()
                     if (status >= 400) { out.write("HTTP/1.1 $status No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return@use }
-                    out.write("HTTP/1.1 $status OK\r\nContent-Length: ${last - from + 1}\r\nConnection: close\r\n\r\n".toByteArray())
+                    out.write("HTTP/1.1 $status OK\r\nContent-Length: ${minOf(last, film.lastIndex) - from + 1}\r\nContent-Type: video/mp4\r\n${if (status == 206) "Content-Range: bytes $from-${minOf(last, film.lastIndex)}/${film.size}\r\n" else ""}Connection: close\r\n\r\n".toByteArray())
                     val n = if (cutAfter in 0..(last - from)) cutAfter.also { cutAfter = -1 } else last - from + 1
                     out.write(film, from, n)
                     out.flush()
@@ -93,6 +94,33 @@ class ProjectFilesTest {
         File(dir, half).writeBytes(ByteArray(5_000))
         assertArrayEquals(film, media().bring(file, "video", { Long.MAX_VALUE }) {}.readBytes())
         assertEquals(1, ranges.size)
+    }
+
+    @Test fun aFileNobodyMeasuredComesTheSameWay() = runBlocking {
+        cutAfter = 3_000_000
+        val told = ArrayList<Float>()
+        val f = download(file.url, File(dir, "clip.mp4")) { told += it }
+        assertArrayEquals(film, f.readBytes())
+        assertEquals(listOf("0-8388607", "3000000-11388607", "11388608-19777215", "19777216-20971519"), ranges)
+        assertEquals(1f, told.last())
+        assertFalse(File(dir, "clip.mp4.part").exists())
+        // and as the film of an asset that has only an address
+        val m = media()
+        assertTrue(m.fetch(MediaAsset(id = "web_1", kind = "video", url = file.url + ".mp4")) {})
+        assertArrayEquals(film, m.file("web_1")!!.readBytes())
+        assertEquals("web_1.mp4", m.file("web_1")!!.name)
+    }
+
+    @Test fun aClipThatIsGoneIsNotAskedForAgain() = runBlocking {
+        status = 404
+        try {
+            download(file.url, File(dir, "clip.mp4"))
+            fail()
+        } catch (e: ApiException) {
+            assertEquals(404, e.status)
+        }
+        assertEquals(1, ranges.size)
+        assertFalse(media().fetch(MediaAsset(id = "web_2", kind = "video", url = file.url + ".mp4")) {})
     }
 
     @Test fun anOldLinkIsToldApartAndWhatIsThereStays() = runBlocking {

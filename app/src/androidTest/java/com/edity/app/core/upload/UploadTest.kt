@@ -6,15 +6,13 @@ import com.edity.app.core.Core
 import com.edity.app.core.Hosts
 import com.edity.app.core.media.Picked
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Http
-import com.edity.app.core.net.await
 import com.edity.app.core.session.Session
+import com.edity.app.shared.download
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,7 +40,8 @@ class UploadTest {
 
     private fun file(bytes: Int): File = File(dir, "${Random.nextLong()}.mp4").apply { outputStream().use { o -> repeat(bytes shr 20) { o.write(Random.nextBytes(1 shl 20)) } } }
     private fun sum(of: java.io.InputStream): ByteArray = MessageDigest.getInstance("SHA-256").let { d -> of.use { s -> val b = ByteArray(1 shl 16); while (true) { val n = s.read(b); if (n < 0) break; d.update(b, 0, n) } }; d.digest() }
-    private suspend fun back(url: String): ByteArray = Http.client.newCall(Request.Builder().url(Hosts.absolute(url)).build()).await { assertEquals(200, it.code); sum(it.body!!.byteStream()) }
+    /** read back the way the app does it */
+    private suspend fun back(url: String): ByteArray = download(url, File(dir, "back-${Random.nextLong()}.mp4")).let { f -> sum(f.inputStream()).also { f.delete() } }
 
     @Test fun aSmallFileGoesWhole() = runBlocking {
         val f = file(1 shl 20)
@@ -88,13 +87,19 @@ class UploadTest {
         try { Uploads.send(Picked.of(f), UploadFor.Project("somebody_else")); fail() } catch (e: ApiException) { assertEquals("account", e.code) }
     }
 
-    /** the phone's own player follows the API's link to the store */
+    /** the phone's own player opens the API's address, whether the API sends the file itself or points to the store */
     @Test fun aStoredClipPlaysFromItsAddress() = runBlocking {
         val clip = InstrumentationRegistry.getArguments().getString("clip")
         assumeTrue(clip != null)
         MediaMetadataRetriever().use { m ->
             m.setDataSource(Hosts.absolute(clip!!), emptyMap())
-            assertTrue(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() > 1000)
+            val length = m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+            assertTrue(length > 1000)
+            // and brought onto the phone, it is the same clip
+            val here = download(clip, File(dir, "clip.mp4"))
+            m.setDataSource(here.path)
+            assertEquals(length, m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong())
+            here.delete()
         }
     }
 }
