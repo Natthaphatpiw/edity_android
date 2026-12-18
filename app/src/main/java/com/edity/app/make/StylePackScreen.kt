@@ -20,7 +20,6 @@ import com.edity.app.core.format.count
 import com.edity.app.core.generated.StylePack
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Paged
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
@@ -52,14 +51,16 @@ import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.nav.MarketRoute
 import com.edity.app.shared.CallError
+import kotlinx.serialization.Serializable
+
+@Serializable
+private class OnePack(val pack: StylePack = StylePack())
 
 /** One style of another creator: how clips look with it, and the way to have it */
 @Composable
 fun StylePackScreen(route: MakeRoute.StylePack) {
     val nav = LocalNav.current
-    val page = resource("pack", route.id, on = "packs") {
-        Api.get<Paged<StylePack>>("/v1/style-packs").items.firstOrNull { it.id == route.id } ?: throw ApiException(404, "ไม่พบสไตล์นี้")
-    }
+    val page = resource("pack", route.id, on = "packs") { Api.get<OnePack>("/v1/style-packs/${route.id}").pack }
     val claim = action("claim")
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
     var paying by rememberSaveable { mutableStateOf(false) }

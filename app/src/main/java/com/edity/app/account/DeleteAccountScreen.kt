@@ -15,10 +15,9 @@ import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.Order
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
-import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.action
-import com.edity.app.core.state.resource
+import com.edity.app.core.state.pages
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
@@ -27,11 +26,13 @@ import com.edity.app.design.EdityTextField
 import com.edity.app.design.FormPage
 import com.edity.app.design.Hairline
 import com.edity.app.design.ListRow
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.PillButton
 import com.edity.app.design.Toasts
 import com.edity.app.market.Points
+import com.edity.app.market.order.ordersPage
 import com.edity.app.market.order.post
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MarketRoute
@@ -43,7 +44,7 @@ private const val Word = "ลบบัญชี"
 fun DeleteAccountScreen() {
     val nav = LocalNav.current
     // the server decides; this only shows beforehand what is still open
-    val open = resource("open orders", on = "orders") { Api.get<Paged<Order>>("/v1/market/orders").items.filter { it.status !in listOf("completed", "cancelled", "refunded") } }
+    val open = pages("open orders", key = Order::id, on = "orders") { ordersPage(it, "state" to "open") }
     val remove = action("remove")
     var word by rememberSaveable { mutableStateOf("") }
     fun go() = remove.run {
@@ -72,10 +73,11 @@ fun DeleteAccountScreen() {
         EdityCard {
             CardHead("ก่อนลบบัญชี", sub = "งานต้องจบหรือยกเลิกให้หมด และไม่มีเงินที่รอโอนหรือสลิปที่กำลังตรวจ")
             // a rehearsal with a sample creator is in the list too, but does not stand in the way
-            open.data.orEmpty().forEachIndexed { i, o ->
+            open.items.forEachIndexed { i, o ->
                 if (i > 0) Hairline()
                 ListRow(o.title, sub = Labels.orderStatus[o.status], onClick = { nav.open(MarketRoute.OrderRoom(o.id)) })
             }
+            MoreRows(open)
         }
         EdityCard {
             EdityTextField(word, { word = it; remove.error = null }, label = "พิมพ์ “$Word” เพื่อยืนยัน", ime = ImeAction.Done)

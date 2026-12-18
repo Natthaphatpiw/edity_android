@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,9 +30,14 @@ import com.edity.app.core.generated.Payout
 import com.edity.app.core.generated.PlannerItem
 import com.edity.app.core.media.openLink
 import com.edity.app.core.net.Api
+import com.edity.app.core.state.Ask
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
+import com.edity.app.core.state.firstOf
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pagesAfter
 import com.edity.app.core.state.resource
+import com.edity.app.core.state.toTheEnd
 import com.edity.app.core.upload.address
 import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
@@ -42,6 +48,7 @@ import com.edity.app.design.EdityCard
 import com.edity.app.design.EmptyState
 import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.NumberText
@@ -98,7 +105,7 @@ fun FinanceScreen() {
     var seen by rememberSaveable { mutableIntStateOf(money) }
     LaunchedEffect(money) { if (money != seen) { seen = money; book.reload() } }
     val f = book.data
-    val edity = f?.payouts.orEmpty().filter { it.year == year }.sumOf { it.toAccount }
+    val edity = f?.fromEdityThb ?: 0.0
     val nothing = f == null || f.isPro && f.paidCount == 0.0 && edity == 0.0
     val export = action("year file")
 
@@ -106,7 +113,10 @@ fun FinanceScreen() {
         "การเงินและภาษี", onRefresh = { book.refresh() },
         actions = {
             RoundIconButton("ไฟล์ Excel ของปี ${Books.be(year)}", {
-                if (f?.isPro == true) export.run { context.share(withContext(Dispatchers.IO) { yearFile(f) }, "text/csv", "รายได้ปี ${Books.be(year)}") } else nav.open(HubRoute.HubPlan)
+                if (f?.isPro == true) export.run {
+                    val payouts = firstOf(f.payouts, f.payoutsPage).toTheEnd(Payout::id) { payoutsPage(it, year) }.items
+                    context.share(withContext(Dispatchers.IO) { yearFile(f, payouts) }, "text/csv", "รายได้ปี ${Books.be(year)}")
+                } else nav.open(HubRoute.HubPlan)
             }, glyph = Glyph.Share, enabled = !nothing && !export.busy)
         },
     ) {
@@ -121,8 +131,7 @@ fun FinanceScreen() {
                     f.items.forEachIndexed { i, it -> key(it.id) { if (i > 0) Hairline(); MoneyRow(it, f.isPro) } }
                 }
             }
-            val payouts = f.payouts.filter { it.status == "pending" || it.year == year }
-            if (payouts.isNotEmpty()) item("payouts") { PayoutsCard(payouts, year, f.taxInfo.canBePaid) }
+            if (f.payouts.isNotEmpty()) item("payouts") { PayoutsCard(f, year) }
             if (f.isPro) {
                 if (f.byMonth.isNotEmpty()) item("months") { MonthsCard(f.byMonth) }
                 if (f.byBrand.isNotEmpty()) item("clients") { ClientsCard(f.byBrand) }
@@ -194,13 +203,17 @@ private fun MoneyRow(i: PlannerItem, isPro: Boolean) {
     }
 }
 
+private suspend fun payoutsPage(ask: Ask, year: Int) = page<Payout>(ask, "/v1/hub/finance/payouts", "year" to year)
+
 /** what Edity itself owes or has paid: work hired on Edity, style packs, template royalties */
 @Composable
-private fun PayoutsCard(payouts: List<Payout>, year: Int, canBePaid: Boolean) {
+private fun PayoutsCard(f: FinanceSummary, year: Int) {
     val nav = LocalNav.current
+    val list = pagesAfter("payouts", year, first = remember(f) { firstOf(f.payouts, f.payoutsPage) }, key = Payout::id) { payoutsPage(it, year) }
+    val payouts = list.items
     EdityCard {
         CardHead("เงินจาก Edity", sub = "งานที่จ้างผ่าน Edity และยอดขายของคุณบน Edity โอนในปี ${Books.be(year)} รวมรายการที่ยังรอโอน ไม่รวมในยอดด้านบน")
-        if (!canBePaid && payouts.any { it.status == "pending" }) Notice("ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้", Modifier.padding(top = 12.dp), NoticeTone.Warn, "ไปใส่เลย") { nav.open(HubRoute.TaxInfo) }
+        if (!f.taxInfo.canBePaid && payouts.any { it.status == "pending" }) Notice("ใส่พร้อมเพย์หรือเลขบัญชีก่อน Edity จึงโอนให้ได้", Modifier.padding(top = 12.dp), NoticeTone.Warn, "ไปใส่เลย") { nav.open(HubRoute.TaxInfo) }
         payouts.forEachIndexed { i, p ->
             if (i > 0) Hairline()
             Row(Modifier.padding(vertical = 12.dp).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -212,6 +225,7 @@ private fun PayoutsCard(payouts: List<Payout>, year: Int, canBePaid: Boolean) {
                 NumberText(baht(p.toAccount), style = Type.Lg.semibold)
             }
         }
+        MoreRows(list)
     }
 }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,8 +26,12 @@ import com.edity.app.core.generated.MediaInquiry
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.json
+import com.edity.app.core.state.PagedList
 import com.edity.app.core.state.Resource
 import com.edity.app.core.state.action
+import com.edity.app.core.state.firstOf
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pagesAfter
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
 import com.edity.app.design.ChipFlow
@@ -36,6 +41,7 @@ import com.edity.app.design.EmptyState
 import com.edity.app.design.Fill
 import com.edity.app.design.Hairline
 import com.edity.app.design.LinkButton
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.NumberText
@@ -59,10 +65,12 @@ import kotlinx.serialization.json.JsonElement
 /** Who came to the page and who wrote. Totals for everyone; which clips and which shops are part of Pro */
 internal fun LazyListScope.kitRadar(radar: Resource<BrandViewRadar>, nav: Nav) = loaded(radar, { EdityCard { SkeletonRows(4) } }) { r ->
     item("inquiries") {
+        val list = pagesAfter("inquiries", first = remember(r.inquiries, r.inquiriesPage) { firstOf(r.inquiries, r.inquiriesPage) }, key = MediaInquiry::id) { page<MediaInquiry>(it, "/v1/mediakit/hub/inquiries") }
         EdityCard {
-            if (r.inquiries.isEmpty()) EmptyState("ยังไม่มีข้อความ", text = "แปะลิงก์ไว้ในโปรไฟล์ TikTok และ Instagram เมื่อแบรนด์กดขอใบเสนอราคา ข้อความจะขึ้นที่นี่และเป็นงานใหม่ในแพลนเนอร์", icon = DuoIcon.Chat) else {
-                CardHead("ข้อความจากแบรนด์")
-                r.inquiries.forEachIndexed { i, q -> key(q.id) { if (i > 0) Hairline(); InquiryRow(q, radar) } }
+            if (list.items.isEmpty()) EmptyState("ยังไม่มีข้อความ", text = "แปะลิงก์ไว้ในโปรไฟล์ TikTok และ Instagram เมื่อแบรนด์กดขอใบเสนอราคา ข้อความจะขึ้นที่นี่และเป็นงานใหม่ในแพลนเนอร์", icon = DuoIcon.Chat) else {
+                CardHead("ข้อความจากแบรนด์ ${list.total}")
+                list.items.forEachIndexed { i, q -> key(q.id) { if (i > 0) Hairline(); InquiryRow(q, list, radar) } }
+                MoreRows(list)
             }
         }
     }
@@ -121,16 +129,20 @@ private fun KitLog(r: BrandViewRadar) = EdityCard {
 
 /** a brand that wrote: what they want, where to answer, and how far it got */
 @Composable
-private fun InquiryRow(q: MediaInquiry, radar: Resource<BrandViewRadar>) {
+private fun InquiryRow(q: MediaInquiry, list: PagedList<MediaInquiry, Unit>, radar: Resource<BrandViewRadar>) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val act = action("inquiry ${q.id}")
     fun mark(status: String) {
         if (status == q.status) return
-        fun put(s: String) { radar.data = radar.data?.let { r -> r.copy(inquiries = r.inquiries.map { if (it.id == q.id) it.copy(status = s) else it }) } }
-        put(status)
+        fun put(s: String, before: String) {
+            list.changeItems { all -> all.map { if (it.id == q.id) it.copy(status = s) else it } }
+            val more = (if (s == "new") 1 else 0) - (if (before == "new") 1 else 0)
+            radar.data = radar.data?.let { it.copy(inquiriesNew = (it.inquiriesNew + more).coerceAtLeast(0.0)) }
+        }
+        put(status, q.status)
         act.run {
-            try { Api.patch<JsonElement>("/v1/mediakit/hub/inquiries/${q.id}", json("status" to status)) } catch (e: ApiException) { put(q.status); throw e }
+            try { Api.patch<JsonElement>("/v1/mediakit/hub/inquiries/${q.id}", json("status" to status)) } catch (e: ApiException) { put(q.status, status); throw e }
             Waiting.refresh(now = true)
         }
     }

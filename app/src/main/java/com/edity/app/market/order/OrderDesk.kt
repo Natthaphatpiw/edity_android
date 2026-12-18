@@ -11,13 +11,17 @@ import com.edity.app.core.Hosts
 import com.edity.app.core.Waiting
 import com.edity.app.core.generated.Clip
 import com.edity.app.core.generated.OrderDelivery
+import com.edity.app.core.generated.OrderMessage
+import com.edity.app.core.generated.PageInfo
 import com.edity.app.core.generated.PaymentOrder
 import com.edity.app.core.media.openLink
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
+import com.edity.app.core.net.Paged
 import com.edity.app.core.net.json
 import com.edity.app.core.state.Action
 import com.edity.app.core.state.Changes
+import com.edity.app.core.state.GoesOn
 import com.edity.app.core.state.Resource
 import com.edity.app.core.state.action
 import com.edity.app.core.upload.text
@@ -42,7 +46,8 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
     /** counts up around every press, so a quiet look that was under way never overwrites its answer */
     private var turn = 0
     private var looked = System.currentTimeMillis()
-    val room = Resource(scope) { Api.get<OrderView>(path) }
+    private var chat: Chat? = null
+    val room = Resource(scope) { joined(Api.get<OrderView>(path, "messages" to ChatPage)) }
     val d get() = room.data
     /** the action on its way, and what went wrong with the last one */
     val press = Action(scope)
@@ -86,7 +91,7 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
         looked = System.currentTimeMillis()
         val mine = turn
         try {
-            val r = Api.get<OrderView>(path)
+            val r = Api.get<OrderView>(path, "messages" to ChatPage)
             if (mine != turn) return
             take(r)
         } catch (e: ApiException) {
@@ -125,7 +130,7 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
     private suspend fun send(to: String, body: JsonElement) {
         turn++
         try {
-            take(Api.post<OrderView>(path + to, body))
+            take(Api.post<OrderView>(path + to, body, "messages" to ChatPage))
         } finally {
             turn++
         }
@@ -134,7 +139,42 @@ internal class OrderDesk(private val id: String, private val scope: CoroutineSco
 
     private fun take(r: OrderView) {
         stale = null
-        room.data = r
+        room.data = joined(r)
+    }
+
+    /** an answer carries the newest messages only: the older ones that were read stay above them */
+    private fun joined(r: OrderView): OrderView = Chat.of(chat, r.order.messages, r.messagesPage).let { chat = it; r.with(it) }
+
+    private fun OrderView.with(c: Chat) = copy(order = order.copy(messages = c.messages), messagesPage = PageInfo(c.older, c.total))
+
+    /** the messages before the ones on screen, read when somebody scrolls up to them */
+    val older = object : GoesOn {
+        override val next get() = d?.messagesPage?.nextCursor
+        override val loading get() = room.loading
+        override var adding by mutableStateOf(false)
+            private set
+        override var stuck: ApiException? by mutableStateOf(null)
+            private set
+
+        override fun more() {
+            val from = next ?: return
+            if (adding) return
+            adding = true
+            stuck = null
+            scope.launch {
+                try {
+                    val page = Api.get<Paged<OrderMessage>>("$path/messages", "limit" to ChatPage, "cursor" to from)
+                    // the room may have started again from its newest messages in the meantime
+                    val c = chat?.takeIf { it.older == from }?.withOlder(page)
+                    if (c != null) { chat = c; room.data = room.data?.with(c) }
+                } catch (e: ApiException) {
+                    if (e.code == "cursor") { chat = null; look() }
+                    if (e.code != "cursor" || chat == null) stuck = e
+                } finally {
+                    adding = false
+                }
+            }
+        }
     }
 
     fun run(what: OrderAct, nav: Nav, context: Context) {

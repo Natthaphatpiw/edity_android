@@ -962,7 +962,7 @@ data class AppSettings(
     /** host of /api/auth */
     val authOrigin: String = "",
     val supportUrl: String = "",
-    /** Google OAuth client ids; one that is missing hides that platform's button */
+    /** Native OAuth client IDs. Browser availability is advertised by the auth host separately. */
     val google: AppSettingsGoogle = AppSettingsGoogle(),
     val features: AppSettingsFeatures = AppSettingsFeatures(),
     val uploads: UploadStatus = UploadStatus(),
@@ -1085,7 +1085,11 @@ data class BrandViewRadar(
     val inquiries30d: Double = 0.0,
     val recentEvents: List<BrandViewRadarRecentEvent>? = null,
     val topTargets: List<BrandViewRadarTopTarget>? = null,
+    /** what waits for an answer first; the first page of GET /v1/mediakit/hub/inquiries */
     val inquiries: List<MediaInquiry> = emptyList(),
+    val inquiriesPage: PageInfo = PageInfo(),
+    /** how many wait for an answer */
+    val inquiriesNew: Double = 0.0,
 )
 
 @Serializable
@@ -2209,8 +2213,11 @@ data class FinanceSummary(
     val byMonth: List<FinanceSummaryByMonth> = emptyList(),
     val byBrand: List<FinanceSummaryByBrand> = emptyList(),
     val taxInfo: CreatorTaxInfo = CreatorTaxInfo(),
-    /** what Edity owes or has paid this account */
+    /** what Edity owes now and what it paid in `year`, newest first; the first page of GET /v1/hub/finance/payouts?year= */
     val payouts: List<Payout> = emptyList(),
+    val payoutsPage: PageInfo = PageInfo(),
+    /** what Edity paid into the account in `year`, after tax */
+    val fromEdityThb: Double = 0.0,
 )
 
 @Serializable
@@ -2599,6 +2606,18 @@ data class Order(
 )
 
 @Serializable
+data class OrderCounts(
+    /** the next step is theirs */
+    val waiting: Double = 0.0,
+    /** running, and the next step is the other side's or Edity's */
+    val moving: Double = 0.0,
+    /** completed, cancelled or refunded, with nothing left to hand over */
+    val done: Double = 0.0,
+    val buying: Double = 0.0,
+    val selling: Double = 0.0,
+)
+
+@Serializable
 data class OrderDelivery(
     val at: String = "",
     val kind: String = "",
@@ -2645,6 +2664,16 @@ data class OrderReviewScores(
 )
 
 @Serializable
+data class OrdersPage(
+    val counts: OrderCounts = OrderCounts(),
+    val items: List<Order> = emptyList(),
+    /** null when there is nothing after this page */
+    val nextCursor: String? = null,
+    /** how many there are in all, on every page */
+    val total: Double = 0.0,
+)
+
+@Serializable
 data class OverlayClipInfo(
     /** one line a creator can read: what this clip shows (< 60 chars, no emoji) */
     val description: String = "",
@@ -2660,6 +2689,14 @@ data class OverlayClipInfo(
     val suggestedMoment: String = "",
     /** optional placement/usage instruction typed by the user on upload (highest priority!) */
     val userPrompt: String? = null,
+)
+
+@Serializable
+data class PageInfo(
+    /** null when there is nothing after this page */
+    val nextCursor: String? = null,
+    /** how many there are in all, on every page */
+    val total: Double = 0.0,
 )
 
 @Serializable
@@ -3250,7 +3287,7 @@ data class ReviseResult(
 @Serializable
 data class SavedVideo(
     val video: CreatorVideo = CreatorVideo(),
-    /** only when false: the clip is in the library, but its project was too large to keep with it (over 1,000,000 characters) */
+    /** Legacy servers may keep a video only. New servers reject snapshots over 3,500,000 UTF-8 bytes with 413. */
     val projectSaved: Boolean? = null,
 )
 

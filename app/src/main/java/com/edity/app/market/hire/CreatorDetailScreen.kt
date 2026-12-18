@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,8 +22,10 @@ import com.edity.app.core.generated.ClipTemplate
 import com.edity.app.core.generated.CreatorCard
 import com.edity.app.core.generated.CreatorProfile
 import com.edity.app.core.generated.OrderReview
+import com.edity.app.core.generated.PageInfo
 import com.edity.app.core.generated.ServiceCard
 import com.edity.app.core.net.Api
+import com.edity.app.core.state.firstOf
 import com.edity.app.core.state.resource
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
@@ -52,6 +55,7 @@ internal class CreatorPage(
     val creator: CreatorProfile = CreatorProfile(),
     val services: List<ServiceCard> = emptyList(),
     val reviews: List<OrderReview> = emptyList(),
+    val reviewsPage: PageInfo = PageInfo(),
     val templates: List<ClipTemplate> = emptyList(),
     /** the signed-in account owns this profile */
     val mine: Boolean = false,
@@ -99,7 +103,7 @@ fun CreatorDetailScreen(route: MarketRoute.CreatorDetail) {
                     TileGrid(p.templates, Modifier.padding(top = 14.dp), narrow = 130.dp) { t, m -> TemplateTile(t, m) { nav.open(MakeRoute.TemplateDetail(t.id)) } }
                 }
             }
-            item(key = "reviews") { ReviewsCard(p.reviews) }
+            item(key = "reviews") { ReviewsCard(c.id, remember(p) { firstOf(p.reviews, p.reviewsPage) }) }
         }
     }
 }

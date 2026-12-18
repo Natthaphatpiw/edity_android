@@ -20,6 +20,9 @@ import com.edity.app.core.generated.PaymentKinds
 import com.edity.app.core.generated.UgcPackDef
 import com.edity.app.core.generated.UgcPackOrder
 import com.edity.app.core.net.Api
+import com.edity.app.core.state.Ask
+import com.edity.app.core.state.Rows
+import com.edity.app.core.state.pages
 import com.edity.app.core.state.resource
 import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
@@ -41,6 +44,7 @@ import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
 import com.edity.app.design.medium
+import com.edity.app.design.moreRows
 import com.edity.app.design.pressRow
 import com.edity.app.design.tabular
 import com.edity.app.employer.campaign.name
@@ -54,21 +58,23 @@ import com.edity.app.nav.MarketRoute
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class PackShelf(val packs: List<UgcPackDef> = emptyList(), val orders: List<UgcPackOrder> = emptyList()) {
-    fun packOf(o: UgcPackOrder?) = packs.firstOrNull { it.id == o?.packId }
-}
+private class PackShelf(val packs: List<UgcPackDef> = emptyList(), val items: List<UgcPackOrder> = emptyList(), val total: Double = 0.0, val nextCursor: String? = null)
+
+/** the packs this employer bought, those still without a brief first; with them come the packs that are for sale */
+internal suspend fun packsPage(ask: Ask): Rows<UgcPackOrder, List<UgcPackDef>> =
+    Api.get<PackShelf>("/v1/employer/packs", *ask.query).let { Rows(it.items, it.total.toInt(), it.nextCursor, it.packs) }
 
 /** clips paid for up front: buy a pack, write one brief, hire until the clips run out */
 @Composable
 fun PacksScreen() {
     val nav = LocalNav.current
-    val shelf = resource("packs", on = "packs") { Api.get<PackShelf>("/v1/employer/packs") }
+    val shelf = pages("packs", key = UgcPackOrder::id, on = "packs") { packsPage(it) }
     val mode = resource("pay mode") { Api.get<PaymentCatalog>("/v1/payments/catalog") }.data?.mode
     val shut = !AppConfig.now.features.payments || mode == "closed"
     Page("แพ็กคลิปเหมา", onRefresh = { shelf.refresh() }) {
         loaded(shelf, { EdityCard { SkeletonRows(6) } }) { s ->
-            val (waiting, started) = s.orders.partition { it.campaignId.isNullOrEmpty() }
-            fun name(o: UgcPackOrder) = s.packOf(o)?.name ?: "แพ็กคลิป"
+            val (waiting, started) = s.items.partition { it.campaignId.isNullOrEmpty() }
+            fun name(o: UgcPackOrder) = s.extra.firstOrNull { it.id == o.packId }?.name ?: "แพ็กคลิป"
             item("head") { Text("จ่ายครั้งเดียว ได้คลิปไปยิงแอดตามจำนวน เขียนบรีฟเดียวแล้วเลือกครีเอเตอร์เองทุกคลิป", Modifier.padding(horizontal = Space.text), style = Type.Sm, color = Palette.N700) }
             if (waiting.isNotEmpty()) item("ready") {
                 SkyCard {
@@ -85,7 +91,7 @@ fun PacksScreen() {
             }
             if (started.isNotEmpty()) item("used") {
                 EdityCard {
-                    CardHead("แพ็กที่ใช้อยู่")
+                    CardHead("แพ็กที่ใช้อยู่ ${s.total - waiting.size}")
                     started.forEachIndexed { i, o ->
                         if (i > 0) Hairline()
                         Column(Modifier.fillMaxWidth().pressRow(label = "เปิดแคมเปญ") { nav.open(EmployerRoute.Campaign(o.campaignId.orEmpty())) }.padding(vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,7 +105,8 @@ fun PacksScreen() {
                     }
                 }
             }
-            s.packs.forEachIndexed { i, p ->
+            moreRows(shelf)
+            s.extra.forEachIndexed { i, p ->
                 item(p.id) {
                     EdityCard {
                         CardHead(p.name)

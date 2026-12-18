@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,12 +23,15 @@ import com.edity.app.core.generated.CreatorProfile
 import com.edity.app.core.generated.EmployerPlanInfo
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.OrderReview
+import com.edity.app.core.generated.OrderReviewScores
+import com.edity.app.core.generated.PageInfo
 import com.edity.app.core.generated.ServiceCard
 import com.edity.app.core.generated.ServicePackage
 import com.edity.app.core.net.Api
 import com.edity.app.core.session.Session
 import com.edity.app.core.state.Changes
 import com.edity.app.core.state.action
+import com.edity.app.core.state.firstOf
 import com.edity.app.core.state.resource
 import com.edity.app.design.Avatar
 import com.edity.app.design.ButtonSize
@@ -66,7 +70,11 @@ import kotlinx.serialization.Serializable
 private class ServicePage(
     val service: ServiceCard = ServiceCard(),
     val creator: CreatorProfile = CreatorProfile(),
+    /** of everything this creator did, not of this service alone */
     val reviews: List<OrderReview> = emptyList(),
+    val reviewsPage: PageInfo = PageInfo(),
+    /** the averages over all of them; null without any */
+    val reviewScores: OrderReviewScores? = null,
     val more: List<ServiceCard> = emptyList(),
     val similar: List<ServiceCard> = emptyList(),
     val mine: Boolean = false,
@@ -128,7 +136,7 @@ fun ServiceDetailScreen(route: MarketRoute.ServiceDetail) {
                     }
                 }
             }
-            item(key = "reviews") { ReviewsCard(p.reviews, scores = true) }
+            item(key = "reviews") { ReviewsCard(p.creator.id, remember(p) { firstOf(p.reviews, p.reviewsPage) }, p.reviewScores) }
             item(key = "record") { WorkRecordCard(p.creator, person = true) }
             val near = p.more.ifEmpty { p.similar }.take(4)
             if (near.isNotEmpty()) item(key = "near") {

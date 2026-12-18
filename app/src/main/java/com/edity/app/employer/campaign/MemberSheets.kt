@@ -87,7 +87,7 @@ internal fun ParcelSheet(open: Boolean, onClose: () -> Unit, o: CampaignMemberOr
             PillButton(if (save.busy) "กำลังบันทึก" else "บันทึก", {
                 bad = no.isBlank()
                 if (!bad) save.run {
-                    Api.post<JsonElement>("/v1/market/orders/${o.id}/actions", json("action" to "set_tracking", "trackingNo" to no.trim(), "carrier" to carrier.trim()))
+                    Api.post<JsonElement>("/v1/market/orders/${o.id}/actions", json("action" to "set_tracking", "trackingNo" to no.trim(), "carrier" to carrier.trim()), "messages" to 1)
                     onClose()
                     Toasts.show("บันทึกเลขพัสดุของ $name แล้ว")
                     Changes.tell("campaigns", "orders")

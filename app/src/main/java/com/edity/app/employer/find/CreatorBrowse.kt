@@ -28,6 +28,7 @@ import com.edity.app.design.Space
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
+import com.edity.app.design.moreRows
 import com.edity.app.design.semibold
 import com.edity.app.employer.campaign.name
 import com.edity.app.hub.planner.open
@@ -73,7 +74,7 @@ internal fun LazyListScope.creatorBrowse(board: HireBoard, nav: Nav, onFilter: (
         }
     }
     loaded(board.list, { CardSkeletons(200.dp) }) { found ->
-        val people = found.creators?.items.orEmpty()
+        val people = found.items.mapNotNull { it.creator }
         if (people.isEmpty()) item("nobody") {
             val narrowed = board.filter.count(true) > 0 || board.q.isNotBlank()
             EdityCard {
@@ -91,6 +92,7 @@ internal fun LazyListScope.creatorBrowse(board: HireBoard, nav: Nav, onFilter: (
                 }
             }
             items(people, key = { it.id }, contentType = { "creator" }) { c -> CreatorTile(c) { nav.open(MarketRoute.CreatorDetail(c.handle)) } }
+            moreRows(board.list)
         }
     }
 }

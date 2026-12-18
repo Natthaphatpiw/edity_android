@@ -25,8 +25,8 @@ import com.edity.app.core.media.Picked
 import com.edity.app.core.net.Api
 import com.edity.app.core.net.ApiException
 import com.edity.app.core.net.AppJson
-import com.edity.app.core.net.Paged
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
+import com.edity.app.core.state.page
 import com.edity.app.core.state.retain
 import com.edity.app.core.upload.UploadFor
 import com.edity.app.core.upload.Uploads
@@ -36,6 +36,7 @@ import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.DuoIcon
 import com.edity.app.design.EmptyState
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Notice
 import com.edity.app.design.NoticeTone
 import com.edity.app.design.OptionCard
@@ -98,11 +99,11 @@ internal fun HandoffSheet(desk: OrderDesk, orderId: String) {
     val open = desk.sheet == OrderSheet.Handoff
     val nav = LocalNav.current
     val work = retain("handoff") { LongWork(it) }
-    val clips = retain("projects in library") { Resource(it) { Api.get<Paged<CreatorVideo>>("/v1/hub/videos") } }
+    val clips = retain("projects in library") { PagedList(it, CreatorVideo::id) { ask -> page<CreatorVideo>(ask, "/v1/hub/videos", "project" to 1) } }
     var pick by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(open) { if (open) clips.reload() }
     val here = if (open) Editor.projects.take(8) else emptyList()
-    val library = clips.data?.items.orEmpty().filter { it.hasProject == true }
+    val library = clips.items
 
     fun send(choice: String) = work.run("กำลังส่งฟุตเทจ") { step ->
         val lost = ApiException(404, "ไม่พบโปรเจกต์ที่เลือก ลองเลือกใหม่")
@@ -128,6 +129,7 @@ internal fun HandoffSheet(desk: OrderDesk, orderId: String) {
         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             here.forEach { p -> OptionCard(p.name.ifEmpty { "โปรเจกต์ใน Editor" }, pick == "here:${p.id}", { pick = "here:${p.id}" }, text = "อยู่ใน Editor ของเครื่องนี้ แก้ล่าสุด ${thDate(Instant.ofEpochMilli(p.changed).toString())}", enabled = !work.busy) }
             library.forEach { v -> OptionCard(v.title, pick == "library:${v.id}", { pick = "library:${v.id}" }, text = "คลังวิดีโอ บันทึกเมื่อ ${thDate(v.createdAt)}", enabled = !work.busy) }
+            MoreRows(clips)
         }
     }
 }

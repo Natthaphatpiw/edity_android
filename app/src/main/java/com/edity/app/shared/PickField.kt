@@ -20,12 +20,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.edity.app.core.state.GoesOn
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.Corner
 import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
 import com.edity.app.design.Icon
 import com.edity.app.design.Labelled
+import com.edity.app.design.MoreRows
 import com.edity.app.design.Palette
 import com.edity.app.design.Text
 import com.edity.app.design.Tick
@@ -50,17 +52,17 @@ fun FieldFace(text: String, onClick: () -> Unit, label: String, modifier: Modifi
     }
 }
 
-/** One of a list, picked in a sheet. For two to six short options use chips or a segmented control instead */
+/** One of a list, picked in a sheet. For two to six short options use chips or a segmented control instead. [more] where the options come in pages */
 @Composable
-fun <K> PickField(label: String, options: List<Pair<K, String>>, value: K, onPick: (K) -> Unit, modifier: Modifier = Modifier, help: String? = null, error: String? = null, empty: String = "เลือก", enabled: Boolean = true) {
+fun <K> PickField(label: String, options: List<Pair<K, String>>, value: K, onPick: (K) -> Unit, modifier: Modifier = Modifier, help: String? = null, error: String? = null, empty: String = "เลือก", enabled: Boolean = true, more: GoesOn? = null) {
     var open by rememberSaveable { mutableStateOf(false) }
     Labelled(label, modifier, help, error) { FieldFace(options.firstOrNull { it.first == value }?.second.orEmpty(), { open = true }, label, empty = empty, enabled = enabled) }
-    PickSheet(open, { open = false }, label, options, value, onPick)
+    PickSheet(open, { open = false }, label, options, value, onPick, more = more)
 }
 
 /** the list behind [PickField], also used alone where a small control opens it */
 @Composable
-fun <K> PickSheet(open: Boolean, onClose: () -> Unit, title: String, options: List<Pair<K, String>>, value: K?, onPick: (K) -> Unit, help: String? = null) {
+fun <K> PickSheet(open: Boolean, onClose: () -> Unit, title: String, options: List<Pair<K, String>>, value: K?, onPick: (K) -> Unit, help: String? = null, more: GoesOn? = null) {
     BottomSheet(open, onClose, title, help) {
         options.forEachIndexed { i, (key, name) ->
             if (i > 0) Hairline()
@@ -73,6 +75,7 @@ fun <K> PickSheet(open: Boolean, onClose: () -> Unit, title: String, options: Li
                 if (key == value) Tick()
             }
         }
+        if (more != null) MoreRows(more)
     }
 }
 

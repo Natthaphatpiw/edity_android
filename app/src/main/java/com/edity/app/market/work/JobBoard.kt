@@ -23,9 +23,8 @@ import com.edity.app.core.format.count
 import com.edity.app.core.format.whole
 import com.edity.app.core.generated.JobPost
 import com.edity.app.core.generated.Labels
-import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
+import com.edity.app.core.state.page
 import com.edity.app.design.Avatar
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.Chip
@@ -43,6 +42,7 @@ import com.edity.app.design.Tag
 import com.edity.app.design.TagTone
 import com.edity.app.design.bleed
 import com.edity.app.design.loaded
+import com.edity.app.design.moreRows
 import com.edity.app.market.ShortCategories
 import com.edity.app.market.isOpen
 import com.edity.app.nav.LocalNav
@@ -59,8 +59,8 @@ internal class JobBoard(scope: CoroutineScope) {
     var platform by mutableStateOf("")
     var category by mutableStateOf("")
     val filtered get() = q.isNotBlank() || platform.isNotEmpty() || category.isNotEmpty()
-    val list = Resource(scope) {
-        Api.get<Paged<JobPost>>("/v1/market/jobs", "q" to q.trim().ifEmpty { null }, "platform" to platform.ifEmpty { null }, "category" to category.ifEmpty { null })
+    val list = PagedList(scope, JobPost::id) { ask ->
+        page<JobPost>(ask, "/v1/market/jobs", "q" to q.trim().ifEmpty { null }, "platform" to platform.ifEmpty { null }, "category" to category.ifEmpty { null })
     }
 
     fun question() = listOf(q.trim(), platform, category)
@@ -99,6 +99,7 @@ internal fun LazyListScope.jobsSide(board: JobBoard, offers: List<MyOffer>, nav:
             }
         }
         else items(page.items, key = { it.id }, contentType = { "job" }) { JobCard(it) { nav.open(MarketRoute.JobDetail(it.id)) } }
+        moreRows(board.list)
     }
 }
 

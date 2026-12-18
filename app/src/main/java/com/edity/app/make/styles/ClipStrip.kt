@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -21,8 +22,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.generated.CreatorVideo
-import com.edity.app.core.net.Paged
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
 import com.edity.app.design.Corner
 import com.edity.app.design.LinkButton
 import com.edity.app.design.Loaded
@@ -34,13 +34,14 @@ import com.edity.app.design.Text
 import com.edity.app.design.Tick
 import com.edity.app.design.Type
 import com.edity.app.design.medium
+import com.edity.app.design.moreRows
 import com.edity.app.design.press
 import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 
 /** the clips of the video library in a row, one of them picked; [value] is its address */
 @Composable
-internal fun ClipStrip(title: String, help: String?, clips: Resource<Paged<CreatorVideo>>, value: String, onPick: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun ClipStrip(title: String, help: String?, clips: PagedList<CreatorVideo, Unit>, value: String, onPick: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val nav = LocalNav.current
     Column {
         Text(title, style = Type.Sm.medium)
@@ -63,6 +64,7 @@ internal fun ClipStrip(title: String, help: String?, clips: Resource<Paged<Creat
                     if (on) Tick(Modifier.align(Alignment.TopEnd).padding(6.dp))
                 }
             }
+            moreRows(clips, Modifier.height(135.dp))
         }
     }
 }

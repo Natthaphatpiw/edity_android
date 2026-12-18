@@ -26,9 +26,8 @@ import com.edity.app.core.format.baht
 import com.edity.app.core.generated.CreatorCard
 import com.edity.app.core.generated.Labels
 import com.edity.app.core.generated.ServiceCard
-import com.edity.app.core.net.Api
-import com.edity.app.core.net.Paged
-import com.edity.app.core.state.Resource
+import com.edity.app.core.state.PagedList
+import com.edity.app.core.state.page
 import com.edity.app.design.BottomSheet
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.ButtonSize
@@ -50,6 +49,7 @@ import com.edity.app.design.SwitchRow
 import com.edity.app.design.Text
 import com.edity.app.design.Type
 import com.edity.app.design.loaded
+import com.edity.app.design.moreRows
 import com.edity.app.design.press
 import com.edity.app.design.semibold
 import com.edity.app.market.SafePayNote
@@ -68,14 +68,14 @@ internal class HireBoard(scope: CoroutineScope, category: String) {
         private set
     var q by mutableStateOf("")
     var filter by mutableStateOf(HireFilter(category = category))
-    /** one of the two lists is filled: which one tells [people] at the time it was asked */
-    class Found(val people: Boolean, val services: Paged<ServiceCard>? = null, val creators: Paged<CreatorCard>? = null) {
-        val total get() = (services?.total ?: creators?.total ?: 0.0).toInt()
+    /** a row of the side that is open: a package, or a person */
+    class Found(val service: ServiceCard? = null, val creator: CreatorCard? = null) {
+        val id get() = service?.id ?: creator?.id.orEmpty()
     }
 
-    val list: Resource<Found> = Resource(scope) {
+    val list: PagedList<Found, Unit> = PagedList(scope, Found::id) { ask ->
         val query = arrayOf("q" to q.trim().ifEmpty { null }, *filter.query(people))
-        if (people) Found(true, creators = Api.get("/v1/market/creators", *query)) else Found(false, services = Api.get("/v1/market/services", *query))
+        if (people) page<CreatorCard>(ask, "/v1/market/creators", *query).map { Found(creator = it) } else page<ServiceCard>(ask, "/v1/market/services", *query).map { Found(service = it) }
     }
 
     fun question() = listOf(q.trim(), filter, people)
@@ -84,7 +84,7 @@ internal class HireBoard(scope: CoroutineScope, category: String) {
     fun show(side: Boolean) {
         if (side == people) return
         filter = filter.copy(sort = "recommended", minFollowers = 0, maxPrice = 0)
-        list.data = null
+        list.clear()
         people = side
     }
 }
@@ -124,8 +124,11 @@ internal fun LazyListScope.hireSide(board: HireBoard, nav: Nav, onFilter: () -> 
     item(key = "hire-what") { HireHead(board, onFilter) }
     loaded(board.list, skeleton = { CardSkeletons(200.dp) }) { found ->
         if (found.total == 0) item(key = "nobody") { Nobody(board) { nav.open(MarketRoute.JobNew()) } }
-        found.services?.let { p -> items(p.items, key = { it.id }, contentType = { "service" }) { ServiceTile(it) { nav.open(MarketRoute.ServiceDetail(it.id)) } } }
-        found.creators?.let { p -> items(p.items, key = { it.id }, contentType = { "creator" }) { CreatorTile(it) { nav.open(MarketRoute.CreatorDetail(it.handle.ifEmpty { it.id })) } } }
+        items(found.items, key = { it.id }, contentType = { if (it.service != null) "service" else "creator" }) { row ->
+            row.service?.let { ServiceTile(it) { nav.open(MarketRoute.ServiceDetail(it.id)) } }
+            row.creator?.let { CreatorTile(it) { nav.open(MarketRoute.CreatorDetail(it.handle.ifEmpty { it.id })) } }
+        }
+        moreRows(board.list)
     }
     item(key = "find") {
         EdityCard(padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), onClick = { nav.open(EmployerRoute.Find) }) {

@@ -20,12 +20,16 @@ import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.thDate
 import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.OrderReviewScores
+import com.edity.app.core.state.Rows
+import com.edity.app.core.state.page
+import com.edity.app.core.state.pagesAfter
 import com.edity.app.core.upload.text
 import com.edity.app.design.ButtonKind
 import com.edity.app.design.CardHead
 import com.edity.app.design.EdityCard
 import com.edity.app.design.Fill
 import com.edity.app.design.Hairline
+import com.edity.app.design.MoreRows
 import com.edity.app.design.NumberText
 import com.edity.app.design.Palette
 import com.edity.app.design.PillButton
@@ -39,16 +43,21 @@ import java.util.Locale
 private val Sides = listOf<Pair<String, (OrderReviewScores) -> Double>>("ตอบไว" to { it.response }, "บริการ" to { it.service }, "ฝีมือ" to { it.skill }, "คุ้มราคา" to { it.value })
 private const val First = 4
 
-/** What people who hired said; [scores] adds the average for each side of the work */
+/**
+ * What people who hired this creator said. [first] is the page that came with the screen, the rest is read when somebody
+ * asks for all of them. [scores] adds the averages over every review, one for each side of the work.
+ */
 @Composable
-internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
+internal fun ReviewsCard(creatorId: String, first: Rows<OrderReview, Unit>, scores: OrderReviewScores? = null) {
     var all by rememberSaveable { mutableStateOf(false) }
+    val list = pagesAfter("reviews", creatorId, first = first, key = OrderReview::id) { page<OrderReview>(it, "/v1/market/creators/$creatorId/reviews") }
+    val reviews = list.items
     EdityCard {
         CardHead("รีวิวล่าสุด")
         if (reviews.isEmpty()) return@EdityCard Text("ยังไม่มีรีวิว รีวิวมาจากนายจ้างที่จ้างผ่าน Edity และงานจบแล้วเท่านั้น", Modifier.padding(top = 4.dp), style = Type.Sm, color = Palette.Ink2)
-        if (scores) Fill(Modifier.padding(top = 12.dp, bottom = 4.dp), PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        if (scores != null) Fill(Modifier.padding(top = 12.dp, bottom = 4.dp), PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
             Sides.forEach { (name, side) ->
-                val v = reviews.sumOf { side(it.scores) } / reviews.size
+                val v = side(scores)
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, Modifier.weight(1f), style = Type.Sm, color = Palette.Ink2)
                     Stars(v)
@@ -68,6 +77,7 @@ internal fun ReviewsCard(reviews: List<OrderReview>, scores: Boolean = false) {
                 if (r.text.isNotEmpty()) Text(r.text)
             }
         }
-        if (!all && reviews.size > First) PillButton("ดูรีวิวทั้งหมด ${reviews.size} รายการ", { all = true }, kind = ButtonKind.Line)
+        if (all) MoreRows(list)
+        else if (list.total > First) PillButton("ดูรีวิวทั้งหมด ${list.total} รายการ", { all = true }, kind = ButtonKind.Line)
     }
 }
