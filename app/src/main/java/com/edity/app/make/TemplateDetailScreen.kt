@@ -83,6 +83,7 @@ import com.edity.app.nav.HubRoute
 import com.edity.app.nav.LocalNav
 import com.edity.app.nav.MakeRoute
 import com.edity.app.shared.CallError
+import com.edity.app.shared.ShareLink
 import kotlinx.serialization.json.JsonElement
 
 private class Detail(val shelf: ShelfTemplate, val related: List<ClipTemplate>)
@@ -119,6 +120,7 @@ fun TemplateDetailScreen(route: MakeRoute.TemplateDetail) {
     Page(
         page.data?.shelf?.template?.title ?: "เทมเพลต",
         onRefresh = page::refresh,
+        actions = page.data?.shelf?.template?.takeIf { it.status == "published" && it.removedAt.isNullOrEmpty() }?.let { t -> { ShareLink("/templates/${t.id}", t.title) } },
         bottom = page.data?.shelf?.let { t ->
             {
                 use.error?.let { Notice(it.message, tone = NoticeTone.Bad) }

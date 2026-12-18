@@ -32,16 +32,17 @@ private fun Nav.report(what: Reportable, person: OtherPerson?, onBlocked: () -> 
  * "รายงาน" and "บล็อก" on a person, a job, a service or a chat: one menu, the same two lines everywhere.
  *
  * [label] is the line of the menu, "รายงานบริการนี้". [person] is null where there is nobody to block (a sample profile).
- * [raised]: the round button of a page's bar; false for the dots inside a card.
+ * [raised]: the round button of a page's bar; false for the dots inside a card. [more] goes before the two, where the bar has
+ * no room for a button of its own.
  */
 @Composable
-fun SafetyMenu(what: Reportable, label: String, person: OtherPerson?, modifier: Modifier = Modifier, raised: Boolean = true, onBlocked: () -> Unit = {}) {
+fun SafetyMenu(what: Reportable, label: String, person: OtherPerson?, modifier: Modifier = Modifier, raised: Boolean = true, more: List<MenuItem> = emptyList(), onBlocked: () -> Unit = {}) {
     val nav = LocalNav.current
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         if (raised) RoundIconButton(More, { open = true }, glyph = Glyph.More)
         else Dots { open = true }
-        Menu(open, { open = false }, listOfNotNull(
+        Menu(open, { open = false }, more + listOfNotNull(
             MenuItem(label, glyph = Glyph.Flag) { nav.report(what, person, onBlocked) },
             person?.let { MenuItem("บล็อก ${it.name}", glyph = Glyph.Ban) { nav.withAccount("บล็อกผู้ใช้คนนี้") { SafetyDesk.block(it, onBlocked) } } },
         ))

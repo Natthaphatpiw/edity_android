@@ -68,6 +68,7 @@ import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
 import com.edity.app.safety.removed
 import com.edity.app.shared.RatingText
+import com.edity.app.shared.ShareLink
 import com.edity.app.shared.jsonSaver
 import kotlinx.serialization.Serializable
 
@@ -112,8 +113,9 @@ fun ServiceDetailScreen(route: MarketRoute.ServiceDetail) {
 
     Page(
         "บริการ", onRefresh = page::refresh,
-        actions = if (d == null || d.own) null else ({
-            SafetyMenu(Reportable("service", d.service.id, d.service.title), "รายงานบริการนี้", OtherPerson(d.creator.id, d.creator.name).takeIf { !d.creator.demo }) { nav.back() }
+        actions = if (d == null) null else ({
+            if (!d.creator.demo && !d.service.removed && d.service.status == "published") ShareLink("/hire/services/${d.service.id}", d.service.title)
+            if (!d.own) SafetyMenu(Reportable("service", d.service.id, d.service.title), "รายงานบริการนี้", OtherPerson(d.creator.id, d.creator.name).takeIf { !d.creator.demo }) { nav.back() }
         }),
         bottom = if (d == null || d.own || chosen == null) null else ({
             hire.error?.let { Notice(it.message, tone = NoticeTone.Bad) }

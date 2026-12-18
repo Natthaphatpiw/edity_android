@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.edity.app.core.format.baht
@@ -24,13 +25,16 @@ import com.edity.app.core.generated.CreatorProfile
 import com.edity.app.core.generated.OrderReview
 import com.edity.app.core.generated.PageInfo
 import com.edity.app.core.generated.ServiceCard
+import com.edity.app.core.media.shareText
 import com.edity.app.core.net.Api
 import com.edity.app.core.state.firstOf
 import com.edity.app.core.state.resource
 import com.edity.app.design.ButtonSize
 import com.edity.app.design.CardHead
 import com.edity.app.design.EdityCard
+import com.edity.app.design.Glyph
 import com.edity.app.design.Hairline
+import com.edity.app.design.MenuItem
 import com.edity.app.design.Notice
 import com.edity.app.design.NumberText
 import com.edity.app.design.Page
@@ -51,6 +55,8 @@ import com.edity.app.safety.OtherPerson
 import com.edity.app.safety.Reportable
 import com.edity.app.safety.SafetyMenu
 import com.edity.app.safety.removed
+import com.edity.app.shared.ShareLink
+import com.edity.app.shared.siteLink
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -76,6 +82,7 @@ internal class CreatorPage(
 @Composable
 fun CreatorDetailScreen(route: MarketRoute.CreatorDetail) {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val page = resource("creator", route.id, on = "services") { Api.get<CreatorPage>("/v1/market/creators/${route.id}") }
@@ -85,10 +92,15 @@ fun CreatorDetailScreen(route: MarketRoute.CreatorDetail) {
     Page(
         "ครีเอเตอร์", state = list, onRefresh = page::refresh,
         actions = {
-            if (d != null && !d.mine) {
+            val c = d?.creator
+            val shared = c != null && !c.demo && c.status == "published"
+            if (shared && d.mine) ShareLink("/hire/creators/${c.handle}", c.name)
+            if (c != null && !d.mine) {
                 SaveStar(d.card, raised = true)
-                val c = d.creator
-                SafetyMenu(Reportable("user", c.id, c.name), "รายงานโปรไฟล์นี้", OtherPerson(c.id, c.name).takeIf { !c.demo }) { nav.back() }
+                SafetyMenu(
+                    Reportable("user", c.id, c.name), "รายงานโปรไฟล์นี้", OtherPerson(c.id, c.name).takeIf { !c.demo },
+                    more = if (shared) listOf(MenuItem("แชร์โปรไฟล์นี้", glyph = Glyph.Share) { context.shareText(siteLink("/hire/creators/${c.handle}"), c.name) }) else emptyList(),
+                ) { nav.back() }
             }
         },
         bottom = if (d == null || d.services.isEmpty() || d.closed || d.mine) null else ({
