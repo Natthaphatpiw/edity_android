@@ -90,7 +90,7 @@ internal class FootageReading(private val x: CutContext) {
             val a = x.before(w.step) ?: x.ai(
                 "analyze",
                 "file" to x.file(c).body, "assetName" to c.name, "start" to w.start, "end" to w.end, "duration" to c.duration,
-                "silences" to silences(c.id, w.start, w.end).map { it.short }, "brief" to brief, "fps" to if (c.duration <= 150) 1.5 else 1.0,
+                "silences" to silences(c.id, w.start, w.end).map { it.short }, "brief" to brief,
                 step = w.step,
             )
             a.at("analysis")?.let { parts[w.key] = it }
