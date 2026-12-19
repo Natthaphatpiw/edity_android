@@ -130,14 +130,14 @@ internal fun OpeningsFilmed(video: CreatorVideo, job: ClipJob, desk: OpeningsDes
                 }
                 quietly { Session.refresh() }
             }
-            val clip = ClipVersions.footage(video, "body_${video.id}")
+            val clip = ClipVersions.footage(video, "body_${video.id}") { step("กำลังโหลดคลิป", 0.04f + it * 0.1f) }
             try {
                 all.forEachIndexed { i, t ->
                     val name = "${video.title} เทคเปิด ${t.number}"
                     val words = t.headline.trim()
                     val p = ClipVersions.take(t.clip, t.from, t.to, words, spoken[t.clip.id].orEmpty(), clip, bodyFrom, name)
                     state.made += ClipVersions.keep(p, name, if (words.isEmpty()) "เทคเปิดที่ ${t.number}" else "เทคเปิด: ${words.take(40)}", video) { part, sending ->
-                        step(if (sending) "กำลังเก็บแบบที่ ${i + 1}" else "กำลังทำแบบที่ ${i + 1} จาก ${all.size}", 0.08f + 0.92f * (i + part) / all.size)
+                        step(if (sending) "กำลังเก็บแบบที่ ${i + 1}" else "กำลังทำแบบที่ ${i + 1} จาก ${all.size}", 0.14f + 0.86f * (i + part) / all.size)
                     }
                     // closed before the end: only the missing ones are made the next time
                     desk.takes?.let { k -> desk.film(k.copy(list = k.list.filter { it.number != t.number })) }

@@ -36,9 +36,9 @@ internal object ClipVersions {
      * The clip as a file of the editor's, for one piece of work; hand it to [Editor.discard] afterwards. Work that is done again after the
      * app was closed gives an [id] of its own, so the copy of the last time is replaced
      */
-    suspend fun footage(v: CreatorVideo, id: String = Editor.newId("ast")): MediaAsset {
+    suspend fun footage(v: CreatorVideo, id: String = Editor.newId("ast"), onProgress: (Float) -> Unit = {}): MediaAsset {
         val web = "${id}_web"
-        if (!Editor.fetch(MediaAsset(id = web, kind = "video", name = v.title, url = v.url))) throw ApiException(0, "โหลดวิดีโอไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
+        if (!Editor.fetch(MediaAsset(id = web, kind = "video", name = v.title, url = v.url), onProgress)) throw ApiException(0, "โหลดวิดีโอไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่")
         try {
             return Editor.take(Picked.of(Editor.file(web) ?: throw ApiException(400, "เปิดคลิปนี้ไม่ได้"), "video/mp4"), id, v.title)
         } finally {

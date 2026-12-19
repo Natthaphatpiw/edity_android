@@ -110,11 +110,11 @@ fun Lemon8Screen(route: MakeRoute.Lemon8) {
             s.at = min(1.0, video.duration / 2).toFloat()
             quietly { Session.refresh() }
         }
-        step("กำลังจัดคลิปเป็น 3:4", 0.08f)
-        val clip = s.footage ?: ClipVersions.footage(video).also { s.footage = it }
+        val clip = s.footage ?: ClipVersions.footage(video) { step("กำลังโหลดคลิป", 0.08f + it * 0.1f) }.also { s.footage = it }
+        step("กำลังจัดคลิปเป็น 3:4", 0.18f)
         val name = "${video.title} Lemon8"
         val p = ClipVersions.lemon8(clip, ClipVersions.editable(video), name)
-        s.made = ClipVersions.keep(p, name, "Lemon8 3:4", video) { part, sending -> step(if (sending) "กำลังเก็บเข้าคลัง" else "กำลังจัดคลิปเป็น 3:4", 0.08f + part * 0.92f) }
+        s.made = ClipVersions.keep(p, name, "Lemon8 3:4", video) { part, sending -> step(if (sending) "กำลังเก็บเข้าคลัง" else "กำลังจัดคลิปเป็น 3:4", 0.18f + part * 0.82f) }
     }
 
     val made = s.made

@@ -49,14 +49,14 @@ internal fun OpeningsFromClip(video: CreatorVideo, job: ClipJob, desk: OpeningsD
 
     fun build() = job.run("กำลังเตรียมคลิป") { step ->
         val all = chosen
-        val clip = ClipVersions.footage(video, "body_${video.id}")
+        val clip = ClipVersions.footage(video, "body_${video.id}") { step("กำลังโหลดคลิป", it * 0.1f) }
         try {
             // words only: on the editable project, when its footage is here, so titles do not pile up
             val editable = if (all.any { !it.moves }) ClipVersions.editable(video) else null
             val names = all.map { "${video.title} แบบเปิด ${it.number}" }
             ClipVersions.openings(clip, all.map { it.hook }, names, editable).forEachIndexed { i, p ->
                 val v = ClipVersions.keep(p, names[i], "แบบเปิด: ${all[i].hook.label}", video) { part, sending ->
-                    step(if (sending) "กำลังเก็บแบบที่ ${i + 1}" else "กำลังทำแบบที่ ${i + 1} จาก ${all.size}", (i + part) / all.size)
+                    step(if (sending) "กำลังเก็บแบบที่ ${i + 1}" else "กำลังทำแบบที่ ${i + 1} จาก ${all.size}", 0.1f + 0.9f * (i + part) / all.size)
                 }
                 state.made += v
                 // done: pressing again after a stop only makes what is missing

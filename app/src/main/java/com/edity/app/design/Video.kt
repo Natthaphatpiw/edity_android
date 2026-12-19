@@ -71,8 +71,11 @@ class VideoState internal constructor(private val url: String, start: Double) {
     internal var ratio by mutableFloatStateOf(0f)
         private set
 
-    /** asked to play, and the file is not open yet */
-    val opening get() = playing && length == 0.0 && !failed
+    /** it ran out of picture and waits for the line */
+    private var short by mutableStateOf(false)
+
+    /** asked to play, and there is nothing to show yet */
+    val opening get() = playing && (length == 0.0 || short) && !failed
 
     private var look: Job? = null
     private var player: MediaPlayer? = null
@@ -112,7 +115,14 @@ class VideoState internal constructor(private val url: String, start: Double) {
             volume(this)
             setSurface(surface)
             setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) ratio = w.toFloat() / h }
-            setOnInfoListener { _, what, _ -> if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) drawn = true; false }
+            setOnInfoListener { _, what, _ ->
+                when (what) {
+                    MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> { drawn = true; short = false }
+                    MediaPlayer.MEDIA_INFO_BUFFERING_START -> short = true
+                    MediaPlayer.MEDIA_INFO_BUFFERING_END -> short = false
+                }
+                false
+            }
             setOnCompletionListener { playing = false; seconds = length }
             setOnErrorListener { _, _, _ -> fail(); true }
             setOnPreparedListener {
@@ -159,6 +169,7 @@ class VideoState internal constructor(private val url: String, start: Double) {
         ready = false
         playing = false
         drawn = false
+        short = false
     }
 }
 

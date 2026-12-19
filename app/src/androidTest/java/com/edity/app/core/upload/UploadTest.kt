@@ -88,7 +88,7 @@ class UploadTest {
     }
 
     /** the phone's own player opens the API's address, whether the API sends the file itself or points to the store */
-    @Test fun aStoredClipPlaysFromItsAddress() = runBlocking {
+    @Test fun aStoredClipPlaysFromItsAddress(): Unit = runBlocking {
         val clip = InstrumentationRegistry.getArguments().getString("clip")
         assumeTrue(clip != null)
         MediaMetadataRetriever().use { m ->

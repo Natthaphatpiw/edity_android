@@ -31,13 +31,18 @@ class ProjectFilesTest {
     private val ranges = ArrayList<String>()
     /** cuts the line after so many bytes of an answer, once */
     private var cutAfter = -1
+    /** goes silent after so many bytes of an answer, once, and keeps the line open */
+    private var hushAfter = -1
+    /** so many answers come at 80 KB a second, a little at a time */
+    private var slowLines = 0
     private var status = 206
     private val server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
 
     init {
         thread(isDaemon = true) {
             while (!server.isClosed) runCatching {
-                server.accept().use { s ->
+                val line = server.accept()
+                thread(isDaemon = true) { runCatching { line.use { s ->
                     val head = s.getInputStream().bufferedReader(Charsets.ISO_8859_1)
                     val range = generateSequence { head.readLine()?.ifEmpty { null } }.toList().first { it.startsWith("Range:") }.substringAfter("bytes=")
                     ranges += range
@@ -45,10 +50,21 @@ class ProjectFilesTest {
                     val out = s.getOutputStream()
                     if (status >= 400) { out.write("HTTP/1.1 $status No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return@use }
                     out.write("HTTP/1.1 $status OK\r\nContent-Length: ${minOf(last, film.lastIndex) - from + 1}\r\nContent-Type: video/mp4\r\n${if (status == 206) "Content-Range: bytes $from-${minOf(last, film.lastIndex)}/${film.size}\r\n" else ""}Connection: close\r\n\r\n".toByteArray())
+                    if (hushAfter in 0..(last - from)) {
+                        val n = hushAfter.also { hushAfter = -1 }
+                        out.write(film, from, n)
+                        out.flush()
+                        Thread.sleep(60_000)
+                    }
+                    if (slowLines > 0) {
+                        slowLines--
+                        for (at in from..last step 8192) { out.write(film, at, minOf(8192, last - at + 1)); out.flush(); Thread.sleep(100) }
+                        return@use
+                    }
                     val n = if (cutAfter in 0..(last - from)) cutAfter.also { cutAfter = -1 } else last - from + 1
                     out.write(film, from, n)
                     out.flush()
-                }
+                } } }
             }
         }
     }
@@ -75,6 +91,27 @@ class ProjectFilesTest {
         val f = media().bring(file, "video", { Long.MAX_VALUE }) {}
         assertArrayEquals(film, f.readBytes())
         assertEquals("3000000-11388607", ranges[1])
+    }
+
+    @Test fun aLineThatGoesSilentIsLeftForANewOne() = runBlocking {
+        hushAfter = 3_000_000
+        val start = System.nanoTime()
+        val f = media().bring(file, "video", { Long.MAX_VALUE }) {}
+        val took = (System.nanoTime() - start) / 1e9
+        assertEquals("3000000-11388607", ranges[1])
+        assertArrayEquals(film, f.readBytes())
+        assertTrue("$took s", took < 12)
+    }
+
+    @Test fun aLineThatStaysSlowIsLeftForANewOne() = runBlocking {
+        slowLines = 1
+        val start = System.nanoTime()
+        val f = media().bring(file, "video", { Long.MAX_VALUE }) {}
+        val took = (System.nanoTime() - start) / 1e9
+        assertArrayEquals(film, f.readBytes())
+        // what the slow one brought stays, and the rest is not asked of it
+        assertTrue(ranges[1], ranges[1].substringBefore('-').toInt() in 300_000..600_000)
+        assertTrue("$took s", took < 12)
     }
 
     @Test fun itGoesOnAfterTheAppWasClosed() = runBlocking {

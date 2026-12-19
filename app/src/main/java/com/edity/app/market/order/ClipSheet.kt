@@ -161,9 +161,10 @@ private fun ClipRow(v: CreatorVideo, on: Boolean, enabled: Boolean, onClick: () 
  * library until it is released. Returns the address of the copy.
  */
 internal suspend fun reviewCopy(v: CreatorVideo, say: (String) -> Unit, onProgress: (Float) -> Unit): String {
-    say("กำลังใส่ลายน้ำ")
+    say("กำลังโหลดคลิป")
     val project = Editor.fromVideo(Hosts.absolute(v.url), v.title, keep = false) { onProgress(it * 0.2f) }
     try {
+        say("กำลังใส่ลายน้ำ")
         // Pro leaves our name off everything a client sees
         val mark = if (Session.user?.plan == "pro") "ตัวอย่างตรวจงาน" else "ตัวอย่างตรวจงาน Edity"
         val file = Editor.export(project, ExportOptions(height = 720, small = true, watermark = mark)) { onProgress(0.2f + it * 0.5f) }
