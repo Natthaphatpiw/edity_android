@@ -27,11 +27,12 @@ class SoundLevels(p: Project) {
                 fo = max(fo, soft)
             }
             if (fi + fo > c.duration && fi + fo > 0) { val f = c.duration / (fi + fo); fi *= f; fo *= f }
-            Voice(c.assetId ?: return@mapNotNull null, c.start, c.end, c.from, c.rate, c.isAudio && c.loop == true, min(2.0, c.gain), c.keys?.get("volume")?.ifEmpty { null }, fi, fo, c.isAudio && c.duck == true)
+            Voice(c.assetId ?: return@mapNotNull null, c.start, c.end, c.from, c.rate, c.isAudio && c.loop == true, min(2.0, c.gain), c.keys?.get("volume")?.ifEmpty { null }, fi, fo, c.isAudio && c.duck == true && c.role != "voice")
         }
         val joined = ArrayList<ClosedFloatingPointRange<Double>>()
         if (voices.any { it.ducks }) {
-            for (c in sounding.filter { it.isVideo && p.asset(it.assetId)?.hasAudio == true }.sortedBy { it.start }) {
+            // somebody speaks in every sounding video clip, and in a voice clip (a recording, or sound taken out of a video)
+            for (c in sounding.filter { it.isVideo && p.asset(it.assetId)?.hasAudio == true || it.isAudio && it.role == "voice" }.sortedBy { it.start }) {
                 val last = joined.lastOrNull()
                 if (last != null && c.start - last.endInclusive < GAP) joined[joined.lastIndex] = last.start..max(last.endInclusive, c.end) else joined += c.start..c.end
             }

@@ -324,11 +324,26 @@ object ImageStudioStyles {
 typealias KeyEase = String
 
 object KeyEases {
+    const val CUSTOM = "custom"
     const val LINEAR = "linear"
     const val IN = "in"
     const val OUT = "out"
     const val IN_OUT = "in-out"
-    val all = listOf("linear", "in", "out", "in-out")
+    const val SINE_IN = "sine-in"
+    const val SINE_OUT = "sine-out"
+    const val SINE_IN_OUT = "sine-in-out"
+    const val QUAD_IN = "quad-in"
+    const val QUAD_OUT = "quad-out"
+    const val QUAD_IN_OUT = "quad-in-out"
+    const val EXPO_IN = "expo-in"
+    const val EXPO_OUT = "expo-out"
+    const val EXPO_IN_OUT = "expo-in-out"
+    const val BACK_IN = "back-in"
+    const val BACK_OUT = "back-out"
+    const val BACK_IN_OUT = "back-in-out"
+    const val BOUNCE_OUT = "bounce-out"
+    const val ELASTIC_OUT = "elastic-out"
+    val all = listOf("custom", "linear", "in", "out", "in-out", "sine-in", "sine-out", "sine-in-out", "quad-in", "quad-out", "quad-in-out", "expo-in", "expo-out", "expo-in-out", "back-in", "back-out", "back-in-out", "bounce-out", "elastic-out")
 }
 
 /** one of [KeyProps], or a newer value this version does not know */
@@ -896,14 +911,25 @@ typealias TransitionType = String
 object TransitionTypes {
     const val NONE = "none"
     const val ZOOM = "zoom"
+    const val SHAKE = "shake"
     const val FADE = "fade"
     const val SLIDE_UP = "slide-up"
+    const val SLIDE_DOWN = "slide-down"
     const val SLIDE_LEFT = "slide-left"
+    const val SLIDE_RIGHT = "slide-right"
+    const val ZOOM_OUT = "zoom-out"
+    const val SPIN = "spin"
+    const val CIRCLE = "circle"
     const val FLASH = "flash"
     const val WHIP = "whip"
     const val BLUR = "blur"
     const val DIP_BLACK = "dip-black"
-    val all = listOf("none", "zoom", "fade", "slide-up", "slide-left", "flash", "whip", "blur", "dip-black")
+    const val DIP_WHITE = "dip-white"
+    const val WIPE_LEFT = "wipe-left"
+    const val WIPE_RIGHT = "wipe-right"
+    const val WIPE_UP = "wipe-up"
+    const val WIPE_DOWN = "wipe-down"
+    val all = listOf("none", "zoom", "shake", "fade", "slide-up", "slide-down", "slide-left", "slide-right", "zoom-out", "spin", "circle", "flash", "whip", "blur", "dip-black", "dip-white", "wipe-left", "wipe-right", "wipe-up", "wipe-down")
 }
 
 /** one of [UgcPackIds], or a newer value this version does not know */
@@ -2220,11 +2246,21 @@ data class EditScript(
     val sourceVolume: Double = 0.0,
     val segments: List<PlanSegment> = emptyList(),
     val ops: List<PlanOp> = emptyList(),
+    /** texts burned into the footage that may not be in the cut; the compiler takes their time out (cut-text.ts) */
+    val cutTexts: List<EditScriptCutText>? = null,
     val review: EditScriptReview? = null,
     /** the user's pictures the plan leaves out, each with a reason the creator will read */
     val skippedPictures: List<EditScriptSkippedPicture>? = null,
     /** secondary overlay video clips the plan leaves out, each with a reason */
     val skippedOverlays: List<EditScriptSkippedOverlay>? = null,
+)
+
+@Serializable
+data class EditScriptCutText(
+    val assetId: String = "",
+    val start: Double = 0.0,
+    val end: Double = 0.0,
+    val text: String = "",
 )
 
 @Serializable
@@ -3393,6 +3429,8 @@ data class PropKey(
     val t: Double = 0.0,
     val v: Double = 0.0,
     val ease: KeyEase? = null,
+    /** only with `ease: "custom"` */
+    val curve: List<Double>? = null,
 )
 
 @Serializable

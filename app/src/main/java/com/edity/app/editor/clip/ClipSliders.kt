@@ -89,7 +89,15 @@ private fun Diamond(on: Boolean, keyed: Boolean, label: String, onClick: () -> U
     }
 }
 
-private val eases = listOf("linear" to "สม่ำเสมอ", "in" to "ออกตัวช้า", "out" to "ช้าลงตอนถึง", "in-out" to "ช้าทั้งต้นและปลาย")
+/** the website's graphs, in its order: steady ones, the ones that slow down, the ones that speed up, the ones that bounce */
+private val eases = listOf(
+    "linear" to "สม่ำเสมอ", "sine-in-out" to "นุ่มทั้งต้นและปลาย", "quad-in-out" to "ช้า เร็ว ช้า", "in-out" to "ช้า เร็วมาก ช้า", "expo-in-out" to "นิ่ง พุ่ง นิ่ง",
+    "sine-out" to "ชะลอเบา ๆ", "quad-out" to "ชะลอ", "out" to "พุ่งแล้วชะลอ", "expo-out" to "พุ่งแรงแล้วชะลอ",
+    "sine-in" to "เร่งเบา ๆ", "quad-in" to "เร่ง", "in" to "เร่งแรง", "expo-in" to "นิ่งแล้วพุ่ง",
+    "back-out" to "เลยเป้าแล้วเด้งกลับ", "back-in" to "ถอยก่อนแล้วพุ่ง", "back-in-out" to "ถอย พุ่ง เด้งกลับ", "bounce-out" to "กระดอนตอนถึง", "elastic-out" to "สปริง",
+)
+/** a curve drawn on the website is kept and shown; this app does not draw one yet */
+private val ownEase = "custom" to "กำหนดเอง"
 
 /** Under a keyframed value: from key to key, how it moves between them, and dropping them all */
 @Composable
@@ -105,7 +113,8 @@ private fun KeySteps(model: EditorModel, clip: Clip, prop: String, name: String)
             RoundIconButton("ไปคีย์เฟรม${name}ก่อนหน้า", { go(before) }, glyph = Glyph.Back, enabled = before != null)
             Text("${times.size} คีย์", style = Type.Sm.tabular, color = Palette.Ink2, maxLines = 1)
             RoundIconButton("ไปคีย์เฟรม${name}ถัดไป", { go(after) }, glyph = Glyph.Next, enabled = after != null)
-            PickPill("จังหวะการเปลี่ยน${name}จากคีย์นี้ไปคีย์ถัดไป", Keys.easeAt(clip, prop, lt), eases, Modifier.weight(1f), Palette.Card) { e -> model.change(clip.id) { Keys.setEase(it, prop, lt, e) } }
+            val ease = Keys.easeAt(clip, prop, lt)
+            PickPill("จังหวะการเปลี่ยน${name}จากคีย์นี้ไปคีย์ถัดไป", ease, if (ease == "custom") eases + ownEase else eases, Modifier.weight(1f), Palette.Card) { e -> model.change(clip.id) { Keys.setEase(it, prop, lt, e) } }
             LinkButton("ล้างคีย์", { model.change(clip.id) { Keys.clear(it, prop, lt) } })
         }
         if (hidden > 0) PanelHint("อีก $hidden คีย์อยู่ในช่วงที่ตัดออกไป ยังมีผลกับการเคลื่อนของส่วนที่เหลือ", Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))

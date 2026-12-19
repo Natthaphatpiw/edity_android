@@ -31,14 +31,15 @@ object Keys {
         val i = keys.indexOfLast { it.t <= lt }.coerceIn(0, keys.size - 2)
         val a = keys[i]
         val b = keys[i + 1]
-        return a.v + (b.v - a.v) * Ease.of(a.ease, clamp01((lt - a.t) / max(1e-4, b.t - a.t)))
+        return a.v + (b.v - a.v) * Ease.of(a.ease, clamp01((lt - a.t) / max(1e-4, b.t - a.t)), a.curve)
     }
 
     fun place(c: Clip, lt: Double): LayerTransform {
         val tr = c.place
         val k = c.keys
         if (k.isNullOrEmpty()) return tr
-        return LayerTransform(value(k["x"], lt, tr.x), value(k["y"], lt, tr.y), value(k["scale"], lt, tr.scale), value(k["rotation"], lt, tr.rotation), value(k["opacity"], lt, tr.opacity))
+        // a graph that overshoots (back, bounce, elastic, a curve of one's own) must not flip the picture or pass full opacity
+        return LayerTransform(value(k["x"], lt, tr.x), value(k["y"], lt, tr.y), max(0.01, value(k["scale"], lt, tr.scale)), value(k["rotation"], lt, tr.rotation), value(k["opacity"], lt, tr.opacity).coerceIn(0.0, 1.0))
     }
 
     fun has(c: Clip, prop: String) = !c.keys?.get(prop).isNullOrEmpty()
@@ -87,7 +88,7 @@ object Keys {
         else if (has(n, prop)) {
             val list = n.keys!!.getValue(prop)
             val old = list.firstOrNull { abs(it.t - lt) < NEAR }
-            n.copy(keys = put(n.keys, prop, list.filter { it !== old } + PropKey(old?.t ?: max(0.0, lt), v.coerceIn(limits(prop)), old?.ease)))
+            n.copy(keys = put(n.keys, prop, list.filter { it !== old } + PropKey(old?.t ?: max(0.0, lt), v.coerceIn(limits(prop)), old?.ease, old?.curve)))
         } else settle(n, prop, v)
     }
 
@@ -100,11 +101,12 @@ object Keys {
         return if (has(n, prop)) n else settle(n, prop, old.v)
     }
 
+    /** the curve belongs to "custom" alone: another graph takes it away */
     fun setEase(c: Clip, prop: String, lt: Double, ease: String): Clip {
         val list = c.keys?.get(prop)
         if (list.isNullOrEmpty()) return c
         val i = list.indexOfLast { it.t <= lt + NEAR }.coerceAtLeast(0)
-        return c.copy(keys = put(c.keys, prop, list.mapIndexed { j, k -> if (j == i) k.copy(ease = ease.takeIf { it != "linear" }) else k }))
+        return c.copy(keys = put(c.keys, prop, list.mapIndexed { j, k -> if (j == i) k.copy(ease = ease.takeIf { it != "linear" }, curve = k.curve.takeIf { ease == "custom" }) else k }))
     }
 
     fun clear(c: Clip, prop: String, lt: Double): Clip {

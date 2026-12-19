@@ -23,6 +23,7 @@ import com.edity.app.editor.draw.PictureSource
 import com.edity.app.editor.draw.Shape
 import com.edity.app.editor.engine.frameOf
 import com.edity.app.editor.engine.from
+import com.edity.app.editor.engine.Cuts
 import com.edity.app.editor.engine.isVideo
 import com.edity.app.editor.engine.length
 import com.edity.app.editor.engine.videosAt
@@ -230,7 +231,8 @@ internal class PreviewEngine {
         if (System.nanoTime() > deadline) return
         val soon = p.clips.filter { it.isVideo && it.start > t && it.start < t + 1.4 }.minByOrNull { it.start } ?: return
         val a = p.assets.firstOrNull { it.id == soon.assetId } ?: return
-        if (!pool!!.has(soon) && pool!!.goesOn(a, soon.from - (soon.start - t))) return
+        // a clip that comes in with a transition cannot take over the stream of the one before it: that one plays on underneath
+        if (!pool!!.has(soon) && Cuts.span(soon) <= 0 && pool!!.goesOn(a, soon.from - (soon.start - t))) return
         runCatching { pool!!.stream(soon, a, soon.from, spare = true)?.to(soon.from, deadline) }
     }
 

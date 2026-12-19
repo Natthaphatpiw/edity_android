@@ -6,6 +6,8 @@ import com.edity.app.core.generated.CurvePoint
 import com.edity.app.core.generated.MediaAsset
 import com.edity.app.core.generated.Project
 import com.edity.app.core.generated.TextStyle
+import com.edity.app.editor.engine.CutMix
+import com.edity.app.editor.engine.Cuts
 import com.edity.app.editor.engine.Ink
 import com.edity.app.editor.engine.Keys
 import com.edity.app.editor.engine.Moves
@@ -78,11 +80,20 @@ internal class FrameRenderer(val kit: GlKit) {
         p.tracks.forEachIndexed { i, r -> rows.putIfAbsent(r.id, i) }
         val main = p.main.id
         val now = p.clips.filter { c -> !c.isAudio && c.start <= at && at < c.end && rows[c.trackId]?.let { p.tracks[it].hidden } != true }.sortedByDescending { rows[it.trackId] ?: 0 }
+        val cuts = Cuts(p)
+        fun picture(c: Clip): PictureSource? {
+            val a = p.assets.firstOrNull { it.id == c.assetId } ?: return null
+            return if (c.isVideo) from.video(c, a, c.sourceTime(at)) else from.image(a)
+        }
         for (c in now) when (c.type) {
             "video", "image" -> {
-                val a = p.assets.firstOrNull { it.id == c.assetId } ?: continue
-                val src = (if (c.isVideo) from.video(c, a, c.sourceTime(at)) else from.image(a)) ?: continue
-                media(p, c, src, c.trackId == main)
+                val src = picture(c) ?: continue
+                val inside = Cuts.progress(c, at)
+                if (inside == null) media(p, c, src, c.trackId == main) else {
+                    // the clip going out is past its end: its footage goes on, or its last frame holds
+                    val a = cuts.out[c.id]
+                    cut(p, c.transition!!.type, inside, a, a?.let { picture(it) }, c, src, c.trackId == main)
+                }
             }
             "text" -> text(c)
             "sticker" -> sticker(c)
@@ -172,10 +183,15 @@ internal class FrameRenderer(val kit: GlKit) {
         fun with(rect: Box, numbers: PictureNumbers, tex: Sheet) = Shot(clip, source, rect, m, reveal, numbers, sigma, staged, tex)
     }
 
-    private fun media(p: Project, c: Clip, src: PictureSource, onMain: Boolean) {
-        val move = Moves.of(c, t, W, H)
-        val place = Keys.place(c, t - c.start)
-        val zoom = Moves.zoom(c.zoom, t - c.start)
+    /**
+     * [plain]: drawn on a layer of its own for a transition, so its blend mode waits until the layer is put down.
+     * [at]: the moment its animation, keys and zoom are read at (a clip going out is past its end and holds its last pose).
+     */
+    private fun media(p: Project, c: Clip, src: PictureSource, onMain: Boolean, plain: Boolean = false, at: Double? = null) {
+        val te = at ?: t
+        val move = Moves.of(c, te, W, H)
+        val place = Keys.place(c, te - c.start)
+        val zoom = Moves.zoom(c.zoom, te - c.start)
         val edge = if (onMain) "none" else c.frame ?: "none"
         val framed = edge != "none"
 
@@ -194,19 +210,19 @@ internal class FrameRenderer(val kit: GlKit) {
         val h = sh * fit
         val rect = Box.around(w, h)
 
-        val plain = src.numbers()
-        plain.crop = Vec(min(left, 1 - cw), min(top, 1 - ch), cw, ch)
-        plain.size = Vec(w, h, 1 / 1080.0, src.width.toDouble() / src.height / 1080)
-        plain.uvo = Vec(plain.uvo.x, plain.uvo.y, if (c.flipH == true) 1f else 0f, if (c.flipV == true) 1f else 0f)
+        val bare = src.numbers()
+        bare.crop = Vec(min(left, 1 - cw), min(top, 1 - ch), cw, ch)
+        bare.size = Vec(w, h, 1 / 1080.0, src.width.toDouble() / src.height / 1080)
+        bare.uvo = Vec(bare.uvo.x, bare.uvo.y, if (c.flipH == true) 1f else 0f, if (c.flipV == true) 1f else 0f)
         val staged = PictureGrade.isStaged(c)
-        val pic = plain.copy()
+        val pic = bare.copy()
         val onScreen = min(sw, max(16.0, w * place.scale * move.scale * (zoom?.scale ?: 1.0)))
         PictureGrade.apply(c, framed, t, onScreen, onScreen * sh / sw, pic)
         if (!ToneCurve.isStraight(c.look.curve)) pic.curve = curve(c.look.curve!!)
 
         if (onMain && !c.covers && p.background == "blur") {
             val back = Box((W - sw * cover) / 2 - 20 * k, (H - sh * cover) / 2 - 20 * k, sw * cover + 40 * k, sh * cover + 40 * k)
-            blurred(30 * k, back) { it.quad(GlKit.Pipe.Picture, back, picture = if (staged) pic else plain, tex = src.sheet, soft = false) }?.let { l ->
+            blurred(30 * k, back) { it.quad(GlKit.Pipe.Picture, back, picture = if (staged) pic else bare, tex = src.sheet, soft = false) }?.let { l ->
                 sheet.quad(GlKit.Pipe.Layer, l.box, shape = Shape(bright = 0.75), tex = l.sheet, soft = false)
                 kit.give(l.sheet)
             }
@@ -227,11 +243,55 @@ internal class FrameRenderer(val kit: GlKit) {
         if (abs(m.area) > 1e-9 && alpha > 0) {
             val sigma = (c.look.blur + move.blur) * k
             val shot = Shot(c, src, rect, m, reveal, pic, if (sigma > 0.3) sigma else 0.0, staged)
-            lay(if (framed) framed(shot, edge, k / max(0.05, place.scale)) else listOf(picture(shot, Edge.Rect(rect))), alpha, c.blend)
+            lay(if (framed) framed(shot, edge, k / max(0.05, place.scale)) else listOf(picture(shot, Edge.Rect(rect))), alpha, if (plain) null else c.blend)
         }
         if (move.flash > 0) sheet.fill(Ink.White, move.flash)
         if (move.dark > 0) sheet.fill(Ink.Black, move.dark)
-        boxes += LayerBox(c.id, x, y, min(w * s, W * 4), min(h * s, H * 4), place.rotation)
+        if (at == null) boxes += LayerBox(c.id, x, y, min(w * s, W * 4), min(h * s, H * 4), place.rotation)
+    }
+
+    // ---- a cut with a transition
+
+    /** what [paint] draws lands on an empty sheet of the whole frame instead of the frame */
+    private fun apart(paint: () -> Unit): Sheet {
+        val frame = canvas
+        canvas = kit.take(frame.width, frame.height)
+        sheet.clear()
+        paint()
+        return canvas.also { canvas = frame }
+    }
+
+    /** A clip inside its transition: it, and the clip going out before it when there is one, are each drawn whole on a layer; the transition places the two */
+    private fun cut(p: Project, type: String, at: Double, a: Clip?, srcA: PictureSource?, b: Clip, srcB: PictureSource, onMain: Boolean) {
+        val lb = apart { media(p, b, srcB, onMain, plain = true) }
+        val la = if (a != null && srcA != null) apart { media(p, a, srcA, onMain, plain = true, at = a.end - 1e-4) } else null
+        // on the main row things turn around the middle of the frame, elsewhere around the clip coming in
+        val pose = if (onMain) null else Keys.place(b, t - b.start)
+        val px = (pose?.x ?: 0.5) * W
+        val py = (pose?.y ?: 0.5) * H
+        for (step in CutMix.steps(type, at, la != null, W, H, px, py)) when (step) {
+            is CutMix.Step.A -> if (la != null) put(la, step.place, null, px, py, a?.blend)
+            is CutMix.Step.B -> put(lb, step.place, step.only, px, py, b.blend)
+            is CutMix.Step.Fill -> if (step.alpha > 0.002) sheet.fill(if (step.white) Ink.White else Ink.Black, step.alpha.coerceIn(0.0, 1.0))
+        }
+        kit.give(lb)
+        kit.give(la)
+    }
+
+    private fun put(layer: Sheet, place: CutMix.Place, only: CutMix.Reveal?, px: Double, py: Double, blend: String?) {
+        val alpha = place.alpha.coerceIn(0.0, 1.0)
+        if (alpha <= 0.002) return
+        val sigma = (place.blur * k).takeIf { it > 0.2 } ?: 0.0
+        // a blurred frame goes soft and see-through at its edges; a little extra size hides that
+        val s = place.scale * (if (sigma > 0) 1 + sigma * 3 / min(W, H) else 1.0)
+        var m = Affine().move(place.dx, place.dy)
+        if (s != 1.0 || place.rot != 0.0) m = m.move(px, py).turn(place.rot).scale(s).move(-px, -py)
+        val edge = if (only is CutMix.Reveal.Circle) Edge.Circle(Box(only.x - only.r, only.y - only.r, only.r * 2, only.r * 2), only.r) else Edge.None
+        val part = (only as? CutMix.Reveal.Rect)?.box
+        val whole = frame
+        if (sigma <= 0) return lay(listOf(Step { q, a -> q.quad(GlKit.Pipe.Layer, whole, m, clip = Affine(), shape = Shape(edge, part, a), tex = layer, soft = false) }), alpha, blend)
+        val soft = blurred(sigma, m.box(whole)) { it.quad(GlKit.Pipe.Layer, whole, m, tex = layer, soft = false) } ?: return
+        lay(listOf(Step(soft.sheet) { q, a -> q.quad(GlKit.Pipe.Layer, soft.box, shape = Shape(edge, part, a), tex = soft.sheet, soft = false) }), alpha, blend)
     }
 
     /** the picture inside an edge, blurred first when it has to be */

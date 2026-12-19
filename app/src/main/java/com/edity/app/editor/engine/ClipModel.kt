@@ -61,8 +61,6 @@ fun Project.clip(id: String?) = clips.firstOrNull { it.id == id }
 fun Project.hasAll(files: List<MediaAsset>) = files.all { asset(it.id) != null }
 fun Project.asset(id: String?) = if (id == null) null else assets.firstOrNull { it.id == id }
 fun Project.track(id: String) = tracks.firstOrNull { it.id == id }
-/** the videos on screen at [t] */
-fun Project.videosAt(t: Double): Set<String> = clips.filter { it.isVideo && it.start <= t && t < it.end }.mapTo(HashSet()) { it.id }
 fun Project.clipsOn(track: String) = clips.filter { it.trackId == track }.sortedBy { it.start }
 fun Project.isLocked(c: Clip) = track(c.trackId)?.locked == true
 fun Project.onMain(c: Clip) = c.trackId == main.id

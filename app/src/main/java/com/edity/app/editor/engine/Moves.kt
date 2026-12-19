@@ -10,7 +10,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
-/** How a clip stands in one moment beside its own place: the way in, the way out, the movement in between and the transition (EDITOR_FORMAT 2.6) */
+/** How a clip stands in one moment beside its own place: the way in, the way out and the movement in between (EDITOR_FORMAT 2.6). A transition places whole layers instead: [CutMix] */
 class Moves {
     var alpha = 1.0; var rot = 0.0; var dx = 0.0; var dy = 0.0
     var scale = 1.0; var scaleX = 1.0; var scaleY = 1.0
@@ -32,7 +32,6 @@ class Moves {
             c.animationIn?.let { if (it.duration > 0) { val p = lt / it.duration; if (p < 1) m.animate(it.type, clamp01(p), true, w, h) } }
             c.animationOut?.let { if (it.duration > 0) { val p = (c.duration - lt) / it.duration; if (p < 1) m.animate(it.type, clamp01(p), false, w, h) } }
             c.motion?.let { m.sway(it.type, it.amount, it.speed, lt, w, h) }
-            c.transition?.let { if (it.duration > 0) { val p = lt / it.duration; if (p >= 0 && p < 1) m.arrive(it.type, p, w, h) } }
             return m
         }
 
@@ -181,22 +180,6 @@ class Moves {
                 rot += r(39.425, 3.1) * a * 2.8 * ramp
             }
             "spin" -> rot += (360 * max(0.02, speed) * lt * max(0.3, a)) % 360
-        }
-    }
-
-    /** a transition belongs to the clip that comes in; the one before it is gone already */
-    internal fun arrive(type: String, p: Double, w: Double, h: Double) {
-        val e = Ease.inOut(p)
-        val o = Ease.out(p)
-        when (type) {
-            "fade" -> alpha *= e
-            "flash" -> flash = (1 - p) * (1 - p)
-            "zoom" -> { scale *= 1 + 0.35 * (1 - o); blur += 14 * (1 - p) }
-            "slide-left" -> dx += (1 - o) * w
-            "slide-up" -> dy += (1 - o) * h
-            "whip" -> { dx += (1 - o) * 0.5 * w; blur += 26 * (1 - p) }
-            "blur" -> blur += 30 * (1 - p)
-            "dip-black" -> dark = 1 - e
         }
     }
 }
